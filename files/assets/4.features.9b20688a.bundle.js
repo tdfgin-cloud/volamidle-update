@@ -1319,6 +1319,508 @@ function botLifeArenaTick() {
 }
 
 
+// ============================================================================
+// Võ Lâm Idle — SECT BOT AI (v16) — decision-layer upgrade for wild/party bots.
+// Marker: BOTAI_V16
+//
+// The shipped bot combat model stays exactly as it was (botExecuteAttack's
+// flat roll + per-type taken formulas, pkBotTick's movement skeleton, the
+// game's own mana/cooldown/range rules wherever the real cast pipeline is
+// used, e.g. Tống Kim's tkCreateBot actors — those are NOT touched here).
+// What changes is the DECISION layer, in the spirit of jx1linux's
+// fighter.lua (reaction cadence + state priorities) driven by the payload's
+// OWN skill table (SK in 2.skills_data):
+//
+//   * Every bot now fights with a KIT built from its sect's real skills,
+//     classified at runtime from SK fields (enemy/self/aura, radius,
+//     attr keys): nuke / poke / AoE / control (stun_p) / DoT
+//     (poisondamage_v) / curse (pure resist-shred) / heal (lifereplenish_v
+//     or trị-liệu text) / buff (self combat attrs). The old model used
+//     exactly 2 skills (primary + tier-90) chosen by a range heuristic.
+//   * Per-sect profiles (BOTAI_PROFILES): preferred fighting distance,
+//     execute threshold, heal threshold, opener/AoE/control priorities —
+//     Đường Môn pokes from 255, Ngũ Độc opens with curse+poison then
+//     kites while the DoT ticks, Nga My heals/buffs before hitting,
+//     Thiếu Lâm buffs up then bursts, Toàn Chân layers buffs + stuns...
+//   * DoT and curse marks are bot-model bookkeeping on the same footing
+//     as the existing approximations (purse, sim activities): a poison
+//     cast deals 60% up front and registers a 4 s tick at 22% of the
+//     full hit per second; a curse marks the target 8 s (+10% damage
+//     taken from that bot). Buffs: +12% outgoing while up (25 s).
+//   * HP potions: bots carry a stock persisted on their S.aiBots entry
+//     (e.pots, starts 3, restocked 3-for-1 from their own purse — the
+//     KNB-equivalent wallet every other bot consumable uses). Drink at
+//     <42% HP (before the 30% flee), +35% maxHp, 18 s cooldown. Bots
+//     have no mana pool in this combat model, so there is no MP potion
+//     to manage — nothing is invented for it.
+//   * Heals are real decisions with opportunity cost: a support cast
+//     consumes the bot's attack slot (atkCd), exactly like a player
+//     spending a cast on healing instead of damage.
+// ============================================================================
+
+const BOTAI_PROFILES = {
+  shaolin:  { arch: 'burst',   pref: 78,  healAt: 0,    label: 'Thiếu Lâm: buff hộ thể rồi dồn dập, Sư Tử Hống khống chế, kết liễu sớm' },
+  tianwang: { arch: 'cleave',  pref: 78,  healAt: 0,    label: 'Thiên Vương: càn quét diện rộng, đánh bền' },
+  tangmen:  { arch: 'poke',    pref: 255, healAt: 0,    label: 'Đường Môn: giữ khoảng cách tối đa, ám khí chọc từ xa' },
+  wudu:     { arch: 'dot',     pref: 215, healAt: 0,    label: 'Ngũ Độc: hạ chú giảm kháng + gieo độc rồi thả diều chờ độc ngấm' },
+  emei:     { arch: 'support', pref: 225, healAt: 0.62, label: 'Nga My: hồi phục + phổ độ cho mình và đồng đội trước, đánh sau' },
+  cuiyan:   { arch: 'support', pref: 235, healAt: 0.55, label: 'Thúy Yên: tự trị liệu, buff tốc độ, băng sát thả diều' },
+  gaibang:  { arch: 'burst',   pref: 0,   healAt: 0,    label: 'Cái Bang: Tiêu Diêu Công tăng tốc rồi dồn Hàng Long kết liễu' },
+  tianren:  { arch: 'assassin', pref: 0,  healAt: 0,    label: 'Thiên Nhẫn: chờ mục tiêu yếu máu rồi ám sát một đòn' },
+  wudang:   { arch: 'control', pref: 245, healAt: 0,    label: 'Võ Đang: khống chế mục tiêu mạnh, kiếm khí cự ly trung-xa' },
+  kunlun:   { arch: 'aoe',     pref: 250, healAt: 0,    label: 'Côn Lôn: lôi pháp diện rộng + phù chú làm choáng' },
+  huashan:  { arch: 'burst',   pref: 0,   healAt: 0,    label: 'Hoa Sơn: kiếm pháp dồn dập, kết liễu nhanh' },
+  xiaoyao:  { arch: 'dot',     pref: 255, healAt: 0,    label: 'Tiêu Dao: độc + choáng từ rất xa, thân pháp thả diều' },
+  yangmen:  { arch: 'cleave',  pref: 0,   healAt: 0,    label: 'Dương Môn: thương tiễn song tuyệt, xung phong diện rộng' },
+  quanzhen: { arch: 'control', pref: 255, healAt: 0.5,  label: 'Toàn Chân: nhiều lớp hộ thể, kiếm trận khống chế, tự hồi phục' }
+};
+
+function botAiProfile(bot) {
+  if (bot._prof && bot._profFac === bot.fac) return bot._prof;
+  const p = BOTAI_PROFILES[bot.fac] || { arch: 'burst', pref: 0, healAt: 0 };
+  bot._prof = p; bot._profFac = bot.fac;
+  return p;
+}
+
+function botAiGameT() {
+  return (typeof R !== 'undefined' && R && R._botGameT) || 0;
+}
+
+// preferred fighting distance for the bot's ranged stance
+function botAiPref(bot) {
+  const prof = botAiProfile(bot);
+  let pref = prof.pref || (bot.type === 'melee' ? 78 : 205);
+  if (bot.type === 'melee') pref = 78;
+  // DoT sects back off while their poison is working on the current target
+  if (prof.arch === 'dot' && bot.target && bot.target.ent && botAiDotOn(bot, bot.target.ent)) pref += 45;
+  return pref;
+}
+
+function botAiEngage(bot) { return 78; } // melee closing distance (unchanged)
+
+function botAiSkillCd(s) {
+  const w = (s && s.wait) || 5;
+  return Math.min(9, Math.max(2.5, 1.5 + w * 0.45));
+}
+
+function botAiReady(bot, id) {
+  if (!id) return false;
+  return !bot._skCd || (bot._skCd[id] || 0) <= botAiGameT();
+}
+
+function botAiSetCd(bot, id, extra) {
+  if (!id) return;
+  if (!bot._skCd) bot._skCd = {};
+  const s = (typeof SK !== 'undefined' && SK) ? SK[id] : null;
+  bot._skCd[id] = botAiGameT() + botAiSkillCd(s) + (extra || 0);
+}
+
+// ---- KIT: classify the sect's real skills into combat roles ----
+function botAiKit(bot) {
+  const key = (bot.fac || '') + '|' + Math.max(1, Math.floor((bot.lvl || 1) / 5));
+  if (bot._kit && bot._kitKey === key) return bot._kit;
+  const kit = { dmg: [], dot: 0, curse: 0, control: 0, aoe: 0, nuke: 0, poke: 0, heal: 0, buff: 0 };
+  bot._kit = kit; bot._kitKey = key;
+  if (typeof SK === 'undefined' || !SK) return kit;
+  const lvl = Math.max(1, bot.lvl || 1);
+  const gate = lvl + 15;
+  const RESKEYS = { coldres_p: 1, fireres_p: 1, poisonres_p: 1, physicsres_p: 1, lightingres_p: 1, allres_p: 1, coldresmax_p: 1, fireresmax_p: 1, poisonresmax_p: 1, physicsresmax_p: 1, lightingresmax_p: 1, coldres_yan_p: 1, fireres_yan_p: 1, poisonres_yan_p: 1, physicsres_yan_p: 1, lightingres_yan_p: 1 };
+  const BUFFKEYS = { adddefense_v: 1, allres_p: 1, lifemax_p: 1, lifemax_yan_p: 1, attackspeed_v: 1, castspeed_v: 1, deadlystrike_p: 1, deadlystrikeenhance_p: 1, attackrating_p: 1, attackratingenhance_p: 1, fastwalkrun_p: 1, meleedamagereturn_p: 1, rangedamagereturn_p: 1, addphysicsdamage_p: 1, dynamicmagicshield_v: 1 };
+  let dotSc = -1, curseSc = -1, ctlSc = -1, aoeSc = -1, nukeHurt = -1, nukeSc = -1, pokeRad = -1, pokeSc = -1, healReq = -1, buffReq = -1;
+  const dmgScored = [];
+  for (const idStr of Object.keys(SK)) {
+    const s = SK[idStr];
+    if (!s || s.f !== bot.fac) continue;
+    const nm = s.n || '';
+    if (/##|_Tử|_tử/.test(nm)) continue; // name variants / sub-skills
+    const ak = s.attr ? Object.keys(s.attr) : [];
+    const has = function (k) { return ak.indexOf(k) >= 0; };
+    const score = (s.tier || 0) * 1000 + (s.req || 0) * 10 + (s.hurt || 0);
+    if (s.enemy && s.radius > 0 && (s.req || 0) <= gate) {
+      dmgScored.push({ id: s.id, sc: score });
+      if ((has('poisondamage_v') || has('addpoisondamage_v')) && score > dotSc) { dotSc = score; kit.dot = s.id; }
+      const pureRes = ak.length > 0 && ak.every(function (k) { return RESKEYS[k] || k === 'skill_cost_v'; });
+      if (pureRes && s.radius >= 400 && (s.hurt || 0) <= 10 && score > curseSc) { curseSc = score; kit.curse = s.id; }
+      if (has('stun_p') && score > ctlSc) { ctlSc = score; kit.control = s.id; }
+      if ((s.radius >= 340 || (s.childN || 0) >= 3) && score > aoeSc) { aoeSc = score; kit.aoe = s.id; }
+      if ((s.hurt || 0) >= 50 && ((s.hurt || 0) > nukeHurt || ((s.hurt || 0) === nukeHurt && score > nukeSc))) { nukeHurt = s.hurt || 0; nukeSc = score; kit.nuke = s.id; }
+      if (s.radius > pokeRad || (s.radius === pokeRad && score > pokeSc)) { pokeRad = s.radius; pokeSc = score; kit.poke = s.id; }
+    } else if (s.self && !s.enemy && (s.req || 0) <= gate) {
+      if (has('autoattackskill') || has('autoreplyskill') || has('autocastskill')) continue;
+      const isHeal = has('lifereplenish_v') || /trị liệu|phổ độ/i.test(nm + ' ' + (s.d || ''));
+      if (isHeal) {
+        if ((s.req || 0) > healReq) { healReq = s.req || 0; kit.heal = s.id; }
+      } else if (s.aura || ak.some(function (k) { return BUFFKEYS[k]; })) {
+        if ((s.req || 0) > buffReq) { buffReq = s.req || 0; kit.buff = s.id; }
+      }
+    }
+  }
+  dmgScored.sort(function (a, b) { return b.sc - a.sc; });
+  kit.dmg = dmgScored.slice(0, 7).map(function (x) { return x.id; });
+  // the two legacy skills are always in the rotation (pre-v16 behaviour)
+  let primary = null;
+  try { primary = getBotSkill(bot); } catch (e) {}
+  const t90 = BOTAI_FAC_DEFAULT_SKILLS[bot.fac] || 0;
+  if (t90 && kit.dmg.indexOf(t90) < 0) kit.dmg.unshift(t90);
+  if (primary && primary.id && kit.dmg.indexOf(primary.id) < 0) kit.dmg.unshift(primary.id);
+  if (!kit.nuke && dmgScored.length) kit.nuke = dmgScored[0].id;
+  if (!kit.poke && dmgScored.length) kit.poke = dmgScored[0].id;
+  return kit;
+}
+
+function botAiDotOn(bot, ent) {
+  if (!bot._dots || !ent) return false;
+  const gt = botAiGameT();
+  for (const d of bot._dots) if (d.ent === ent && gt <= d.until) return true;
+  return false;
+}
+
+// ---- DECISION: which damage skill, and what kind of cast is it ----
+function botAiDecide(bot, targetObj) {
+  let primary = null;
+  try { primary = getBotSkill(bot); } catch (e) {}
+  if (!primary) primary = { id: bot.skId || 318, n: 'Tuyệt Kỹ', rad: bot.type === 'melee' ? 85 : 240 };
+  const fallback = { skill: primary, kind: 'hit' };
+  if (typeof SK === 'undefined' || !SK || !targetObj || !targetObj.ent) return fallback;
+  const kit = botAiKit(bot);
+  const prof = botAiProfile(bot);
+  const ent = targetObj.ent;
+  const dist = Math.hypot((ent.x || 0) - bot.x, (ent.y || 0) - bot.y);
+  let hpPct = null;
+  if (targetObj.type === 'hero') hpPct = (typeof R !== 'undefined' && R && R.P && R.P.life) ? R.life / R.P.life : null;
+  else {
+    const mx = ent.max || ent.maxHp || ent.hpMax || 0;
+    if (mx > 0) hpPct = ent.hp / mx;
+  }
+  const pick = function (id, kind) { return { skill: SK[id], kind: kind }; };
+  // 1) DoT opener — poison first, then let it work
+  if (kit.dot && botAiReady(bot, kit.dot) && !botAiDotOn(bot, ent)) return pick(kit.dot, 'dot');
+  // 2) curse opener vs a fresh/strong target (resist shred)
+  if (kit.curse && botAiReady(bot, kit.curse) &&
+    !(bot._curseEnt === ent && (bot._curseT || 0) > botAiGameT()) &&
+    (targetObj.type !== 'monster' || hpPct === null || hpPct > 0.6)) return pick(kit.curse, 'curse');
+  // 3) execute — burst the finisher into a weakened target
+  const execAt = (prof.arch === 'burst' || prof.arch === 'assassin') ? 0.40 : 0.30;
+  if (kit.nuke && hpPct !== null && hpPct <= execAt && botAiReady(bot, kit.nuke)) return pick(kit.nuke, 'nuke');
+  // 4) control vs strong targets (stun skills)
+  if (kit.control && kit.control !== kit.nuke && botAiReady(bot, kit.control) &&
+    (targetObj.type !== 'monster' || hpPct === null || hpPct > 0.6) &&
+    Math.random() < (prof.arch === 'control' ? 0.8 : 0.55)) return pick(kit.control, 'control');
+  // 5) AoE when the target has company
+  if (kit.aoe && botAiReady(bot, kit.aoe) && targetObj.type === 'monster' &&
+    typeof R !== 'undefined' && R && R.enemies) {
+    let near = 0;
+    for (const m of R.enemies) {
+      if (m.dead || m.hp <= 0 || m === ent) continue;
+      if (Math.hypot(m.x - ent.x, m.y - ent.y) <= 150) near++;
+    }
+    if (near >= ((prof.arch === 'cleave' || prof.arch === 'aoe') ? 2 : 3)) return pick(kit.aoe, 'aoe');
+  }
+  // 6) poke sects favour their longest-reach skill at range
+  if ((prof.arch === 'poke' || prof.arch === 'dot') && dist > 170 && kit.poke && botAiReady(bot, kit.poke)) {
+    return pick(kit.poke, 'hit');
+  }
+  // 7) rotation: strongest ready kit skill, else the primary filler
+  for (const id of kit.dmg) {
+    if (id && SK[id] && botAiReady(bot, id)) return { skill: SK[id], kind: 'hit' };
+  }
+  return fallback;
+}
+
+// ---- SUPPORT: heal / buff casts that consume the attack slot ----
+// Returns true when the bot spent this beat on a support cast.
+function botAiSupportAct(bot) {
+  if (typeof SK === 'undefined' || !SK) return false;
+  const kit = botAiKit(bot);
+  if (!kit.heal && !kit.buff) return false;
+  const prof = botAiProfile(bot);
+  const gt = botAiGameT();
+  const castFx = function (targetEnt, skill) {
+    if (typeof skillFx === 'function') try { skillFx(bot, targetEnt, skill); } catch (e) {}
+    if (skill.id && typeof skillSfx === 'function') try { skillSfx(skill.id); } catch (e) {}
+  };
+  // HEAL — self first, then the most-hurt party ally / the hero (party modes)
+  if (kit.heal && botAiReady(bot, kit.heal)) {
+    const hs = SK[kit.heal];
+    const selfAt = prof.healAt || 0.55;
+    if (bot.maxHp > 0 && bot.hp / bot.maxHp < selfAt) {
+      bot.hp = Math.min(bot.maxHp, bot.hp + bot.maxHp * 0.24);
+      castFx(bot, hs);
+      botAiSetCd(bot, kit.heal, 8);
+      return true;
+    }
+    if (bot._party && typeof R !== 'undefined' && R && R.aiBotsActive) {
+      let worst = null, worstF = 0.5;
+      for (const a of R.aiBotsActive) {
+        if (a === bot || !a || a._party !== bot._party || a.hp <= 0 || !a.maxHp) continue;
+        const f = a.hp / a.maxHp;
+        if (f < worstF && Math.hypot(a.x - bot.x, a.y - bot.y) < 340) { worst = a; worstF = f; }
+      }
+      if (worst) {
+        worst.hp = Math.min(worst.maxHp, worst.hp + worst.maxHp * 0.22);
+        castFx(worst, hs);
+        botAiSetCd(bot, kit.heal, 8);
+        return true;
+      }
+      if (typeof H !== 'undefined' && R.P && R.life > 0 && R.P.life > 0 &&
+        R.life / R.P.life < 0.45 && Math.hypot(H.x - bot.x, H.y - bot.y) < 340) {
+        R.life = Math.min(R.P.life, R.life + R.P.life * 0.18);
+        castFx(H, hs);
+        botAiSetCd(bot, kit.heal, 8);
+        return true;
+      }
+    }
+  }
+  // BUFF — only in a fight, only when it is not already up
+  if (kit.buff && botAiReady(bot, kit.buff) && !(bot._buffUntil > gt) &&
+    (bot.target || bot.hostile || bot._party)) {
+    const bs = SK[kit.buff];
+    bot._buffUntil = gt + 25;
+    castFx(bot, bs);
+    botAiSetCd(bot, kit.buff, 10);
+    return true;
+  }
+  return false;
+}
+
+// ---- HP POTION from the bot's own persisted stock (e.pots) ----
+function botAiPotion(bot) {
+  const e = (typeof botLifeEntry === 'function') ? botLifeEntry(bot) : null;
+  if (!e) return false;
+  if (typeof botLifeInitEntry === 'function') botLifeInitEntry(e);
+  if (e.pots === undefined) e.pots = 3;
+  const gt = botAiGameT();
+  if ((bot._potCdT || 0) > gt) return false;
+  if (e.pots <= 0) {
+    // restock from the bot's own purse: 1 purse unit buys 3 potions
+    if ((e.purse || 0) >= 1) { e.purse -= 1; e.pots += 3; bot.purse = e.purse; }
+    else return false;
+  }
+  e.pots -= 1;
+  bot._potCdT = gt + 18;
+  bot.hp = Math.min(bot.maxHp, bot.hp + bot.maxHp * 0.35);
+  if (typeof burst === 'function') burst(bot.x, bot.y, '#7ed957');
+  if (Math.random() < 0.3 && !bot.bubbleText) { bot.bubbleText = 'Uống dược!'; bot.bubbleT = 1.6; }
+  return true;
+}
+
+// ---- DoT bookkeeping: ticks registered by botExecuteAttack ----
+function botAiDotKillMonster(bot, ent) {
+  ent.dead = true;
+  if (typeof onKill === 'function') onKill(ent);
+  bot.campX = ent.x; bot.campY = ent.y;
+  if (!bot.loot) bot.loot = { gold: 0, items: 0, kills: 0 };
+  bot.loot.kills++;
+  let md = 0;
+  try { if (typeof moneyDrop === 'function') md = moneyDrop(ent) || 0; } catch (e) {}
+  if (md > 0) {
+    bot.loot.gold += Math.round(md);
+    const e3 = (typeof botLifeEntry === 'function') ? botLifeEntry(bot) : null;
+    if (e3) { botLifeInitEntry(e3); e3.purse = (e3.purse || 0) + md / BOTLIFE_GOLD_PER_PURSE; bot.purse = e3.purse; }
+  }
+  const eX = (typeof botLifeEntry === 'function') ? botLifeEntry(bot) : null;
+  bot.exp = (bot.exp || 0) + (ent.L || 1) * 35 * (eX ? botLifeXpMul(eX) : 1);
+  const own = Math.max(1, bot.ownLvl || bot.lvl || 1);
+  if (bot.exp >= own * 180) {
+    bot.exp = 0;
+    bot.ownLvl = own + 1;
+    botLifeApplyBand(bot, false);
+    bot.hp = bot.maxHp;
+    bot.bubbleText = 'Thăng cấp ' + bot.lvl + '! Công lực đại tiến!';
+    bot.bubbleT = 2.5;
+    if (typeof burst === 'function') burst(bot.x, bot.y, '#ffd700');
+    botAiSyncOut(bot);
+    if (typeof save === 'function') try { save(); } catch (e) {}
+  } else {
+    botAiSyncOut(bot);
+  }
+}
+
+function botAiDotTick(bot, dt) {
+  if (!bot._dots || !bot._dots.length) return;
+  const gt = botAiGameT();
+  for (let i = bot._dots.length - 1; i >= 0; i--) {
+    const d = bot._dots[i];
+    const ent = d.ent;
+    let gone = !ent || gt > d.until;
+    if (!gone && d.type === 'monster' && (ent.dead || ent.hp <= 0)) gone = true;
+    if (!gone && d.type === 'hero' && (typeof R === 'undefined' || !R || R.life <= 0)) gone = true;
+    if (!gone && d.type === 'goldBoss' && (typeof R === 'undefined' || !R || !R.goldBoss || R.goldBoss.hp <= 0)) gone = true;
+    if (gone) { bot._dots.splice(i, 1); continue; }
+    d.acc = (d.acc || 0) + d.ps * dt;
+    const whole = Math.floor(d.acc);
+    if (whole < 1) continue;
+    d.acc -= whole;
+    if (d.type === 'monster') {
+      ent.hp = Math.max(0, ent.hp - whole);
+      ent.hitT = 0.12;
+      if ((d._txtT || 0) <= gt && typeof R !== 'undefined' && R && R.txt) {
+        d._txtT = gt + 1;
+        R.txt.push({ t: '-' + fmt(whole), x: ent.x + (Math.random() * 20 - 10), y: ent.y - 45, color: '#7ed957', size: 11, life: 0.7 });
+      }
+      if (ent.hp <= 0 && !ent.dead) { bot._dots.splice(i, 1); botAiDotKillMonster(bot, ent); }
+    } else if (d.type === 'hero') {
+      R.life = Math.max(0, R.life - whole);
+      if (R.life <= 0) {
+        bot._dots.splice(i, 1);
+        if (typeof heroDeath === 'function') heroDeath();
+        bot.bubbleText = 'Ha ha! Võ nghệ của ngươi còn non lắm!';
+        bot.bubbleT = 3.5;
+        bot.hostile = false; bot.pkMode = 0; bot.target = null;
+      }
+    } else if (d.type === 'goldBoss') {
+      R.goldBoss.hp = Math.max(0, R.goldBoss.hp - whole);
+      if (R.goldBoss.hp <= 0 && typeof onGoldBossDefeated === 'function') onGoldBossDefeated(R.goldBoss);
+    }
+  }
+}
+
+
+// ================= GOLD BOSS BUFF (v16, Thanh 2026-12-08) =================
+// BOSSBANG_V16 — with the v15 rush, 20 bots + the hero converge on every
+// Gold Boss; the stock boss died in ~4 s (field, measured) and hit for
+// nothing against ~62k-HP bots. Spawn-time stat scaling ONLY: HP and
+// damage are multiplied when a boss entity is created; spawn cadence,
+// invul phases, the out-of-combat regen, rewards and every other
+// mechanic stay exactly the game's own.
+//   field boss (spawnGoldBoss -> R.enemies ent):  HP x125, dmg x20
+//     (17,725 -> ~2.22M HP vs the measured full-rush crowd DPS of
+//      ~13.4k/s at 14 bots / ~18k/s at 20 = a ~2-2.7 min fight;
+//      189 -> 3,780 dmg/hit — the boss only ever swings at the hero in
+//      the stock engine, so this is what makes standing in its face
+//      genuinely dangerous instead of a tickle)
+//   town boss (spawnNextGoldBoss / gbSystemTick -> gbState.active):
+//     HP x2, dmg x3 (1.44M -> 2.88M; hero+crowd ~13.5k/s engaged
+//      = ~3.5 min; 2,166 -> 6,498 dmg/hit through the town combat)
+//   kill rewards (Thanh, same order): the stock onGoldBossDefeated
+//     grants, per kill at lvl 130 — 50,000 gold, +25 KNB (town boss
+//     +100 more), +30 fd (town +25 more), huyen thiet grade-9 x4
+//     (town +5 more), one boss-class rollDrops set + one rare-drop
+//     roll + chance materials. The bonus
+//     below flows through the SAME function (wrapped) and the SAME
+//     channels: +150,000 gold (total x4), +75 KNB, +30 fd, huyen thiet
+//     x2 total, +2 extra rollDrops sets and +1 extra rare-drop roll at
+//     the corpse. Cadence-bounded (30-min spawns); the v19 guild split
+//     will divide this same pool later — no split built here.
+// The town wrapper re-checks every tick: if the stock code re-derives
+// the ent's maxHp (its own _scaledV2/_scaledV3 passes), the x2 ratio is
+// re-applied to the new base instead of being lost or doubled.
+const BOSSBANG_FIELD_HP = 125, BOSSBANG_FIELD_DMG = 20;
+const BOSSBANG_TOWN_HP = 2, BOSSBANG_TOWN_DMG = 3;
+
+function bossBangScaleField() {
+  try {
+    if (typeof R === 'undefined' || !R || !R.enemies) return;
+    for (const m of R.enemies) {
+      if (m && m.goldBoss && !m._v16BossBuff) {
+        m._v16BossBuff = true;
+        m.max = Math.round((m.max || m.hp) * BOSSBANG_FIELD_HP);
+        m.hp = m.max;
+        m.dmg = Math.round((m.dmg || 0) * BOSSBANG_FIELD_DMG);
+      }
+    }
+  } catch (e) {}
+}
+
+function bossBangScaleTown() {
+  try {
+    if (typeof getGbState !== 'function') return;
+    const st = getGbState();
+    const a = st && st.active;
+    if (!a) return;
+    if (!a._v16BossBuff) {
+      a._v16BossBuff = true;
+      a.maxHp = Math.round((a.maxHp || a.hp) * BOSSBANG_TOWN_HP);
+      if (a.max !== undefined) a.max = a.maxHp;
+      a.hp = a.maxHp;
+      a.dmg = Math.round((a.dmg || 0) * BOSSBANG_TOWN_DMG);
+      a._v16BossMax = a.maxHp;
+      a._v16BossDmg = a.dmg;
+    } else {
+      // stock re-derived the stats from its own base: re-apply the
+      // multipliers to the new base values (hp keeps its fraction)
+      if (a._v16BossMax && a.maxHp !== a._v16BossMax) {
+        const hpFrac = a.maxHp > 0 ? a.hp / a.maxHp : 1;
+        a.maxHp = Math.round(a.maxHp * BOSSBANG_TOWN_HP);
+        if (a.max !== undefined) a.max = a.maxHp;
+        a.hp = Math.round(a.maxHp * hpFrac);
+        a._v16BossMax = a.maxHp;
+      }
+      if (a._v16BossDmg && a.dmg !== a._v16BossDmg) {
+        a.dmg = Math.round(a.dmg * BOSSBANG_TOWN_DMG);
+        a._v16BossDmg = a.dmg;
+      }
+    }
+  } catch (e) {}
+}
+
+function bossBangRewardBonus(ent) {
+  try {
+    if (!ent || typeof S === 'undefined' || !S) return;
+    const lines = [];
+    S.gold = (S.gold || 0) + 150000;
+    lines.push((typeof fmtL === 'function' ? fmtL(150000) : 150000) + ' lượng');
+    S.knb = (S.knb || 0) + 75;
+    lines.push('+75 Kim Nguyên Bảo');
+    if (typeof RW === 'function') { const rw = RW(); if (rw) rw.fd = (rw.fd || 0) + 30; }
+    if (typeof matAdd === 'function') {
+      const ht = Math.min(10, Math.max(6, Math.floor((S.lvl || 100) / 18) + 2));
+      matAdd('ht', ht, 4);
+      lines.push('Huyền thiết cấp ' + ht);
+    }
+    if (typeof rollDrops === 'function' && typeof dropToGround === 'function') {
+      const def = (typeof GOLD_BOSS_DEFS !== 'undefined' && GOLD_BOSS_DEFS)
+        ? (GOLD_BOSS_DEFS[ent.idx] || GOLD_BOSS_DEFS[0]) : null;
+      const tpl = { cls: 'boss', L: Math.max(S.lvl || 100, 100), series: def && typeof def.series === 'number' ? def.series : 0, x: ent.x, y: ent.y };
+      for (let i = 0; i < 2; i++) {
+        const drops = rollDrops(tpl);
+        for (const d of drops) dropToGround(d, ent);
+      }
+      if (def && typeof rollGoldBossRareDrop === 'function') {
+        const rare = rollGoldBossRareDrop(def, ent);
+        if (rare) dropToGround(rare, ent);
+      }
+    }
+    if (typeof log === 'function') log('<b style="color:#ffd24a">Thưởng thêm Boss Hoàng Kim:</b> ' + lines.join(' · '));
+  } catch (e) {}
+}
+
+(function bossBangInstall() {
+  if (typeof spawnGoldBoss === 'function') {
+    const _origSpawnField = spawnGoldBoss;
+    spawnGoldBoss = function () {
+      const r = _origSpawnField.apply(this, arguments);
+      bossBangScaleField();
+      return r;
+    };
+  }
+  if (typeof spawnNextGoldBoss === 'function') {
+    const _origSpawnTown = spawnNextGoldBoss;
+    spawnNextGoldBoss = function () {
+      const r = _origSpawnTown.apply(this, arguments);
+      bossBangScaleTown();
+      return r;
+    };
+  }
+  if (typeof gbSystemTick === 'function') {
+    const _origGbTick = gbSystemTick;
+    gbSystemTick = function () {
+      const r = _origGbTick.apply(this, arguments);
+      bossBangScaleTown();
+      return r;
+    };
+  }
+  if (typeof onGoldBossDefeated === 'function') {
+    const _origDefeated = onGoldBossDefeated;
+    onGoldBossDefeated = function (ent) {
+      const r = _origDefeated.apply(this, arguments);
+      bossBangRewardBonus(ent);
+      return r;
+    };
+  }
+})();
+
+
 function botAiEntry(bot) {
   if (typeof getAiBotsState !== 'function') return null;
   const st = getAiBotsState();
@@ -1612,6 +2114,7 @@ function pkBotTick(dt) {
     bot.aiTimer = (bot.aiTimer || 0) - dt;
     bot.wanderT = (bot.wanderT || 0) - dt;
     bot.upgT = (bot.upgT || 0) - dt;
+    botAiDotTick(bot, dt);
     if (!bot.target && bot.hp < bot.maxHp) {
       bot.hp = Math.min(bot.maxHp, bot.hp + bot.maxHp * 0.08 * dt);
     }
@@ -1620,6 +2123,8 @@ function pkBotTick(dt) {
     botLifeApplyBand(bot, true);
     // ---- DEPARTURE (walk out, then despawn) ----
     if (botLifeDepartTick(bot, dt)) { botAiSyncOut(bot); continue; }
+    // ---- POTION (v16): a player drinks before deciding to run ----
+    if (bot.maxHp > 0 && bot.hp / bot.maxHp < 0.42) botAiPotion(bot);
     // ---- FLEE & RECOVER ----
     const hpFrac = bot.maxHp > 0 ? bot.hp / bot.maxHp : 1;
     if (!bot.fleeing && hpFrac < 0.30 && (bot.target || bot.hostile)) {
@@ -1648,6 +2153,12 @@ function pkBotTick(dt) {
         botAiSyncOut(bot);
         continue;
       }
+    }
+    // ---- SUPPORT (v16): heal/buff casts outrank the next hit ----
+    if (bot.atkCd <= 0 && botAiSupportAct(bot)) {
+      bot.atkCd = 0.85; bot.act = 'at'; bot.actT = 0;
+      botAiSyncOut(bot);
+      continue;
     }
     // ---- stuck-target watchdog ----
     // If the current monster's hp has not dropped for 12 s (unreachable
@@ -1793,7 +2304,7 @@ function pkBotTick(dt) {
       // ways obsSteer is already tuned for. Attack range below is
       // still judged on the REAL distance to the boss (dist).
       const gbApproach = ent.goldBoss && typeof obsSteer === 'function' &&
-        dist > (bot.type === 'melee' ? 75 : 240);
+        dist > (bot.type === 'melee' ? 75 : botAiPref(bot) + 30);
       if (gbApproach) {
         const px0 = bot.x, py0 = bot.y;
         obsSteer(bot, tx, ty, bot.spd * (dist > 140 ? 1.85 : 1.15) * dt);
@@ -1824,7 +2335,7 @@ function pkBotTick(dt) {
           }
         } else bot._gbStuckT = 0;
       } else if (bot.type === 'melee') {
-        if (dist > 75) {
+        if (dist > botAiEngage(bot)) {
           const fast = dist > 140;
           const step = bot.spd * (fast ? 1.85 : 1.15) * dt;
           const nx = bot.x + (tx - bot.x) / dist * step;
@@ -1841,7 +2352,7 @@ function pkBotTick(dt) {
           } else if (bot.actT >= 0.25) bot.act = 'st';
         }
       } else {
-        if (dist < 95) {
+        if (dist < botAiPref(bot) - 55) {
           bot.kiting = true;
           const step = bot.spd * 1.35 * dt;
           const nx = bot.x - (tx - bot.x) / dist * step;
@@ -1852,7 +2363,7 @@ function pkBotTick(dt) {
             botExecuteAttack(bot, bot.target);
             bot.atkCd = 0.85;
           }
-        } else if (dist <= 240) {
+        } else if (dist <= botAiPref(bot) + 30) {
           bot.kiting = false;
           if (bot.atkCd <= 0) {
             botExecuteAttack(bot, bot.target);
@@ -1959,29 +2470,46 @@ function botAiSkill2(bot) {
 }
 
 function botAiPickSkill(bot, targetObj) {
-  const primary = getBotSkill(bot);
-  const second = botAiSkill2(bot);
-  if (!second || second.id === primary.id) return primary;
-  const ent = targetObj.ent;
-  const dist = ent ? Math.hypot((ent.x || 0) - bot.x, (ent.y || 0) - bot.y) : 0;
-  if (bot.type === 'melee') {
-    bot.atkCount = (bot.atkCount || 0) + 1;
-    return bot.atkCount % 3 === 0 ? second : primary;
-  }
-  const radOf = function (s) { return s.rad || s.radius || 240; };
-  const radP = radOf(primary), radS = radOf(second);
-  const longer = radS > radP ? second : primary;
-  const shorter = longer === primary ? second : primary;
-  return dist > 160 ? longer : shorter;
+  // v16: the pick IS the decision layer (see botAiDecide in the v16 block)
+  return botAiDecide(bot, targetObj).skill;
 }
 
 function botExecuteAttack(bot, targetObj) {
   const ent = targetObj.ent;
   if (!ent) return;
-  const skill = botAiPickSkill(bot, targetObj);
+  const dec = botAiDecide(bot, targetObj);
+  const skill = dec.skill;
   if (typeof skillFx === 'function') try { skillFx(bot, ent, skill); } catch (e) {}
   if (skill.id && typeof skillSfx === 'function') try { skillSfx(skill.id); } catch (e) {}
-  const roll = bot.dmg * (0.85 + Math.random() * 0.3);
+  botAiSetCd(bot, skill.id, 0);
+  // the chosen skill's own hurt% now matters (that is what makes the burst
+  // pick a real decision); buff uptime and a live curse mark factor in too
+  const gt = botAiGameT();
+  const hurtF = skill.hurt ? Math.min(1.25, Math.max(0.7, 0.65 + skill.hurt / 200)) : 1;
+  const buffF = (bot._buffUntil && bot._buffUntil > gt) ? 1.12 : 1;
+  const curseF = (bot._curseEnt === ent && (bot._curseT || 0) > gt) ? 1.1 : 1;
+  let roll = bot.dmg * (0.85 + Math.random() * 0.3) * hurtF * buffF * curseF;
+  if (dec.kind === 'dot') roll *= 0.6;      // poison pays part now, part over time
+  if (dec.kind === 'curse') roll *= 0.5;    // the shred cast itself hits softly
+  if (dec.kind === 'curse') { bot._curseEnt = ent; bot._curseT = gt + 8; }
+  // per-second DoT payload, priced with the same taken formula as the hit
+  let dotPs = 0;
+  if (dec.kind === 'dot') {
+    if (targetObj.type === 'hero') {
+      const hd = (typeof R !== 'undefined' && R && R.P && R.P.def) ? R.P.def : 100;
+      dotPs = Math.max(2, roll / 0.6 * (100 / (100 + hd * 0.4))) * 0.22;
+    } else if (targetObj.type === 'goldBoss') {
+      dotPs = Math.max(2, roll / 0.6 - ((typeof R !== 'undefined' && R && R.goldBoss && R.goldBoss.def) || 100) * 0.15) * 0.22;
+    } else {
+      dotPs = Math.max(2, roll / 0.6 * 1.5 - (ent.def || 10) * 0.3) * 0.22;
+    }
+  }
+  const registerDot = function () {
+    if (dec.kind !== 'dot' || dotPs <= 0) return;
+    if (!bot._dots) bot._dots = [];
+    for (let i = bot._dots.length - 1; i >= 0; i--) if (bot._dots[i].ent === ent) bot._dots.splice(i, 1);
+    bot._dots.push({ ent: ent, type: targetObj.type, until: gt + 4, ps: dotPs, acc: 0 });
+  };
   if (targetObj.type === 'hero') {
     if (R.life <= 0) return;
     const heroDef = R.P && R.P.def ? R.P.def : 100;
@@ -1994,7 +2522,7 @@ function botExecuteAttack(bot, targetObj) {
       bot.bubbleText = 'Ha ha! Võ nghệ của ngươi còn non lắm!';
       bot.bubbleT = 3.5;
       bot.hostile = false; bot.pkMode = 0; bot.target = null;
-    }
+    } else registerDot();
   } else if (targetObj.type === 'goldBoss') {
     if (!R.goldBoss || R.goldBoss.hp <= 0 || isNaN(R.goldBoss.hp)) return;
     const taken = Math.max(25, Math.round(roll - (R.goldBoss.def || 100) * 0.15));
@@ -2003,6 +2531,7 @@ function botExecuteAttack(bot, targetObj) {
     if (typeof burst === 'function') burst(R.goldBoss.x, R.goldBoss.y, '#ffd24a');
     if (R.txt) R.txt.push({ t: '-' + fmt(taken), x: R.goldBoss.x + (Math.random() * 40 - 20), y: R.goldBoss.y - 85, color: '#ffd24a', size: 13, life: 0.75 });
     if (R.goldBoss.hp <= 0 && typeof onGoldBossDefeated === 'function') onGoldBossDefeated(R.goldBoss);
+    else registerDot();
   } else if (targetObj.type === 'monster') {
     if (ent.hp <= 0 || ent.dead) return;
     const taken = Math.max(20, Math.round(roll * 1.5 - (ent.def || 10) * 0.3));
@@ -2051,7 +2580,7 @@ function botExecuteAttack(bot, targetObj) {
       } else {
         botAiSyncOut(bot);
       }
-    }
+    } else registerDot();
   }
 }function handleHeroAttackBot(_0x22d012){const _0x5d08ee=_0x980524,_0x44ae8f=R[_0x5d08ee(0x54ba)];if(!_0x44ae8f||_0x44ae8f['hp']<=0x0||_0x44ae8f[_0x5d08ee(0x5124)]){R[_0x5d08ee(0x54ba)]=null;return;}const dist=Math['hypot'](_0x44ae8f['x']-H['x'],_0x44ae8f['y']-H['y']);if(dist>0x1c2)return;R[_0x5d08ee(0x36bd)]=(R[_0x5d08ee(0x36bd)]||0x0)-_0x22d012;if(R[_0x5d08ee(0x36bd)]<=0x0){const _0x3ee1c0=R['P'];if(!_0x3ee1c0)return;let _0x13f955=typeof pickAttack===_0x5d08ee(0x337)?pickAttack(_0x3ee1c0,!![]):null;if(!_0x13f955)_0x13f955=_0x3ee1c0[_0x5d08ee(0x231b)]||_0x3ee1c0[_0x5d08ee(0x4bb9)];const atkSpd=_0x3ee1c0[_0x5d08ee(0xc25)]?Math['max'](0.35,0.75/_0x3ee1c0[_0x5d08ee(0xc25)]):0.55;R[_0x5d08ee(0x36bd)]=_0x13f955&&_0x13f955['cd']?Math[_0x5d08ee(0x30fe)](atkSpd,_0x13f955['cd']):atkSpd,H[_0x5d08ee(0x51be)]=typeof dirOf===_0x5d08ee(0x337)?dirOf(_0x44ae8f['x']-H['x'],_0x44ae8f['y']-H['y']):0x0,H['face']=_0x44ae8f['x']>=H['x']?0x1:-0x1,H['act']='at',H[_0x5d08ee(0x4119)]=0x0;if(typeof skillFx===_0x5d08ee(0x337)&&_0x13f955)skillFx(H,_0x44ae8f,_0x13f955);if(_0x13f955&&_0x13f955['id']&&typeof skillSfx===_0x5d08ee(0x337))try{skillSfx(_0x13f955['id']);}catch(_0x1b7a02){}const _0x4c6682=(_0x3ee1c0[_0x5d08ee(0x3e1c)]||0x96)*(0.9+Math[_0x5d08ee(0x1a42)]()*0.35),_0x8a4594=Math['max'](0x14,Math[_0x5d08ee(0x1825)](_0x4c6682*(0x64/(0x64+_0x44ae8f[_0x5d08ee(0x4cb0)]*0.45))));_0x44ae8f['hp']=Math[_0x5d08ee(0x30fe)](0x0,_0x44ae8f['hp']-_0x8a4594);if(typeof burst===_0x5d08ee(0x337))burst(_0x44ae8f['x'],_0x44ae8f['y'],_0x5d08ee(0x2fc2));R[_0x5d08ee(0x305f)]&&R[_0x5d08ee(0x305f)][_0x5d08ee(0x779)]({'t':'-'+fmt(_0x8a4594),'x':_0x44ae8f['x']+(Math[_0x5d08ee(0x1a42)]()*0x1e-0xf),'y':_0x44ae8f['y']-0x4b,'color':_0x5d08ee(0x34fd),'size':0xe,'life':0.85});!_0x44ae8f[_0x5d08ee(0x2bec)]&&(_0x44ae8f[_0x5d08ee(0x2bec)]=!![],_0x44ae8f[_0x5d08ee(0x220b)]=0x1,_0x44ae8f[_0x5d08ee(0x36e7)]={'type':_0x5d08ee(0x4eab),'ent':H,'x':H['x'],'y':H['y']},_0x44ae8f[_0x5d08ee(0x526d)]=_0x44ae8f[_0x5d08ee(0x46f3)]||_0x5d08ee(0x2def)+_0x5d08ee(0x41ac)+_0x5d08ee(0x51fe)+'\x20à!',_0x44ae8f['bubbleT']=3.5,toast('⚔\x20'+_0x44ae8f[_0x5d08ee(0x26c)]+(_0x5d08ee(0x4aae)+'Ồ\x20SÁT]\x20phả'+_0x5d08ee(0x2e10)+_0x5d08ee(0x26c1))));if(_0x44ae8f['hp']<=0x0){_0x44ae8f[_0x5d08ee(0x22b1)]=_0x5d08ee(0x2880),_0x44ae8f[_0x5d08ee(0x4119)]=0x0,R[_0x5d08ee(0x54ba)]=null,S[_0x5d08ee(0x3d54)]=(S['pkValue']||0x0)+0x1;const goldReward=0x7d0+_0x44ae8f[_0x5d08ee(0x3423)]*0xfa;S[_0x5d08ee(0x1744)]=(S[_0x5d08ee(0x1744)]||0x0)+goldReward,log(_0x5d08ee(0x3824)+_0x5d08ee(0x2d23)+_0x5d08ee(0x18e0)+_0x5d08ee(0x4d9a)+_0x5d08ee(0x3ed6)+_0x5d08ee(0x2c2d)+'gục\x20Hiệp\x20K'+_0x5d08ee(0x3d27)+'yle=\x22color'+':#ffd24a\x22>'+_0x44ae8f[_0x5d08ee(0x26c)]+_0x5d08ee(0x39bd)+_0x44ae8f['lvl']+(_0x5d08ee(0x125e)+_0x5d08ee(0x10b8))+fmtL(goldReward)+('\x20lượng</b>'+_0x5d08ee(0x2c69)+_0x5d08ee(0x23b1)+'>')+S[_0x5d08ee(0x3d54)]+_0x5d08ee(0x27dd)),toast(_0x5d08ee(0x2b0a)+'c\x20'+_0x44ae8f[_0x5d08ee(0x26c)]+'!\x20Nhận\x20'+fmtL(goldReward)+_0x5d08ee(0x45eb)),refreshPkBtn();if(typeof save===_0x5d08ee(0x337))save();}}}function aiBotClick(cx, cy) {
   if (!R || !R.aiBotsActive || !R.aiBotsActive.length) return false;
