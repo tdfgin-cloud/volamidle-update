@@ -44,8 +44,11 @@
      guild line: '[Tên Bang] · Bang chủ' / '[Tên Bang]'. Bot
      nameplates resolve dynamic guild names through the features
      bundle's guildNameOf() (v19 patch).
-   - Panel: a "⚜ Bang Hội" button is injected into #u20menu, which
-     minhud's grid adopts into the ☰ bảng tổng (key id:ghBtn).
+   - Entry: minhud's TOP function row carries a "⚜ Bang Hội" slot
+     immediately before Cài đặt (v20; it sat in the ☰ grid in
+     v19 and rendered wrong — the stock .u20mi is a sprite
+     button with no text styling). The slot proxy-clicks the
+     hidden #ghBtn kept here; its click opens the panel.
    - GUILD BOSS (weekly): from the panel, in a field stage, a
      boss-template enemy spawns by the hero and the guild's bot
      members are drafted as a _party (the v15 instance-presence
@@ -67,10 +70,10 @@
   var PARTY_MAX = 9;            // guild-boss party size
   var MAX_GUILDS = 8;           // bot guilds total (5 starting + up to 3 founded)
   var FOUND_NAMES = ['Hắc Phong Hội', 'Thanh Long Bang', 'Bạch Hổ Đường', 'Huyền Vũ Môn', 'Thiên Ưng Giáo', 'Cự Kình Bang', 'Phi Ưng Hội', 'Thiết Chưởng Bang', 'Kim Tiền Hội', 'Lạc Dương Bang'];
-  var GB_HP_MUL = 60;           // guild boss HP = boss template max x 60 (calibrated in the v19 harness)
-  var GB_DMG_MUL = 1.25;
+  var GB_HP_MUL = 75;           // guild boss HP = boss template max x 60 (calibrated in the v19 harness)
+  var GB_DMG_MUL = 1.6;
   var GB_LIMIT_MS = 8 * 60 * 1000;
-  var GB_KNB = 150;
+  var GB_KNB = 225;
 
   /* ---------------- game access helpers (lenhbai patterns) ---------------- */
   function gameS() {
@@ -635,14 +638,14 @@
     var S = gameS();
     if (!S) { endRun(); return; }
     S.guildBossWeek = weekKey();
-    var gold = 4000 * Math.max(1, S.lvl || 1);
+    var gold = 6000 * Math.max(1, S.lvl || 1);
     S.gold = (S.gold || 0) + gold;
     S.knb = (S.knb || 0) + GB_KNB;
     var gain = gameFn('botLifeEntryGainExp');
     var mates = guildMates();
     mates.forEach(function (e) {
-      if (gain) { try { gain(e, 300 + (S.lvl || 1) * 20); } catch (err) {} }
-      e.purse = (e.purse || 0) + 8 + Math.floor(Math.random() * 23);
+      if (gain) { try { gain(e, 450 + (S.lvl || 1) * 30); } catch (err) {} }
+      e.purse = (e.purse || 0) + 12 + Math.floor(Math.random() * 34);
       if (e.loot) e.loot.kills = (e.loot.kills || 0) + 1;
     });
     // mirror the credits onto active member bots' runtime purse:
@@ -954,15 +957,19 @@
   function ensureEntryButton() {
     if (!inWorld()) return;
     if (document.getElementById('ghBtn')) return;
-    var menu = document.getElementById('u20menu');
-    if (!menu) return;
+    var host = document.getElementById('ghBtnHost');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'ghBtnHost';
+      host.style.display = 'none';
+      document.body.appendChild(host);
+    }
     var b = document.createElement('button');
     b.id = 'ghBtn';
-    b.className = 'u20mi';
     b.type = 'button';
-    b.textContent = '⚜ Bang Hội';
+    b.textContent = 'Bang Hội';
     b.addEventListener('click', function () { openPanel(); });
-    menu.appendChild(b);
+    host.appendChild(b);
   }
 
   /* ---------------- main loops ---------------- */

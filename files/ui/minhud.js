@@ -720,9 +720,23 @@
      is self-correcting and idempotent; the game's left/bottom
      and handlers are untouched. A MutationObserver applies it
      the moment the picker is added; the guard tick re-checks. */
+  function pruneSkPick(p) {
+    /* v20 (Thanh): the MAIN slot's picker offers ONLY the two
+       trấn phái tiers — 90 and 150. Rows are the game's own
+       buttons; non-matching rows are hidden, handlers untouched. */
+    if (!p || !p.dataset || String(p.dataset.i) !== "0") return;
+    if (typeof SK === "undefined" || !SK) return;
+    var rows = p.querySelectorAll("button.spk[data-ss]");
+    for (var j = 0; j < rows.length; j++) {
+      var d = SK[rows[j].getAttribute("data-ss")];
+      if (!d) continue; // not a skill row (the clear-slot entry) — stock, keep
+      if (d.tier !== 90 && d.tier !== 150) rows[j].style.display = "none";
+    }
+  }
   function fixSkPick() {
     var p = document.getElementById("skPick");
     if (!p) return;
+    pruneSkPick(p);
     /* Measure the picker's GAME-given position: clear our own
        transform first, or the rect already includes it and the
        next pass would compute a zero delta and wipe the shift
@@ -806,6 +820,7 @@
     { k: "skill", label: "Võ công",    icon: "img/minhud/skill.png", iconOn: "img/minhud/skill_on.png", sel: '.u20mi[data-u="skill"]' },
     { k: "quest", label: "Nhiệm vụ",   icon: "img/minhud/quest.png", iconOn: "img/minhud/quest_on.png", sel: '.u20mi[data-u="quest"]' },
     { k: "act",   label: "Hoạt động",  glyph: "\uD83C\uDFEF", sel: "#u20act" },
+    { k: "guild", label: "Bang Hội",   glyph: "⚜", sel: "#ghBtn" },
     { k: "more",  label: "Cài đặt",    icon: "img/minhud/more.png",  iconOn: "img/minhud/more_on.png",  sel: '.u20mi[data-u="more"]' },
     { k: "ktc",   label: "Kỳ Trân Các", text: "KTC", sel: "#u20ktc" }
   ];

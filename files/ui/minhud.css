@@ -443,14 +443,20 @@ body.u20 #minhudSheet .hidden { display: none !important; }
 /* ---------- 3. panel button + Auto pill ---------- */
 #minhudBtn {
   position: fixed;
-  /* v9: fixed spot — flush with the top edge beside the
-     minimap cluster (right:124 parks the 40px body at
-     x751-791 on a 915px screen: clear of the top-row slots,
-     which end at x608, the centred boss bar (x302-613) and
-     the #u20zone cluster, which starts at x807). */
+  /* PREVIEW stackprev (Thanh 2026-12-08 20:58): the ☰ moves
+     UNDER the Auto pill (pill x662-743, y9-39); top:45 leaves
+     a 6px gap under the pill.
+     Follow-up (Thanh 21:05, on the preview shot): "Nút mở
+     bảng cho sát vô bản đồ nhỏ chút nữa" — the button shifts
+     RIGHT toward the minimap: right:120 puts the 40px body
+     at x755-795, a 12px gap before the minimap cluster
+     (x807+). Still clear of the top row (ends x622) and of
+     the Auto pill above it (pill y9-39, button top y45 —
+     a 6px vertical gap; right edges aligned at x795 since
+     the Auto move below, Thanh 21:35). */
   left: auto;
-  right: 124px;
-  top: 4px;
+  right: 120px;
+  top: 45px;
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -471,13 +477,18 @@ body.minhud-on #minhudBtn { display: flex; }
 body.u20win #minhudBtn { display: none !important; }
 
 /* v9: fixed spot — on the same row as the panel button,
-   immediately to its left (right:172 parks the ~81px pill at
-   x662-743, an 8px gap before the ☰; top:9 centres the 30px
-   pill against the 40px button) */
+   immediately to its left (right:172 parked the ~81px pill
+   at x662-743). PREVIEW stackprev (Thanh 2026-12-08 21:35):
+   "Nút auto cũng sát vô map luôn" — the pill shifts RIGHT
+   to hug the minimap like the ☰ under it: right:120 puts
+   the ~81px pill at x714-795, right edge aligned with the
+   ☰'s (x795), a 12px gap before the minimap cluster
+   (x807+), 6px above the ☰ (pill y9-39, button y45-85),
+   and 92px clear of the top row's end (x622). */
 #minhudAuto {
   position: fixed;
   left: auto;
-  right: 172px;
+  right: 120px;
   top: 9px;
   z-index: 29;
   display: none;
@@ -651,7 +662,11 @@ body.u20.u20logoff #u20log {
   top: 6px;
   z-index: 26;
   display: none;
-  gap: 5px;
+  /* PREVIEW stackprev: 8 slots (Bang Hội added before Cài
+     đặt) — gap 5->4 and slots 48->44px (below) so the row
+     ends at x622, clear of the Auto pill (x714-795 since
+     the 21:35 move). */
+  gap: 4px;
   pointer-events: none;
 }
 body.minhud-on #minhudTop { display: flex; }
@@ -659,8 +674,8 @@ body.u20win #minhudTop { display: none !important; }
 body.u2bagon #minhudTop { display: none !important; }
 #minhudTop .mtslot {
   position: relative !important;
-  width: 48px !important;
-  height: 48px !important;
+  width: 44px !important;
+  height: 44px !important;
   flex: none !important;
   margin: 0 !important;
   padding: 0 !important;
@@ -801,3 +816,10 @@ body.u2bagon #t-inv .u2bag .it {
   width: 31px !important;
   height: 31px !important;
 }
+
+/* PREVIEW stackprev: Bang Hội lives in the top row now —
+   its old ☰-grid entry (#ghBtn, appended by guild.js into
+   #u20menu and adopted into the grid) is hidden; the top
+   slot still proxy-clicks it (programmatic click works on
+   a display:none node). */
+#ghBtn { display: none !important; }
