@@ -1263,7 +1263,7 @@ function botLifeInstanceFill(inst) {
     activeIds.add(id);
     for (let u = 0; u < 3; u++) { if (!botLifeUpgradeTick(bot, true)) break; }
   }
-  if (inst.kind === 'arena') botLifeArenaTick();
+  if (inst.kind === 'arena') { botArenaSeasonEnsure(); botLifeArenaTick(); }
 }
 
 // Arena duel manager: at most one party bot at a time challenges the
@@ -1664,6 +1664,7 @@ function botAiDotTick(bot, dt) {
       if (R.life <= 0) {
         bot._dots.splice(i, 1);
         if (typeof heroDeath === 'function') heroDeath();
+        if (bot._party === 'arena') botArenaSeasonDuel(bot, 0);
         bot.bubbleText = 'Ha ha! Võ nghệ của ngươi còn non lắm!';
         bot.bubbleT = 3.5;
         bot.hostile = false; bot.pkMode = 0; bot.target = null;
@@ -1821,6 +1822,271 @@ function bossBangRewardBonus(ent) {
 })();
 
 
+
+// ============================================================================
+// ARENA SEASONS (v18): a 7-day rating ladder over the Đấu Trường.
+// The hero's duels against the arena party bots (v15 presence) move his
+// rating; all 50 roster bots hold ratings too and gain/lose them in
+// simulated bot-vs-bot matches resolved on the bot-life scheduler.
+// One Elo system for everyone (fair game): base 1000, zero-sum per
+// match, K=32 for the hero's real duels, K=24 for simulated matches.
+// Season state lives in S.arenaSeason {n, start, end, heroR, w, l,
+// last}; per-bot season fields ride the aiBots entries (arenaR,
+// arenaW, arenaL). Times are device-clock ms, like the game's own
+// timers. Season 1 starts on the hero's first arena entry.
+// ============================================================================
+
+const ARENA_SEASON_LEN = 7 * 24 * 3600 * 1000; // 7 days
+const ARENA_RATING_BASE = 1000;
+const ARENA_SEASON_REWARDS = [
+  { maxRank: 1, gold: 5000000, knb: 1000, qc: 3000 },
+  { maxRank: 3, gold: 3000000, knb: 600, qc: 2000 },
+  { maxRank: 10, gold: 1500000, knb: 300, qc: 1200 },
+  { maxRank: 25, gold: 800000, knb: 150, qc: 600 },
+  { maxRank: 51, gold: 300000, knb: 50, qc: 250 }
+];
+
+function botArenaSeasonInitE(e) {
+  if (!e) return e;
+  if (e.arenaR === undefined || typeof e.arenaR !== 'number') e.arenaR = ARENA_RATING_BASE;
+  if (e.arenaW === undefined) e.arenaW = 0;
+  if (e.arenaL === undefined) e.arenaL = 0;
+  return e;
+}
+
+function botArenaEloExp(ra, rb) {
+  return 1 / (1 + Math.pow(10, (rb - ra) / 400));
+}
+
+// Create the season on first use (first arena entry); settle + roll a
+// fresh season when the clock has passed the end. Settles exactly once
+// per season: settling moves `end` a full season into the future.
+function botArenaSeasonEnsure() {
+  try {
+    if (!S || !S.fac) return null;
+    const now = Date.now();
+    let ss = S.arenaSeason;
+    if (!ss || typeof ss !== 'object' || !ss.end || typeof ss.heroR !== 'number') {
+      S.arenaSeason = ss = {
+        n: 1, start: now, end: now + ARENA_SEASON_LEN,
+        heroR: ARENA_RATING_BASE, w: 0, l: 0, last: null
+      };
+      const entries = getAiBotsState();
+      for (const e of entries) botArenaSeasonInitE(e);
+      if (typeof log === 'function') log('<b style="color:#ffd24a">🏆 [MÙA GIẢI ĐẤU TRƯỜNG]</b> Mùa 1 bắt đầu! Điểm khởi đầu: <b>1000</b>.');
+      if (typeof save === 'function') save();
+      return ss;
+    }
+    if (now >= ss.end) botArenaSeasonSettle();
+    return S.arenaSeason;
+  } catch (err) { return null; }
+}
+
+// The full board: hero + the 50 bots, sorted by rating (ties: more
+// wins first, then name). Rows gain a 1-based `rank`.
+function botArenaBoard() {
+  const ss = S.arenaSeason;
+  const rows = [];
+  const entries = getAiBotsState();
+  for (const e of entries) {
+    botArenaSeasonInitE(e);
+    rows.push({ name: e.name, fac: e.fac, r: e.arenaR, w: e.arenaW || 0, l: e.arenaL || 0, me: false });
+  }
+  if (ss) rows.push({ name: S.name || 'Đại Hiệp', fac: S.fac, r: ss.heroR, w: ss.w || 0, l: ss.l || 0, me: true });
+  rows.sort(function (a, b) {
+    return (b.r - a.r) || (b.w - a.w) || String(a.name).localeCompare(String(b.name));
+  });
+  for (let i = 0; i < rows.length; i++) rows[i].rank = i + 1;
+  return rows;
+}
+
+function botArenaSeasonSettle() {
+  const ss = S.arenaSeason;
+  if (!ss || typeof ss !== 'object') return;
+  const board = botArenaBoard();
+  const mine = board.find(function (r) { return r.me; });
+  if (!mine) return;
+  const rank = mine.rank;
+  let rw = ARENA_SEASON_REWARDS[ARENA_SEASON_REWARDS.length - 1];
+  for (const t of ARENA_SEASON_REWARDS) if (rank <= t.maxRank) { rw = t; break; }
+  S.gold = (S.gold || 0) + rw.gold;
+  S.knb = (S.knb || 0) + rw.knb;
+  if (!S.tk) S.tk = { pts: 0, totalPts: 0 };
+  S.tk.pts = (S.tk.pts || 0) + rw.qc;
+  S.tk.totalPts = (S.tk.totalPts || 0) + rw.qc;
+  ss.last = { n: ss.n, rank: rank, rating: mine.r, gold: rw.gold, knb: rw.knb, qc: rw.qc };
+  // soft reset toward the base for the new season
+  ss.heroR = ARENA_RATING_BASE + Math.round((ss.heroR - ARENA_RATING_BASE) / 2);
+  ss.w = 0; ss.l = 0;
+  const entries = getAiBotsState();
+  for (const e of entries) {
+    botArenaSeasonInitE(e);
+    e.arenaR = ARENA_RATING_BASE + Math.round((e.arenaR - ARENA_RATING_BASE) / 2);
+    e.arenaW = 0; e.arenaL = 0;
+  }
+  const now = Date.now();
+  ss.n += 1;
+  ss.start = now;
+  ss.end = now + ARENA_SEASON_LEN;
+  if (typeof log === 'function') log('<b style="color:#ffd24a">🏆 [MÙA GIẢI ĐẤU TRƯỜNG]</b> Mùa ' + ss.last.n + ' kết thúc — Hạng <b>' + rank + '</b>! Nhận: <b style="color:#ffd24a">' + fmt(rw.gold) + ' lượng</b>, <b style="color:#7fd0ff">' + fmt(rw.knb) + ' KNB</b>, <b>' + fmt(rw.qc) + ' Quân Công</b>. Mùa ' + ss.n + ' bắt đầu!');
+  if (typeof toast === 'function') toast('🏆 Tổng kết Mùa ' + ss.last.n + ': Hạng ' + rank + ' — đã nhận thưởng!');
+  if (typeof save === 'function') save();
+}
+
+// A real duel in the arena field ended. heroWon: 1 = the hero killed
+// the bot, 0 = the bot killed the hero. Fires once per death (the
+// runtime bot is flagged; a run's dead are never resurrected).
+function botArenaSeasonDuel(bot, heroWon) {
+  try {
+    if (!bot || bot._arenaRated) return;
+    // No R.dautruong check: the callers only fire for arena party
+    // bots (bot._party === 'arena'), which exist only inside the
+    // field — and heroDeath() may already have started the respawn
+    // flow by the time the loss hook runs.
+    const ss = botArenaSeasonEnsure();
+    if (!ss) return;
+    bot._arenaRated = 1;
+    const e = botAiEntry(bot);
+    if (!e) return;
+    botArenaSeasonInitE(e);
+    const expH = botArenaEloExp(ss.heroR, e.arenaR);
+    const dH = Math.round(32 * ((heroWon ? 1 : 0) - expH));
+    ss.heroR += dH;
+    e.arenaR -= dH; // zero-sum: same K, mirrored expectation
+    if (heroWon) { ss.w = (ss.w || 0) + 1; e.arenaL = (e.arenaL || 0) + 1; }
+    else { ss.l = (ss.l || 0) + 1; e.arenaW = (e.arenaW || 0) + 1; }
+    if (typeof log === 'function') log('<b style="color:#ffd24a">🏆 [ĐẤU TRƯỜNG]</b> ' + (heroWon ? 'Thắng' : 'Thua') + ' <b>' + esc(e.name) + '</b>: điểm ' + (dH >= 0 ? '+' : '') + dH + ' → <b>' + ss.heroR + '</b>');
+    if (typeof toast === 'function') toast('🏆 ' + (heroWon ? 'Thắng ' : 'Thua ') + esc(e.name) + ': ' + (dH >= 0 ? '+' : '') + dH + ' điểm (hiện ' + ss.heroR + ')');
+    if (typeof save === 'function') save();
+  } catch (err) {}
+}
+
+// Latent strength of a bot for simulated matches: level, the fixed
+// per-bot offset, rebirth, kinh mạch, ấn stars and the gear tier its
+// level earns — the same ingredients as its live power, so stronger
+// bots really do win more and ratings settle into a realistic order.
+function botArenaStrength(e) {
+  const lvl = Math.max(1, e.lvl || 1);
+  const tier = lvl >= 120 ? 3 : lvl >= 60 ? 2 : lvl >= 20 ? 1 : 0;
+  const stars = e.an ? ((Math.max(1, e.an.tier) - 1) * 10 + (e.an.star || 0)) : 0;
+  return 1000 + (lvl - 1) * 6 + (e.off || 0) * 12 + (e.reborn || 0) * 35 +
+    (e.km || 0) * 6 + stars * 1.5 + tier * 25;
+}
+
+// Simulated bot-vs-bot matches, resolved on the bot-life scheduler
+// (game-time). ~1 match per 18 game-s across the roster. Ratings are
+// zero-sum per match, so the pool total never inflates.
+function botArenaSeasonSim(entries, elapsed) {
+  try {
+    if (!entries || entries.length < 2) return;
+    if (!S || !S.arenaSeason) return; // no season until the hero's first arena entry
+    if (Date.now() >= S.arenaSeason.end) return; // settle is ensure's job
+    R._arenaSimAcc = (R._arenaSimAcc || 0) + Math.max(0, elapsed || 0);
+    let guard = 0;
+    while (R._arenaSimAcc >= 18 && guard++ < 600) {
+      R._arenaSimAcc -= 18;
+      const a = entries[(Math.random() * entries.length) | 0];
+      const b = entries[(Math.random() * entries.length) | 0];
+      if (!a || !b || a === b) continue;
+      botArenaSeasonInitE(a);
+      botArenaSeasonInitE(b);
+      const pA = botArenaEloExp(botArenaStrength(a), botArenaStrength(b));
+      const aWon = Math.random() < pA;
+      const expA = botArenaEloExp(a.arenaR, b.arenaR);
+      const dA = Math.round(24 * ((aWon ? 1 : 0) - expA));
+      a.arenaR += dA;
+      b.arenaR -= dA;
+      if (aWon) { a.arenaW = (a.arenaW || 0) + 1; b.arenaL = (b.arenaL || 0) + 1; }
+      else { b.arenaW = (b.arenaW || 0) + 1; a.arenaL = (a.arenaL || 0) + 1; }
+    }
+  } catch (err) {}
+}
+
+// ---- Season tab inside the stock arena screen (arenaModal) ----
+function botArenaSeasonUiTick() {
+  try {
+    if (!S || !S.fac) return;
+    const tabs = document.getElementById('arenaTabs');
+    if (!tabs) { R._arenaSeasonTab = false; return; }
+    botArenaSeasonEnsure();
+    let btn = document.getElementById('tabArenaSeason');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'tabArenaSeason';
+      btn.className = 'btn';
+      btn.style.cssText = 'flex:1;padding:6px;font-size:12px;font-weight:bold;';
+      btn.textContent = '🏆 Mùa Giải';
+      btn.onclick = function () { botArenaSeasonShowTab(); };
+      tabs.appendChild(btn);
+    }
+    if (R._arenaSeasonTab) {
+      if (!document.getElementById('arenaSeasonWrap')) {
+        // the stock re-render replaced the content: our tab lost
+        R._arenaSeasonTab = false;
+        btn.classList.remove('on');
+      } else {
+        botArenaSeasonRender();
+      }
+    }
+  } catch (err) {}
+}
+
+function botArenaSeasonShowTab() {
+  R._arenaSeasonTab = true;
+  const off = ['tabArenaSlots', 'tabArenaTop10'];
+  for (const id of off) {
+    const b = document.getElementById(id);
+    if (b) b.classList.remove('on');
+  }
+  const mine = document.getElementById('tabArenaSeason');
+  if (mine) mine.classList.add('on');
+  botArenaSeasonRender();
+}
+
+function botArenaSeasonRender() {
+  try {
+    const box = document.getElementById('arenaTabContent');
+    if (!box) return;
+    const ss = botArenaSeasonEnsure();
+    if (!ss) return;
+    const board = botArenaBoard();
+    const mine = board.find(function (r) { return r.me; });
+    const days = Math.max(0, Math.ceil((ss.end - Date.now()) / 86400000));
+    const medal = function (i) { return i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '' + (i + 1); };
+    const rowHtml = function (row, i) {
+      const fc = (typeof BOTLIFE_SECT_SHORT !== 'undefined' && BOTLIFE_SECT_SHORT[row.fac]) || row.fac;
+      const bg = row.me ? 'background:rgba(217,119,6,0.25);' : (i % 2 === 0 ? 'background:rgba(255,255,255,0.02);' : '');
+      return '<tr style="' + bg + 'border-bottom:1px solid rgba(255,255,255,0.05);">' +
+        '<td style="padding:8px 6px;text-align:center;font-weight:bold;font-size:' + (i < 3 ? '15px' : '12px') + ';color:#ffd24a;">' + medal(i) + '</td>' +
+        '<td style="padding:8px 6px;font-weight:bold;color:' + (row.me ? '#ffd24a' : '#e2e8f0') + ';">' + esc(row.name) + (row.me ? ' <span style="color:#f59e0b;font-size:10px;">(Tôi)</span>' : '') + '</td>' +
+        '<td style="padding:8px 6px;color:#94a3b8;">' + fc + '</td>' +
+        '<td style="padding:8px 6px;text-align:center;color:#cbd5e1;">' + (row.w || 0) + '–' + (row.l || 0) + '</td>' +
+        '<td style="padding:8px 6px;text-align:right;font-weight:bold;color:#f59e0b;">' + row.r + '</td></tr>';
+    };
+    let rows = '';
+    const top = board.slice(0, 15);
+    for (let i = 0; i < top.length; i++) rows += rowHtml(top[i], i);
+    if (mine && mine.rank > 15) rows += rowHtml(mine, mine.rank - 1);
+    let html = '<div id="arenaSeasonWrap">' +
+      '<div style="background:#0f172a;border:1px solid #334155;border-radius:6px;padding:8px 12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;font-size:12px;">' +
+      '<span style="color:#cbd5e1;">Mùa <b style="color:#ffd24a;">' + ss.n + '</b> · Còn <b style="color:#ffd24a;">' + days + ' ngày</b></span>' +
+      '<span style="color:#cbd5e1;">Điểm: <b style="color:#f59e0b;">' + ss.heroR + '</b> · Hạng: <b style="color:#ffd24a;">' + (mine ? mine.rank : '—') + '</b></span></div>';
+    if (ss.last) {
+      html += '<div style="background:#1e293b;border:1px solid #475569;border-radius:4px;padding:6px 12px;margin-bottom:12px;font-size:12px;color:#cbd5e1;">Mùa trước (Mùa ' + ss.last.n + '): <b style="color:#ffd24a;">Hạng ' + ss.last.rank + '</b> · ' + ss.last.rating + ' điểm</div>';
+    }
+    html += '<div style="background:#0f172a;border:1px solid #334155;border-radius:6px;overflow:hidden;">' +
+      '<table style="width:100%;border-collapse:collapse;text-align:left;font-size:12px;">' +
+      '<thead><tr style="background:#1e293b;color:#ffd24a;font-weight:bold;border-bottom:1px solid #334155;">' +
+      '<th style="padding:8px 6px;text-align:center;width:48px;">Hạng</th>' +
+      '<th style="padding:8px 6px;">Cao Thủ</th>' +
+      '<th style="padding:8px 6px;">Môn Phái</th>' +
+      '<th style="padding:8px 6px;text-align:center;">Thắng–Bại</th>' +
+      '<th style="padding:8px 6px;text-align:right;">Điểm</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div></div>';
+    box.innerHTML = html;
+  } catch (err) {}
+}
+
 function botAiEntry(bot) {
   if (typeof getAiBotsState !== 'function') return null;
   const st = getAiBotsState();
@@ -1914,6 +2180,7 @@ function botAiScheduler(zoneKey, entries) {
   R._botSimLast = now;
   if (simElapsed > 0) {
     for (const e of entries) botLifeSimEntry(e, simElapsed, !!activeIds[e.id]);
+    botArenaSeasonSim(entries, simElapsed);
   }
   // priority: fill the hero's zone (BOTLIFE_ACTIVE normally, a crowd during a rush)
   const fillTarget = R._gbRush ? BOTLIFE_RUSH_ACTIVE : BOTLIFE_ACTIVE;
@@ -2073,6 +2340,7 @@ function botAiFace(bot, dx, dy) {
 function pkBotTick(dt) {
   if (!S || !S.fac || !R) return;
   R._botGameT = (R._botGameT || 0) + dt; // game-time clock for the scheduler
+  if (((R._arenaUiT = (R._arenaUiT || 0) + dt) > 0.7)) { R._arenaUiT = 0; botArenaSeasonUiTick(); }
   if (S.optHideWildBots) {
     if (R.aiBotsActive && R.aiBotsActive.length) R.aiBotsActive = [];
     return;
@@ -2093,6 +2361,7 @@ function pkBotTick(dt) {
     }
     if (bot.hp <= 0) {
       if (bot._party && R._partyDead) R._partyDead[bot.id] = 1;
+      if (bot._party === 'arena') botArenaSeasonDuel(bot, 1);
       if (bot.act !== 'die') {
         bot.act = 'die'; bot.actT = 0;
         bot.bubbleText = 'Hảo võ công... Ta sẽ trở lại!';
@@ -2519,6 +2788,7 @@ function botExecuteAttack(bot, targetObj) {
     if (R.txt) R.txt.push({ t: '-' + fmt(taken), x: H.x + (Math.random() * 30 - 15), y: H.y - 70, color: '#ff5030', size: 15, life: 0.85 });
     if (R.life <= 0) {
       if (typeof heroDeath === 'function') heroDeath();
+      if (bot._party === 'arena') botArenaSeasonDuel(bot, 0);
       bot.bubbleText = 'Ha ha! Võ nghệ của ngươi còn non lắm!';
       bot.bubbleT = 3.5;
       bot.hostile = false; bot.pkMode = 0; bot.target = null;
