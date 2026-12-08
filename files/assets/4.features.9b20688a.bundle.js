@@ -536,7 +536,22 @@ const BOTLIFE_RUSH_ACTIVE = 20; // active bots in the boss zone during a Gold Bo
 
 function botGuildAssignAll(entries) {
   if (!entries || !entries.length) return;
-  if (entries.every(e => e.guild !== undefined && e.guild !== null)) return;
+  // v19: NEVER re-draft once a draft exists. The guild layer trims
+  // bot guilds to 8 and keeps a free pool (guildMigratePool), and
+  // hero-guild memberships settle over time — a re-draft (the stock
+  // guard fired whenever any entry lacked a guild, which the pool
+  // now guarantees) would reshuffle settled memberships on every
+  // getAiBotsState() call. A pre-v19 save (every entry guilded, no
+  // gdraft yet) is likewise left exactly as drafted.
+  if (entries.some(function (e) { return e && e.gdraft; })) return;
+  if (entries.every(function (e) { return e && e.guild !== undefined && e.guild !== null; })) {
+    // pre-v19 save, fully drafted but unsealed: stamp the draft
+    // shut NOW, or the first ecology mutation (an entry losing
+    // its guild) would make the guard above fall through and
+    // re-draft the whole roster back to 5x10.
+    for (const e of entries) if (e) e.gdraft = 1;
+    return;
+  }
   const sorted = entries.slice().sort((a, b) => {
     const oa = botLifeHash(a.id) % 7, ob = botLifeHash(b.id) % 7;
     if (ob !== oa) return ob - oa;
@@ -548,8 +563,10 @@ function botGuildAssignAll(entries) {
     const g = (round % 2 === 0) ? pos : (4 - pos);
     e.guild = g;
     e.glead = counts[g] === 0;
+    e.gdraft = 1;
     counts[g]++;
   });
+  for (const e of entries) if (e) e.gdraft = 1;
 }
 
 function botGuildName(bot) {
@@ -2087,6 +2104,393 @@ function botArenaSeasonRender() {
   } catch (err) {}
 }
 
+// ============================================================================
+// Võ Lâm Idle — guilds v19 (GUILD_V19): hero-guild helpers for the bot
+// layer. The hero-facing system + the dynamic guild ecology live in
+// the guild.js add-on; this block only resolves guild DISPLAY names
+// for bot nameplates / click toasts (drawAiBot and aiBotClick are
+// rewired to guildNameOf by patch_guilds_v19.py): a bot in the
+// hero's guild shows the hero's guild name, a bot in a bot-founded
+// (dynamic) guild shows that guild's registered name, and the 5
+// starting guilds resolve through BOT_GUILDS as before.
+// botGuildAssignAll is replaced separately (draft-once guard).
+// ============================================================================
+
+function guildHeroName() {
+  try {
+    if (typeof S !== 'undefined' && S && S.guild && S.guild.own) return S.guild.name || '';
+  } catch (e) {}
+  return '';
+}
+
+function guildNameOf(e) {
+  if (!e) return '';
+  if (e.hguild) return guildHeroName();
+  if (e.guild === undefined || e.guild === null) return '';
+  if (e.guild < 5) return BOT_GUILDS[e.guild] || '';
+  try {
+    const d = (typeof S !== 'undefined' && S && S.guildDyn) ? S.guildDyn.list : null;
+    if (d) for (const g of d) if (g.gid === e.guild) return g.name || '';
+  } catch (err) {}
+  return '';
+}
+
+
+// ============================================================================
+// Võ Lâm Idle — BANG CHIẾN v19 (BANGCHIEN_V19): the Gold Boss is a guild
+// war (Thanh's spec, 2026-12-08): when a Gold Boss spawns, guilds converge
+// AS GUILDS and PK each other in the boss zone — rival guild members are
+// real PK targets (no peaceful co-hitting); the boss itself retaliates
+// against its attackers, bots included (the stock boss only ever swung
+// at the hero); the kill is credited to the KILLER'S GUILD and the boss
+// reward pool (the raised v16 rewards, as they actually pay out) goes to
+// the WINNING GUILD ONLY, split among its members — losers and mere
+// participants get nothing. The win is announced on a scrolling marquee
+// (guild.js's window.__bcMarquee) naming the killer AND their guild.
+//
+// Pieces:
+//  * bcTargetFor() — called from pkBotTick's DECISION boss branches
+//    (patch_guilds_v19.py rewires both): a guilded bot at a contested
+//    boss sometimes turns on a nearby rival-guild bot instead of the
+//    boss; botExecuteAttack gained a matching 'bot' target branch.
+//    Guildless bots never PK and are never PK targets. The hero is
+//    never auto-targeted (the stock boss + Đồ Sát flow already cover
+//    him); his guildmates (e.hguild) fight as guild members.
+//  * bcTick() — called every pkBotTick frame: lazily installs the
+//    wrappers below once the bundle has fully evaluated, and runs the
+//    boss's retaliation: every ~1.15 s the boss strikes one (sometimes
+//    up to three, AoE) of the bots currently attacking it, priced with
+//    the game's own def formula (boss dmg vs bot def — the mirror of
+//    the bot-vs-hero taken formula). Bot death/respawn is pkBotTick's
+//    own branch. Boss HP/damage values are NOT touched (Thanh vetoed
+//    retuning them).
+//  * Killer tracking: botExecuteAttack / botAiDotKillMonster wrappers
+//    stamp ent._bcHit {id, name, t} on every bot hit on a Gold Boss.
+//  * Settlement: onGoldBossDefeated (town boss — stock grants + the
+//    v16 bonus) and onKill (field boss — engine moneyDrop gold) are
+//    wrapped OUTERMOST (installed lazily, after bossBangInstall): the
+//    hero-side currency delta across the call is the pool; it is then
+//    redistributed — the hero keeps only his 1/people share when his
+//    guild wins (nothing when it loses), and each winning bot member
+//    is credited an equal share into its purse (gold converts at
+//    BOTLIFE_GOLD_PER_PURSE like looted gold; KNB/fd/huyền thiết
+//    convert 1:1 / 1:1 / 2:1 into the purse's KNB-equivalent scalar,
+//    the same abstraction đập đồ already uses). Ground drops stay
+//    world loot (first-come scramble, as before); hero XP from onKill
+//    is not part of the pool. A guildless killer takes the whole pool.
+// ============================================================================
+
+window.__bcStats = window.__bcStats || { pkHits: 0, pkDmg: 0, pkKills: 0, bossHits: 0, bossDmg: 0, bossKills: 0, settles: [] };
+
+function bcKeyOfEntry(e) {
+  if (!e) return null;
+  if (e.hguild) return 'hero';
+  if (e.guild === undefined || e.guild === null) return null;
+  return 'g' + e.guild;
+}
+
+function bcKeyOfBot(bot) {
+  try { return bcKeyOfEntry(botLifeEntry(bot)); } catch (e) { return null; }
+}
+
+function bcHeroKey() {
+  try {
+    if (typeof S === 'undefined' || !S || !S.guild) return null;
+    return S.guild.own ? 'hero' : 'g' + S.guild.gid;
+  } catch (e) { return null; }
+}
+
+function bcGuildNameForKey(key, killerEntry) {
+  if (!key) return '';
+  if (key === 'hero') {
+    try { if (typeof S !== 'undefined' && S && S.guild && S.guild.own) return S.guild.name || ''; } catch (e) {}
+    return guildHeroName();
+  }
+  const gid = parseInt(key.slice(1), 10);
+  if (isNaN(gid)) return '';
+  if (gid < 5) return (typeof BOT_GUILDS !== 'undefined' && BOT_GUILDS[gid]) || '';
+  try {
+    const d = (typeof S !== 'undefined' && S && S.guildDyn) ? S.guildDyn.list : null;
+    if (d) for (const g of d) if (g.gid === gid) return g.name || '';
+  } catch (e) {}
+  return '';
+}
+
+function bcTargetFor(bot, bossEnt, kind) {
+  const bossTgt = { type: kind, ent: bossEnt, x: bossEnt ? bossEnt.x : 0, y: bossEnt ? bossEnt.y : 0 };
+  try {
+    if (!bossEnt || bossEnt.hp <= 0 || typeof R === 'undefined' || !R || !R.aiBotsActive) return bossTgt;
+    const myKey = bcKeyOfBot(bot);
+    if (!myKey) return bossTgt;
+    const cur = bot.target;
+    if (cur && cur.type === 'bot' && cur.ent && cur.ent.hp > 0 && !cur.ent.removed &&
+      Math.hypot(cur.ent.x - bossEnt.x, cur.ent.y - bossEnt.y) < 650 && Math.random() < 0.8) {
+      cur.x = cur.ent.x; cur.y = cur.ent.y;
+      return cur;
+    }
+    if (Math.random() < 0.45) {
+      let best = null, bestScore = 1e12;
+      for (const o of R.aiBotsActive) {
+        if (!o || o === bot || o.hp <= 0 || o.removed || o._party) continue;
+        const k = bcKeyOfBot(o);
+        if (!k || k === myKey) continue;
+        const dBoss = Math.hypot(o.x - bossEnt.x, o.y - bossEnt.y);
+        if (dBoss > 520) continue;
+        const dMe = Math.hypot(o.x - bot.x, o.y - bot.y);
+        if (dMe > 760) continue;
+        const score = dMe + Math.random() * 220;
+        if (score < bestScore) { bestScore = score; best = o; }
+      }
+      if (best) {
+        if (Math.random() < 0.12 && !bot.bubbleText) {
+          bot.bubbleText = 'Đừng hòng tranh boss với bang ta!';
+          bot.bubbleT = 2.6;
+        }
+        return { type: 'bot', ent: best, x: best.x, y: best.y };
+      }
+    }
+  } catch (e) {}
+  return bossTgt;
+}
+
+/* ---------------- killer tracking + settlement ---------------- */
+
+function bcSnap() {
+  const s = { gold: 0, knb: 0, fd: 0, ht: 0 };
+  try {
+    if (typeof S !== 'undefined' && S) {
+      s.gold = S.gold || 0;
+      s.knb = S.knb || 0;
+      if (S.mats && S.mats.ht) for (const t in S.mats.ht) s.ht += S.mats.ht[t] || 0;
+    }
+    if (typeof RW === 'function') { const rw = RW(); if (rw) s.fd = rw.fd || 0; }
+  } catch (e) {}
+  return s;
+}
+
+function bcKillerFor(ent) {
+  try {
+    const hit = ent && ent._bcHit;
+    const now = (typeof R !== 'undefined' && R && R._botGameT) || 0;
+    if (hit && hit.id !== undefined && now - (hit.t || 0) < 3.5) {
+      const entries = (typeof getAiBotsState === 'function') ? getAiBotsState() : [];
+      const e = entries.find(function (x) { return x && x.id === hit.id; });
+      if (e) return { kind: 'bot', entry: e, name: e.name || hit.name || 'Hiệp khách' };
+    }
+  } catch (e) {}
+  return { kind: 'hero', entry: null, name: (typeof S !== 'undefined' && S && S.name) || 'Bạn' };
+}
+
+function bcSettle(ent, before, srcLabel) {
+  try {
+    if (typeof S === 'undefined' || !S) return;
+    const after = bcSnap();
+    const delta = {
+      gold: Math.max(0, Math.round(after.gold - before.gold)),
+      knb: Math.max(0, Math.round(after.knb - before.knb)),
+      fd: Math.max(0, Math.round(after.fd - before.fd)),
+      ht: Math.max(0, Math.round(after.ht - before.ht))
+    };
+    const killer = bcKillerFor(ent);
+    const winKey = killer.kind === 'bot' ? bcKeyOfEntry(killer.entry) : bcHeroKey();
+    const entries = (typeof getAiBotsState === 'function') ? getAiBotsState() : [];
+    let members = [];
+    let heroMember = false;
+    if (winKey === 'hero') {
+      members = entries.filter(function (e) { return e && e.hguild; });
+      heroMember = !!(S.guild && S.guild.own);
+    } else if (winKey) {
+      const gid = parseInt(winKey.slice(1), 10);
+      members = entries.filter(function (e) { return e && e.guild === gid; });
+      heroMember = !!(S.guild && !S.guild.own && S.guild.gid === gid);
+    } else if (killer.kind === 'bot' && killer.entry) {
+      members = [killer.entry]; // guildless killer takes all
+    }
+    const people = members.length + (heroMember ? 1 : 0);
+    const gname = bcGuildNameForKey(winKey, killer.entry);
+    window.__bcStats.settles.push({
+      src: srcLabel, killer: killer.name, guild: gname || null,
+      pool: delta, people: people, heroMember: heroMember
+    });
+    if (people > 0 && (delta.gold > 0 || delta.knb > 0 || delta.fd > 0 || delta.ht > 0)) {
+      const heroFrac = heroMember ? 1 / people : 0;
+      // the hero keeps only his share of what the chain granted him
+      if (heroFrac < 1) {
+        const cutG = Math.round(delta.gold * (1 - heroFrac));
+        const cutK = Math.round(delta.knb * (1 - heroFrac));
+        const cutF = Math.round(delta.fd * (1 - heroFrac));
+        let cutH = Math.round(delta.ht * (1 - heroFrac));
+        if (cutG) S.gold = Math.max(0, (S.gold || 0) - cutG);
+        if (cutK) S.knb = Math.max(0, (S.knb || 0) - cutK);
+        if (cutF && typeof RW === 'function') { const rw = RW(); if (rw) rw.fd = Math.max(0, (rw.fd || 0) - cutF); }
+        if (cutH && S.mats && S.mats.ht) {
+          const tiers = Object.keys(S.mats.ht).sort(function (a, b) { return b - a; });
+          for (const t of tiers) {
+            if (cutH <= 0) break;
+            const take = Math.min(cutH, S.mats.ht[t] || 0);
+            S.mats.ht[t] -= take;
+            cutH -= take;
+          }
+        }
+      }
+      // winning bot members split the pool into their purses
+      const per = 1 / people;
+      const pursePer = (delta.gold * per) / (typeof BOTLIFE_GOLD_PER_PURSE !== 'undefined' ? BOTLIFE_GOLD_PER_PURSE : 5000)
+        + delta.knb * per + delta.fd * per + delta.ht * per * 2;
+      if (pursePer > 0) {
+        const creditedIds = {};
+        for (const e of members) {
+          try {
+            if (typeof botLifeInitEntry === 'function') botLifeInitEntry(e);
+            e.purse = (e.purse || 0) + pursePer;
+            if (e.loot) e.loot.kills = (e.loot.kills || 0) + 1;
+            creditedIds[e.id] = 1;
+          } catch (err) {}
+        }
+        // keep the runtime purse mirrors of ACTIVE member bots in
+        // sync: botAiSyncOut overwrites e.purse from bot.purse, so an
+        // entry-side credit that skips the mirror is wiped at the
+        // bot's next sync-out (the codebase mirrors every purse edit)
+        try {
+          if (typeof R !== 'undefined' && R && R.aiBotsActive && typeof botLifeEntry === 'function') {
+            for (const b of R.aiBotsActive) {
+              if (!b) continue;
+              const be = botLifeEntry(b);
+              if (be && creditedIds[be.id]) b.purse = be.purse;
+            }
+          }
+        } catch (err) {}
+      }
+      if (typeof save === 'function') try { save(); } catch (e) {}
+    }
+    // scrolling announcement: killer + guild
+    const text = gname
+      ? '🏆 ' + killer.name + ' của bang ' + gname + ' đã hạ Boss Hoàng Kim — bang ' + gname + ' thắng bang chiến!'
+      : '🏆 ' + killer.name + ' đã hạ Boss Hoàng Kim!';
+    if (typeof window !== 'undefined' && typeof window.__bcMarquee === 'function') {
+      try { window.__bcMarquee(text); } catch (e) {}
+    } else if (typeof log === 'function') {
+      log('<b style="color:#ffd24a">' + text + '</b>');
+    }
+  } catch (e) {}
+}
+
+/* ---------------- boss retaliation ---------------- */
+
+let _bcHitAcc = 0;
+
+function bcBossStrike(boss, victim, mul) {
+  const roll = (boss.dmg || 100) * (0.85 + Math.random() * 0.3) * (mul || 1);
+  const taken = Math.max(20, Math.round(roll * (100 / (100 + (victim.def || 15) * 0.4))));
+  victim.hp = Math.max(0, victim.hp - taken);
+  window.__bcStats.bossHits++;
+  window.__bcStats.bossDmg += taken;
+  if (victim.hp <= 0) window.__bcStats.bossKills++;
+  if (typeof burst === 'function') try { burst(victim.x, victim.y, '#ff9040'); } catch (e) {}
+  if (typeof R !== 'undefined' && R && R.txt) {
+    R.txt.push({ t: '-' + fmt(taken), x: victim.x + (Math.random() * 30 - 15), y: victim.y - 70, color: '#ff9040', size: 14, life: 0.8 });
+  }
+  if (victim.hp > 0 && victim.hp < victim.maxHp * 0.3 && Math.random() < 0.3 && !victim.bubbleText) {
+    victim.bubbleText = 'Boss đánh đau quá!';
+    victim.bubbleT = 2.2;
+  }
+}
+
+function bcRetaliate(dt) {
+  if (typeof R === 'undefined' || !R || !R.aiBotsActive || !R.aiBotsActive.length) return;
+  let boss = null;
+  if (R.town) boss = (R.goldBoss && R.goldBoss.hp > 0) ? R.goldBoss : null;
+  else if (typeof botLifeFieldBoss === 'function') boss = botLifeFieldBoss();
+  if (!boss || boss.hp <= 0) return;
+  _bcHitAcc += dt;
+  if (_bcHitAcc < 1.15) return;
+  _bcHitAcc = 0;
+  const attackers = [];
+  for (const b of R.aiBotsActive) {
+    if (!b || b.hp <= 0 || b.removed || !b.target) continue;
+    const onBoss = (b.target.ent === boss) || (R.town && b.target.type === 'goldBoss');
+    if (!onBoss) continue;
+    if (Math.hypot(b.x - boss.x, b.y - boss.y) > 850) continue;
+    attackers.push(b);
+  }
+  if (!attackers.length) return;
+  const n = (Math.random() < 0.25 && attackers.length > 1) ? Math.min(3, attackers.length) : 1;
+  for (let i = 0; i < n; i++) {
+    const v = attackers[Math.floor(Math.random() * attackers.length)];
+    bcBossStrike(boss, v, i === 0 ? 1 : 0.6);
+  }
+}
+
+/* ---------------- lazy wrapper install + tick ---------------- */
+
+let _bcInstalled = false;
+
+function bcInstall() {
+  if (_bcInstalled) return;
+  _bcInstalled = true;
+  if (typeof botExecuteAttack === 'function') {
+    const _origExec = botExecuteAttack;
+    botExecuteAttack = function (bot, targetObj) {
+      // stamp BEFORE the original runs: a killing blow settles the
+      // boss (onKill / onGoldBossDefeated) from INSIDE the original
+      // call, and the settlement reads this stamp to name the killer
+      try {
+        const ent = targetObj && targetObj.ent;
+        if (bot && ent && (targetObj.type === 'goldBoss' || (targetObj.type === 'monster' && ent.goldBoss))) {
+          ent._bcHit = { id: bot.id, name: bot.name, t: (typeof R !== 'undefined' && R && R._botGameT) || 0 };
+        }
+      } catch (e) {}
+      return _origExec.apply(this, arguments);
+    };
+  }
+  if (typeof botAiDotKillMonster === 'function') {
+    const _origDotKill = botAiDotKillMonster;
+    botAiDotKillMonster = function (bot, ent) {
+      try {
+        if (bot && ent && ent.goldBoss) {
+          ent._bcHit = { id: bot.id, name: bot.name, t: (typeof R !== 'undefined' && R && R._botGameT) || 0 };
+        }
+      } catch (e) {}
+      return _origDotKill.apply(this, arguments);
+    };
+  }
+  if (typeof onGoldBossDefeated === 'function') {
+    const _origDefeated = onGoldBossDefeated;
+    onGoldBossDefeated = function (ent) {
+      const before = bcSnap();
+      const r = _origDefeated.apply(this, arguments);
+      try { if (ent) bcSettle(ent, before, 'townDefeated'); } catch (e) {}
+      return r;
+    };
+  }
+  if (typeof onKill === 'function') {
+    const _origOnKill = onKill;
+    onKill = function (ent) {
+      if (!ent || !ent.goldBoss) return _origOnKill.apply(this, arguments);
+      const before = bcSnap();
+      const r = _origOnKill.apply(this, arguments);
+      try { bcSettle(ent, before, 'fieldOnKill'); } catch (e) {}
+      return r;
+    };
+  }
+}
+
+function bcTick(dt) {
+  if (!_bcInstalled) bcInstall();
+  bcRetaliate(dt);
+}
+
+window.__bc = {
+  stats: window.__bcStats,
+  targetFor: bcTargetFor,
+  keyOfBot: bcKeyOfBot,
+  heroKey: bcHeroKey,
+  settle: bcSettle,
+  snap: bcSnap,
+  installed: function () { return _bcInstalled; }
+};
+
+
 function botAiEntry(bot) {
   if (typeof getAiBotsState !== 'function') return null;
   const st = getAiBotsState();
@@ -2339,7 +2743,8 @@ function botAiFace(bot, dx, dy) {
 
 function pkBotTick(dt) {
   if (!S || !S.fac || !R) return;
-  R._botGameT = (R._botGameT || 0) + dt; // game-time clock for the scheduler
+  R._botGameT = (R._botGameT || 0) + dt;
+  try { bcTick(dt); } catch (e) {} // game-time clock for the scheduler
   if (((R._arenaUiT = (R._arenaUiT || 0) + dt) > 0.7)) { R._arenaUiT = 0; botArenaSeasonUiTick(); }
   if (S.optHideWildBots) {
     if (R.aiBotsActive && R.aiBotsActive.length) R.aiBotsActive = [];
@@ -2464,7 +2869,7 @@ function pkBotTick(dt) {
           // GOLD BOSS in the field: drop the grind and converge on it,
           // exactly like a real player would (equal contest).
           const gb = botLifeFieldBoss();
-          bot.target = { type: 'monster', ent: gb, x: gb.x, y: gb.y };
+          bot.target = bcTargetFor(bot, gb, 'monster');
           bot.seekX = null;
           if (Math.random() < 0.10 && !bot.bubbleText) {
             bot.bubbleText = 'Trùm Hoàng Kim giáng thế! Mau đoạt bảo!';
@@ -2476,7 +2881,7 @@ function pkBotTick(dt) {
           // Ba Lăng Huyện; the old stock 650px radius meant town bots
           // NEVER engaged it (v7 playtest: 0 bot hits in 120s) — they
           // now converge zone-wide like a real player running to it.
-          bot.target = { type: 'goldBoss', ent: R.goldBoss, x: R.goldBoss.x, y: R.goldBoss.y };
+          bot.target = bcTargetFor(bot, R.goldBoss, 'goldBoss');
           if (Math.random() < 0.15 && !bot.bubbleText) {
             bot.bubbleText = 'Trùm Hoàng Kim giáng thế! Mau đoạt bảo!';
             bot.bubbleT = 2.8;
@@ -2527,6 +2932,7 @@ function pkBotTick(dt) {
       const te = bot.target.ent;
       if ((bot.target.type === 'monster' && (te.dead || te.hp <= 0)) ||
         (bot.target.type === 'goldBoss' && te.hp <= 0) ||
+        (bot.target.type === 'bot' && (te.hp <= 0 || te.removed)) ||
         (bot.target.type === 'hero' && R.life <= 0)) {
         bot.target = null;
       }
@@ -2802,6 +3208,26 @@ function botExecuteAttack(bot, targetObj) {
     if (R.txt) R.txt.push({ t: '-' + fmt(taken), x: R.goldBoss.x + (Math.random() * 40 - 20), y: R.goldBoss.y - 85, color: '#ffd24a', size: 13, life: 0.75 });
     if (R.goldBoss.hp <= 0 && typeof onGoldBossDefeated === 'function') onGoldBossDefeated(R.goldBoss);
     else registerDot();
+  } else if (targetObj.type === 'bot') {
+    // BANG CHIẾN (v19): a rival guild member contesting the Gold Boss
+    // is a real PK target. Same def-priced taken formula as the hero
+    // branch; no DoT registration (botAiDotTick has no bot case).
+    // Death/respawn runs through pkBotTick's own hp<=0 branch.
+    const victim = ent;
+    if (victim.hp <= 0 || victim.removed) return;
+    const vDef = victim.def || 15;
+    const taken = Math.max(15, Math.round(roll * (100 / (100 + vDef * 0.4))));
+    victim.hp = Math.max(0, victim.hp - taken);
+    if (typeof burst === 'function') burst(victim.x, victim.y, '#ff4d4f');
+    if (R.txt) R.txt.push({ t: '-' + fmt(taken), x: victim.x + (Math.random() * 30 - 15), y: victim.y - 70, color: '#ff5030', size: 13, life: 0.75 });
+    if (typeof window !== 'undefined' && window.__bcStats) { window.__bcStats.pkHits++; window.__bcStats.pkDmg += taken; }
+    if (victim.hp <= 0) {
+      if (typeof window !== 'undefined' && window.__bcStats) window.__bcStats.pkKills++;
+      const eK = botLifeEntry(bot);
+      if (eK) { botLifeInitEntry(eK); if (eK.loot) eK.loot.kills = (eK.loot.kills || 0) + 1; }
+      bot.bubbleText = 'Đừng hòng tranh boss với bang ta!';
+      bot.bubbleT = 2.5;
+    }
   } else if (targetObj.type === 'monster') {
     if (ent.hp <= 0 || ent.dead) return;
     const taken = Math.max(20, Math.round(roll * 1.5 - (ent.def || 10) * 0.3));
@@ -2861,7 +3287,7 @@ function botExecuteAttack(bot, targetObj) {
         b.bubbleText = b.quotePeace || 'Chào huynh đệ! Giang hồ tái ngộ!';
         b.bubbleT = 3;
         const e = botAiEntry(b);
-        const g = botGuildName(b);
+        const g = guildNameOf(b);
         let extra = '';
         if (g) extra += ' · Bang: ' + g + (b.glead ? ' (Bang chủ)' : '');
         if (e) {
@@ -2936,7 +3362,7 @@ function botExecuteAttack(bot, targetObj) {
   ctx.textAlign = 'center';
   ctx.strokeStyle = '#000c';
   // guild line (bot-life layer): the affiliation over the title
-  const gName = botGuildName(bot);
+  const gName = guildNameOf(bot);
   if (gName) {
     ctx.font = '9.5px "IBM Plex Mono", monospace';
     ctx.lineWidth = 2.2;
