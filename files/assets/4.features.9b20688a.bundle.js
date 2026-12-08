@@ -485,7 +485,7 @@ function botLifePurseOf(bot) {
 
 // ---- LOOT: pick up real ground drops the bot walks over ----
 function botLifeLootTick(bot) {
-  if (R.town || !R.ground || !R.ground.length) return;
+  if (bot._party || R.town || !R.ground || !R.ground.length) return;
   const e = botLifeEntry(bot);
   if (!e) return;
   botLifeInitEntry(e);
@@ -532,7 +532,7 @@ function botLifeNearDrop(bot, rad) {
 // e.guild (index) + e.glead; shown on the nameplate (drawAiBot) and in
 // the click toast (aiBotClick).
 const BOT_GUILDS = ['Thiên Hạ Hội', 'Phong Vân Minh', 'Thiết Huyết Đường', 'Nghĩa Khí Bang', 'Long Hổ Môn'];
-const BOTLIFE_RUSH_ACTIVE = 8; // active bots in the boss zone during a Gold Boss rush
+const BOTLIFE_RUSH_ACTIVE = 20; // active bots in the boss zone during a Gold Boss rush (v15: 20, sect-even)
 
 function botGuildAssignAll(entries) {
   if (!entries || !entries.length) return;
@@ -945,7 +945,7 @@ function botLifeExitPoint(bot) {
 
 function botLifeDepartTick(bot, dt) {
   const e = botLifeEntry(bot);
-  if (!e || bot.hostile || bot.fleeing) return false;
+  if (!e || bot._party || bot.hostile || bot.fleeing) return false;
   if (botLifeBossHere()) {
     // GOLD BOSS alive in this zone: nobody walks out mid-fight — a bot
     // already departing turns back, and the dwell clock restarts so the
@@ -1021,6 +1021,304 @@ function botLifeDepartTick(bot, dt) {
   return true; // busy departing: skip normal AI this tick
 }
 
+
+// ============================================================================
+// Võ Lâm Idle — bot v15 additions (inserted before botAiEntry):
+//   * BOTLIFE_ACTIVE = 10 active wild bots per map (Thanh: "1 map tăng
+//     lên 10 đi bạn"); Gold Boss rush raised to BOTLIFE_RUSH_ACTIVE = 20
+//     (sect-even crowd) — see the const edit beside BOTLIFE_RUSH_ACTIVE.
+//   * SECT-EVEN selection ("Nhớ chia đều phái nhe bạn"): every fill —
+//     wild spawn, scheduler zone fill, boss-rush redirect, instance
+//     party — picks through botLifePickEvenSect: the candidate whose
+//     sect is currently least represented wins; ties are broken by a
+//     persistent rotation cursor (R._sectCur) so successive fills start
+//     from different sects. With 10 slots over 14 sects a single map
+//     cannot hold everyone, but counts per sect never differ by more
+//     than 1 among available sects, and the rotation cycles which
+//     sects get in across fills / rushes / parties.
+//   * INSTANCE PRESENCE: phó bản (R.dg kind 'dg'), Tháp thử thách
+//     (R.tower) and the open Đấu Trường field (R.dautruong) field a
+//     real party from the 50-bot roster instead of clearing the bots.
+//     Party bots live in R.aiBotsActive flagged bot._party, are driven
+//     by the normal pkBotTick AI (they target R.enemies — the
+//     instance's own mobs), never depart mid-instance, never touch
+//     ground drops (the hero's instance loot stays whole; their own
+//     kill tallies still credit through botExecuteAttack exactly as in
+//     the field), and a bot killed during a run stays dead for that
+//     run (R._partyDead) — no mid-instance resurrection. Tower floors
+//     cleared together credit each party entry's e.towerBest, the same
+//     field the off-screen simulation maintains. Arena party bots roam
+//     the PK field; one at a time may challenge the hero to a duel
+//     (the shipped hostile/PK machinery), and all duels pause while a
+//     ranked challenge fight (arenaBot in R.enemies) is running —
+//     party bots never target that opponent (pkBotTick skips
+//     m.arenaBot when picking monster targets).
+// ============================================================================
+
+const BOTLIFE_ACTIVE = 10; // active wild bots per map (non-rush)
+
+const BOTLIFE_SECTS = ['shaolin', 'tianwang', 'yangmen', 'tangmen', 'wudu',
+  'xiaoyao', 'emei', 'cuiyan', 'huashan', 'gaibang', 'tianren', 'wudang',
+  'kunlun', 'quanzhen'];
+
+// Pick the candidate whose sect is least represented in `counts`
+// ({fac: n} of who is already in). Ties: first tied sect in rotation
+// order starting at the persistent cursor R._sectCur; the cursor then
+// advances past the chosen sect. Within the sect, a random member.
+function botLifePickEvenSect(cands, counts) {
+  if (!cands || !cands.length) return null;
+  let min = Infinity;
+  for (const e of cands) {
+    const c = (counts && counts[e.fac]) || 0;
+    if (c < min) min = c;
+  }
+  const tied = [];
+  const seen = {};
+  for (const e of cands) {
+    if (((counts && counts[e.fac]) || 0) === min && !seen[e.fac]) {
+      seen[e.fac] = 1; tied.push(e.fac);
+    }
+  }
+  const n = BOTLIFE_SECTS.length;
+  const cur = (typeof R !== 'undefined' && R && R._sectCur) || 0;
+  let chosenFac = tied[0];
+  for (let s = 0; s < n; s++) {
+    const f = BOTLIFE_SECTS[(cur + s) % n];
+    if (tied.indexOf(f) >= 0) { chosenFac = f; break; }
+  }
+  if (typeof R !== 'undefined' && R) {
+    const ix = BOTLIFE_SECTS.indexOf(chosenFac);
+    R._sectCur = ix >= 0 ? (ix + 1) % n : cur;
+  }
+  const pool = [];
+  for (const e of cands) if (e.fac === chosenFac) pool.push(e);
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+}
+
+function botLifeZoneSectCounts(entries, zoneKey) {
+  const c = {};
+  for (const e of entries) if (e.zone === zoneKey) c[e.fac] = (c[e.fac] || 0) + 1;
+  return c;
+}
+
+function botLifeActiveSectCounts() {
+  const c = {};
+  if (typeof R !== 'undefined' && R && R.aiBotsActive) {
+    for (const b of R.aiBotsActive) {
+      if (b && !b.removed) c[b.fac] = (c[b.fac] || 0) + 1;
+    }
+  }
+  return c;
+}
+
+// Shared runtime-bot construction (extracted from the shipped spawn in
+// checkMapBotsSpawn — identical fields and stat sync).
+function botLifeMakeBot(entry, sx, sy, quote) {
+  const bot = Object.assign({}, entry, {
+    weapon: entry.weapon || { d: 0, k: 1 },
+    skId: entry.skId || 318,
+    horse: entry.horse || 3,
+    mounted: true,
+    x: sx, y: sy,
+    hp: 1, maxHp: 1,
+    act: 'st', actT: 0,
+    dir: Math.floor(Math.random() * 8),
+    face: Math.random() > 0.5 ? 1 : -1,
+    target: null, hostile: false, pkMode: 0,
+    atkCd: Math.random() * 0.8,
+    kiting: false, dashT: 0, dashTrail: [],
+    bubbleText: quote, bubbleT: 3.5,
+    aiTimer: Math.random() * 2,
+    campX: sx, campY: sy,
+    wanderX: null, wanderY: 0, wanderT: 0,
+    fleeing: false, fleeX: 0, fleeY: 0,
+    atkCount: 0,
+    ownLvl: entry.lvl || 1,
+    off: entry.off || 0,
+    loot: entry.loot ? { gold: entry.loot.gold || 0, items: entry.loot.items || 0, kills: entry.loot.kills || 0 } : { gold: 0, items: 0, kills: 0 },
+    purse: entry.purse || 0,
+    upgT: 15 + Math.random() * 25,
+    departT: undefined, departing: false
+  });
+  bot.lvl = botLifeEffLvl(bot.ownLvl, bot.off, S.lvl || 1);
+  bot.exp = entry.exp || 0;
+  syncBotStats(bot);
+  bot.hp = bot.maxHp;
+  return bot;
+}
+
+// Which instance (if any) the hero is in right now, for party purposes.
+// Only the plain phó bản (kind 'dg') joins: wb / vboss rewards scale
+// with tracked boss damage and boat is a separate ride, so those dg
+// kinds stay bot-free like before. Thông Thiên Ma Tháp (R.tower2) is
+// gated at rebirth 50-100 + level 150 — hero-banded roster bots could
+// not legitimately be there, so it stays solo too.
+function botLifeInstanceNow() {
+  if (typeof R === 'undefined' || !R) return null;
+  if (R.dg && R.dg.kind === 'dg') return { kind: 'dg', obj: R.dg, size: 3 };
+  if (R.tower) return { kind: 'tower', obj: R.tower, size: 3 };
+  if (R.dautruong) {
+    if (!R._arenaRun) R._arenaRun = {};
+    return { kind: 'arena', obj: R._arenaRun, size: 6 };
+  }
+  return null;
+}
+
+function botLifePartyTeardown() {
+  if (R.aiBotsActive) for (const b of R.aiBotsActive) if (b) botAiSyncOut(b);
+  R.aiBotsActive = [];
+  R._partyFor = null;
+  R._partyIds = null;
+  R._partyDead = null;
+  R._partyFloor = undefined;
+  R._arenaRun = null;
+  R._arenaDuelId = null;
+  R._arenaDuelT = 0;
+}
+
+// Runs from checkMapBotsSpawn (itself called every frame by pkBotTick)
+// while the hero is inside a supported instance.
+function botLifeInstanceFill(inst) {
+  const entries = getAiBotsState();
+  if (!entries.length) return;
+  if (!R.aiBotsActive) R.aiBotsActive = [];
+  for (let i = 0; i < entries.length; i++) botAiInitEntry(entries[i], i);
+  if (R._partyFor !== inst.obj) {
+    // new run: clear whoever is on stage, draft a fresh sect-even party
+    for (const b of R.aiBotsActive) if (b) botAiSyncOut(b);
+    R.aiBotsActive = [];
+    const counts = {};
+    const ids = [];
+    const pool = entries.slice();
+    while (ids.length < inst.size && pool.length) {
+      const e = botLifePickEvenSect(pool, counts);
+      if (!e) break;
+      ids.push(e.id);
+      counts[e.fac] = (counts[e.fac] || 0) + 1;
+      pool.splice(pool.indexOf(e), 1);
+    }
+    R._partyIds = ids;
+    R._partyDead = {};
+    R._partyFor = inst.obj;
+    R._partyFloor = inst.kind === 'tower' && R.tower ? R.tower.floor : undefined;
+    R._arenaDuelId = null;
+    R._arenaDuelT = 0;
+  }
+  // tower: floors cleared together credit the party entries' towerBest
+  if (inst.kind === 'tower' && R.tower && R._partyFloor !== undefined) {
+    while (R._partyFloor < R.tower.floor) {
+      const cleared = R._partyFloor;
+      for (const id of R._partyIds) {
+        const e = entries.find(function (x) { return x.id === id; });
+        if (e) {
+          botLifeInitEntry(e);
+          if ((e.towerBest || 0) < cleared) e.towerBest = cleared;
+        }
+      }
+      R._partyFloor++;
+    }
+  }
+  const maxW = typeof WORLD !== 'undefined' && WORLD.w ? WORLD.w : 3072;
+  const maxH = typeof WORLD !== 'undefined' && WORLD.h ? WORLD.h : 3072;
+  R.aiBotsActive = R.aiBotsActive.filter(function (b) {
+    if (b.removed) return false;
+    if (b.x < 10 || b.x > maxW - 10 || b.y < 10 || b.y > maxH - 10) return false;
+    return true;
+  });
+  // fill missing party slots; the run's dead are never resurrected
+  const activeIds = new Set(R.aiBotsActive.map(function (b) { return b.id; }));
+  for (const id of R._partyIds) {
+    if (R.aiBotsActive.length >= inst.size) break;
+    if (activeIds.has(id) || (R._partyDead && R._partyDead[id])) continue;
+    const entry = entries.find(function (x) { return x.id === id; });
+    if (!entry) continue;
+    if (!entry.seeded) {
+      let targetLvl = 1;
+      if (typeof stageLevel === 'function' && S.stage) {
+        const sl = stageLevel(S.stage || 1);
+        targetLvl = Math.max(1, sl + Math.floor(Math.random() * 5) - 2);
+      } else {
+        targetLvl = Math.max(1, (S.lvl || 1) - Math.floor(Math.random() * 5));
+      }
+      entry.lvl = targetLvl;
+      entry.seeded = 1;
+    }
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 180 + Math.random() * 180;
+    let sx = H.x + Math.cos(ang) * dist;
+    let sy = H.y + Math.sin(ang) * dist;
+    if (typeof inWorld === 'function') { const p = inWorld(sx, sy); sx = p[0]; sy = p[1]; }
+    if (typeof obsWalk === 'function' && !obsWalk(sx, sy) && typeof obsSnap === 'function') {
+      const p = obsSnap(sx, sy); sx = p[0]; sy = p[1];
+    }
+    const quotes = inst.kind === 'dg'
+      ? ['Phó bản này để ta phụ một tay!', 'Cùng xông lên nào!', 'Cẩn thận, quái trong này không yếu đâu!']
+      : inst.kind === 'tower'
+        ? ['Leo tháp cùng nhau cho vui!', 'Tầng này để ta mở đường!', 'Cứ lên từ từ, đừng ham!']
+        : ['Đấu trường rộng rãi, tỷ võ chút nào!', 'Vào đấu trường là phải có đối thủ chứ!', 'Ai muốn so tài thì cứ đến!'];
+    const bot = botLifeMakeBot(entry, sx, sy, quotes[Math.floor(Math.random() * quotes.length)]);
+    bot._party = inst.kind;
+    bot.departT = 99999; // belt-and-braces; DepartTick also skips _party
+    R.aiBotsActive.push(bot);
+    activeIds.add(id);
+    for (let u = 0; u < 3; u++) { if (!botLifeUpgradeTick(bot, true)) break; }
+  }
+  if (inst.kind === 'arena') botLifeArenaTick();
+}
+
+// Arena duel manager: at most one party bot at a time challenges the
+// hero (the shipped hostile/PK machinery then runs the fight, and the
+// hero can always start one himself via the normal bot-PK flow).
+// Duels pause during a ranked challenge fight.
+function botLifeArenaTick() {
+  const now = R._botGameT || 0;
+  let challenge = false;
+  if (R.enemies) {
+    for (const m of R.enemies) {
+      if (m && m.arenaBot && !m.dead && m.hp > 0) { challenge = true; break; }
+    }
+  }
+  // keep the party milling near the hero, like players in the field
+  for (const b of R.aiBotsActive) {
+    if (!b || b.removed || !b._party || b.target || b.hostile) continue;
+    if (Math.hypot(H.x - b.x, H.y - b.y) > 800) { b.campX = H.x; b.campY = H.y; }
+  }
+  let duelist = null;
+  for (const b of R.aiBotsActive) {
+    if (b && !b.removed && b._party && b.hostile) { duelist = b; break; }
+  }
+  if (duelist) {
+    if (challenge || R.life <= 0 || (R._arenaDuelT && now > R._arenaDuelT) ||
+      Math.hypot(H.x - duelist.x, H.y - duelist.y) > 950) {
+      duelist.hostile = false;
+      duelist.pkMode = 0;
+      duelist.target = null;
+      duelist._chNext = now + 30 + Math.random() * 30;
+      if (R._arenaDuelId === duelist.id) R._arenaDuelId = null;
+    }
+    return;
+  }
+  if (challenge || R.life <= 0) return;
+  if (R._arenaNextCh && now < R._arenaNextCh) return;
+  let best = null, bd = 560;
+  for (const b of R.aiBotsActive) {
+    if (!b || b.removed || !b._party || b.hp <= 0) continue;
+    if (b._chNext && now < b._chNext) continue;
+    const d = Math.hypot(H.x - b.x, H.y - b.y);
+    if (d < bd) { bd = d; best = b; }
+  }
+  if (best) {
+    best.hostile = true;
+    best.pkMode = 1;
+    best.bubbleText = best.quotePvp || 'Tỷ võ nào!';
+    best.bubbleT = 3;
+    R._arenaDuelId = best.id;
+    R._arenaDuelT = now + 25;
+    R._arenaNextCh = now + 40 + Math.random() * 30;
+  }
+}
+
+
 function botAiEntry(bot) {
   if (typeof getAiBotsState !== 'function') return null;
   const st = getAiBotsState();
@@ -1082,9 +1380,14 @@ function botAiScheduler(zoneKey, entries) {
     for (const e of entries) if (e.zone === zoneKey) zoned++;
     let need = (BOTLIFE_RUSH_ACTIVE + 2) - zoned;
     let k = 0;
-    for (const e of entries) {
-      if (need <= 0) break;
-      if (e.zone === zoneKey || activeIds[e.id]) continue;
+    while (need > 0) {
+      const cand = [];
+      for (const e of entries) {
+        if (e.zone !== zoneKey && !activeIds[e.id]) cand.push(e);
+      }
+      if (!cand.length) break;
+      const e = botLifePickEvenSect(cand, botLifeZoneSectCounts(entries, zoneKey));
+      if (!e) break;
       e.zone = zoneKey;
       e._arrive = 1;
       e.rushAt = now + 2 + (k++) * 2; // tight stagger: full crowd lands within ~16 game-s, still reads as arrivals, not teleports
@@ -1093,9 +1396,9 @@ function botAiScheduler(zoneKey, entries) {
     }
   } else if (R._gbRush) {
     R._gbRush = 0;
-    // dispersal: bots beyond the usual 3 walk out over the next seconds
+    // dispersal: bots beyond the usual map crowd walk out over the next seconds
     if (R.aiBotsActive) {
-      let extra = R.aiBotsActive.length - 3;
+      let extra = R.aiBotsActive.length - BOTLIFE_ACTIVE;
       for (const b of R.aiBotsActive) {
         if (extra-- <= 0) break;
         if (!b.departing && (b.departT === undefined || b.departT > 24)) {
@@ -1110,16 +1413,17 @@ function botAiScheduler(zoneKey, entries) {
   if (simElapsed > 0) {
     for (const e of entries) botLifeSimEntry(e, simElapsed, !!activeIds[e.id]);
   }
-  // priority: fill the hero's zone (3 normally, a crowd during a rush)
-  const fillTarget = R._gbRush ? BOTLIFE_RUSH_ACTIVE : 3;
+  // priority: fill the hero's zone (BOTLIFE_ACTIVE normally, a crowd during a rush)
+  const fillTarget = R._gbRush ? BOTLIFE_RUSH_ACTIVE : BOTLIFE_ACTIVE;
   let hereCount = 0;
   for (const e of entries) if (e.zone === zoneKey) hereCount++;
   while (hereCount < fillTarget) {
-    let best = null;
+    const cand = [];
     for (const e of entries) {
-      if (e.zone === zoneKey || activeIds[e.id]) continue;
-      if (!best || (e.nextZoneT || 0) < (best.nextZoneT || 0)) best = e;
+      if (e.zone !== zoneKey && !activeIds[e.id]) cand.push(e);
     }
+    if (!cand.length) break;
+    const best = botLifePickEvenSect(cand, botLifeZoneSectCounts(entries, zoneKey));
     if (!best) break;
     best.zone = zoneKey;
     best._arrive = 1;
@@ -1143,6 +1447,12 @@ function checkMapBotsSpawn() {
     if (R.aiBotsActive && R.aiBotsActive.length) R.aiBotsActive = [];
     return;
   }
+  // INSTANCE PRESENCE (v15): phó bản / tháp / đấu trường field a real
+  // party from the roster (botLifeInstanceFill). The other dg kinds
+  // (wb / vboss / boat) and tk / phBattle / tyvo stay excluded below.
+  const instNow = botLifeInstanceNow();
+  if (instNow) { botLifeInstanceFill(instNow); return; }
+  if (R._partyFor) botLifePartyTeardown();
   if (R.dg || R.dautruong || R.tk || R.tkBattle || R.phBattle || R.tyvo) {
     R.aiBotsActive = [];
     return;
@@ -1164,7 +1474,7 @@ function checkMapBotsSpawn() {
     if (b.x < 10 || b.x > maxW - 10 || b.y < 10 || b.y > maxH - 10) return false;
     return true;
   });
-  const targetCount = R._gbRush ? BOTLIFE_RUSH_ACTIVE : 3;
+  const targetCount = R._gbRush ? BOTLIFE_RUSH_ACTIVE : BOTLIFE_ACTIVE;
   // fill ALL open slots in one pass (v2 spawned only one per call, so a
   // fresh zone trickled in over ~a minute of scheduler runs). During a
   // boss rush, bots whose staggered arrival time is still ahead are
@@ -1177,7 +1487,7 @@ function checkMapBotsSpawn() {
       return e.zone === zoneKey && !activeIds.has(e.id) && !(e.rushAt && e.rushAt > nowG);
     });
     if (!cands.length) break;
-    const entry = cands[Math.floor(Math.random() * cands.length)];
+    const entry = botLifePickEvenSect(cands, botLifeActiveSectCounts()) || cands[0];
     let sx, sy;
     const hasHome = entry.homeZone === zoneKey && typeof entry.homeX === 'number' && typeof entry.homeY === 'number';
     if (hasHome) {
@@ -1223,36 +1533,7 @@ function checkMapBotsSpawn() {
       ? ['Về Ba Lăng Huyện nghỉ chân chút nào!', 'Ngoại thành Ba Lăng cảnh đẹp thật!', 'Mua thêm dược liệu rồi tiếp tục hành tẩu!']
       : ['Đến ' + zoneName + ' luyện công thôi!', 'Quái ở ' + zoneName + ' đông thật!', 'Luyện công nào huynh đệ!', 'Cùng chia bãi train quái nhé!'];
     const quote = startQuotes[Math.floor(Math.random() * startQuotes.length)];
-    const bot = Object.assign({}, entry, {
-      weapon: entry.weapon || { d: 0, k: 1 },
-      skId: entry.skId || 318,
-      horse: entry.horse || 3,
-      mounted: true,
-      x: sx, y: sy,
-      hp: 1, maxHp: 1,
-      act: 'st', actT: 0,
-      dir: Math.floor(Math.random() * 8),
-      face: Math.random() > 0.5 ? 1 : -1,
-      target: null, hostile: false, pkMode: 0,
-      atkCd: Math.random() * 0.8,
-      kiting: false, dashT: 0, dashTrail: [],
-      bubbleText: quote, bubbleT: 3.5,
-      aiTimer: Math.random() * 2,
-      campX: sx, campY: sy,
-      wanderX: null, wanderY: 0, wanderT: 0,
-      fleeing: false, fleeX: 0, fleeY: 0,
-      atkCount: 0,
-      ownLvl: entry.lvl || 1,
-      off: entry.off || 0,
-      loot: entry.loot ? { gold: entry.loot.gold || 0, items: entry.loot.items || 0, kills: entry.loot.kills || 0 } : { gold: 0, items: 0, kills: 0 },
-      purse: entry.purse || 0,
-      upgT: 15 + Math.random() * 25,
-      departT: undefined, departing: false
-    });
-    bot.lvl = botLifeEffLvl(bot.ownLvl, bot.off, S.lvl || 1);
-    bot.exp = entry.exp || 0;
-    syncBotStats(bot);
-    bot.hp = bot.maxHp;
+    const bot = botLifeMakeBot(entry, sx, sy, quote);
     entry.homeZone = zoneKey;
     entry.homeX = sx;
     entry.homeY = sy;
@@ -1309,6 +1590,7 @@ function pkBotTick(dt) {
       bot.dashTrail = bot.dashTrail.filter(function (t) { return t.life > 0; });
     }
     if (bot.hp <= 0) {
+      if (bot._party && R._partyDead) R._partyDead[bot.id] = 1;
       if (bot.act !== 'die') {
         bot.act = 'die'; bot.actT = 0;
         bot.bubbleText = 'Hảo võ công... Ta sẽ trở lại!';
@@ -1433,7 +1715,7 @@ function pkBotTick(dt) {
             if (R.enemies && R.enemies.length) {
               let near = null, nd = 900, far = null, fd = 1e12;
               for (const m of R.enemies) {
-                if (m.dead || m.hp <= 0 || m === bot.avoidEnt) continue;
+                if (m.dead || m.hp <= 0 || m === bot.avoidEnt || m.arenaBot) continue;
                 const d = Math.hypot(m.x - bot.x, m.y - bot.y);
                 if (d < nd) { nd = d; near = m; }
                 if (d < fd) { fd = d; far = m; }
@@ -1473,11 +1755,11 @@ function pkBotTick(dt) {
     // (players walk over the corpse and detour for loot they can see;
     // a drop within ~260px interrupts the chase briefly, the Gold Boss
     // target is never dropped for loot)
-    if (!R.town && !bot.departing && !bot.fleeing && bot.lootStepT <= 0) {
+    if (!bot._party && !R.town && !bot.departing && !bot.fleeing && bot.lootStepT <= 0) {
       const nd = botLifeNearDrop(bot, 260);
       if (nd) { bot.lootX = nd.x; bot.lootY = nd.y; bot.lootStepT = 1.4; bot.lootStepDrop = true; }
     }
-    if (!R.town && !bot.departing && bot.lootStepT > 0) {
+    if (!bot._party && !R.town && !bot.departing && bot.lootStepT > 0) {
       bot.lootStepT -= dt;
       const ldx = (bot.lootX || 0) - bot.x, ldy = (bot.lootY || 0) - bot.y;
       const ld = Math.hypot(ldx, ldy);
