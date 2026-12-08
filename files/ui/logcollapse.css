@@ -1,0 +1,22 @@
+/* Võ Lâm Idle mod — system-log panel: finger-friendly collapse toggle.
+   Works WITH the game's native collapse (body.u20logoff, driven by
+   S.u20logOff + u20LogVis()): the native state hides #u20lines and leaves
+   the #u20ct header bar as a slim strip. This file only fixes the two
+   usability problems of the stock strip:
+   1. the #u20hide toggle button is 27x22px — far too small for a finger.
+      Its visible glyph stays, but the hit area grows to >=44px via ::after.
+   2. the collapsed strip is only ~28px tall, so part of that hit area
+      would hang off the strip — the strip grows to a full 44px bar. */
+
+/* Enlarged invisible hit area around the native toggle (both states). */
+#u20hide { position: relative; }
+#u20hide::after {
+  content: "";
+  position: absolute;
+  inset: -11px -9px; /* 27+18 = 45px wide, 22+22 = 44px tall hit box */
+}
+
+/* Collapsed: the remaining header strip becomes a proper 44px bar and
+   the toggle fills its height, staying fully reachable. */
+body.u20logoff #u20ct { min-height: 44px; align-items: center; }
+body.u20logoff #u20hide { min-width: 44px; min-height: 44px; }

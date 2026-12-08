@@ -1,0 +1,11 @@
+{
+  "enabled": true,
+  "checkUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/version.json",
+  "checkUrls": [
+    "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/version.json",
+    "https://cdn.jsdelivr.net/gh/tdfgin-cloud/volamidle-update@main/version.json",
+    "https://drive.usercontent.google.com/download?id=1OliaSg1fnDMNxeHycOH1BPqSj6CwQaUz&export=download"
+  ],
+  "fallbackUrl": "",
+  "autoCheckOnStart": true
+}

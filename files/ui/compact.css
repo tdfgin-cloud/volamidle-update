@@ -1,0 +1,148 @@
+/* Võ Lâm Idle mod — compact landscape HUD.
+ *
+ * Loaded after all stock stylesheets and after controls.css (see
+ * index.html). Thanh's playtest feedback: the stock U20 HUD "che hết
+ * màn hình" — it covers the screen. This layer only shrinks the
+ * chrome around the game view; it does not move or rewire anything:
+ *
+ *  1. Top-centre control cluster (#topCtl: PK / Xoay chiêu / Chế độ /
+ *     Auto) and the in-town tabs row (#townBar): slimmer chips
+ *     (38px -> 34px tall, still a full finger target), smaller font,
+ *     tighter padding/gaps, and slightly more transparent backgrounds
+ *     so the game shows through. The town buttons keep a 24px visual
+ *     height but get an invisible hit-area expansion to 34px (same
+ *     trick as logcollapse.css uses for #u20hide).
+ *  2. Right-edge round buttons: the quick-menu buttons (.u20rb) and
+ *     the quest-column icon buttons (#u20mail/#u20stb/#u20ride/#u20tt/
+ *     #u20pt, sprite-sheet backgrounds rescaled to match) shrink by
+ *     roughly a quarter, with tighter gaps in #u20r / #u20rc /
+ *     #u20side.
+ *
+ * The quest tracker collapse itself is behavioural and lives in
+ * compact.js (it drives the game's native S.u20trkMin flag). The
+ * minimap is drawn on the game canvas (engine-side geometry), not in
+ * the DOM, so CSS cannot resize it — deliberately untouched here.
+ * Joystick, skill pad, log panel and the HP/MP bars are also
+ * deliberately untouched.
+ */
+
+/* ---------- 1a. top-centre control cluster ---------- */
+body.u20 #topCtl {
+  top: 24px !important;
+  padding: 2px 4px !important;
+  gap: 4px !important;
+  background: rgba(36, 8, 12, 0.78) !important;
+}
+body.u20 #topCtl .chip,
+body.u20 #topCtl #modeSw #mswBtn {
+  height: 34px !important;
+  min-height: 34px !important;
+  line-height: 32px !important;
+  padding: 0 8px !important;
+  font-size: 11.5px !important;
+}
+body.u20 #topCtl .ck {
+  width: 11px !important;
+  height: 11px !important;
+}
+body.u20 #topCtl #modeSw { height: 34px !important; }
+
+/* ---------- 1b. in-town tabs row (mobile landscape: stacked under
+   the control cluster) ---------- */
+body.u20.mob.intown #townBar:not(.hidden),
+body.u20.u2m.intown #townBar:not(.hidden) {
+  top: 63px !important;
+  padding: 2px 6px !important;
+  gap: 4px !important;
+  background: rgba(24, 5, 9, 0.80) !important;
+}
+body.u20 #townBar .btn,
+body.u20 #townBar .btn.sm {
+  height: 24px !important;
+  line-height: 22px !important;
+  padding: 0 6px !important;
+  font-size: 10.5px !important;
+  position: relative;
+}
+/* invisible vertical hit-area expansion: 24px visual -> 34px touch */
+body.u20 #townBar .btn::after,
+body.u20 #townBar .btn.sm::after {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
+}
+body.u20 #townBar b { font-size: 10.5px !important; }
+
+/* ---------- 2a. right-edge quick menu (#u20r / .u20rb) ---------- */
+body.u20 #u20r {
+  gap: 3px !important;
+  padding: 3px 4px !important;
+}
+body.u20 .u20r-row { gap: 4px !important; }
+body.u20 .u20rb {
+  width: 30px !important;
+  height: 30px !important;
+  font-size: 7.5px !important;
+  line-height: 9px !important;
+}
+body.u20.u2s .u20rb {
+  width: 35px !important;
+  height: 35px !important;
+}
+
+/* ---------- 2b. quest-column round icon buttons (#u20rc) ----------
+   Sprite sheets: 2-frame icons are 64x32 stock (72x36 on u2s),
+   3-frame icons 96x32 (108x36 on u2s); background-size and the
+   state positions scale with the button box. */
+body.u20 #u20rc { gap: 3px !important; }
+body.u20 #u20mail,
+body.u20 #u20stb,
+body.u20 #u20tt {
+  width: 26px !important;
+  height: 26px !important;
+  background-size: 52px 26px !important;
+}
+body.u20 #u20mail.on,
+body.u20 #u20stb.on { background-position: -26px 0 !important; }
+body.u20 #u20tt:hover,
+body.u20 #u20tt.on { background-position: -26px 0 !important; }
+body.u20 #u20pt,
+body.u20 #u20ride {
+  width: 26px !important;
+  height: 26px !important;
+  background-size: 78px 26px !important;
+}
+body.u20 #u20pt.on { background-position: -26px 0 !important; }
+body.u20 #u20pt.in { background-position: -52px 0 !important; }
+body.u20 #u20ride:hover { background-position: -26px 0 !important; }
+body.u20 #u20ride.on { background-position: -52px 0 !important; }
+
+body.u20.u2s #u20mail,
+body.u20.u2s #u20stb,
+body.u20.u2s #u20tt {
+  width: 29px !important;
+  height: 29px !important;
+  background-size: 58px 29px !important;
+}
+body.u20.u2s #u20mail.on,
+body.u20.u2s #u20stb.on { background-position: -29px 0 !important; }
+body.u20.u2s #u20tt:hover,
+body.u20.u2s #u20tt.on { background-position: -29px 0 !important; }
+body.u20.u2s #u20pt,
+body.u20.u2s #u20ride {
+  width: 29px !important;
+  height: 29px !important;
+  background-size: 87px 29px !important;
+}
+body.u20.u2s #u20pt.on { background-position: -29px 0 !important; }
+body.u20.u2s #u20pt.in { background-position: -58px 0 !important; }
+body.u20.u2s #u20ride:hover { background-position: -29px 0 !important; }
+body.u20.u2s #u20ride.on { background-position: -58px 0 !important; }
+
+/* ---------- 2c. side activity column (#u20side) ---------- */
+body.u20 #u20side { gap: 4px !important; }
+body.u20 .u20sq {
+  width: 26px !important;
+  height: 26px !important;
+  font-size: 13px !important;
+}
