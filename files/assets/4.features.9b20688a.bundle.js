@@ -337,11 +337,45 @@ function botHeroPackage() {
     if (typeof calc !== 'function') return null;
     const P = calc();
     if (!P) return null;
-    const pkg = { dmg: ((P.wmin || 0) + (P.wmax || 0)) / 2 * (P.dmgMul || 1), hp: P.life || 0, def: P.def || 0 };
+    const H = P.life || 0, D = P.def || 0;
+    const raw = ((P.wmin || 0) + (P.wmax || 0)) / 2 * (P.dmgMul || 1);
+    if (!(raw > 0) || !(H > 0)) return null;
+    // EFFECTIVE anchor (v21): the raw weapon package is NOT what
+    // the hero fights with — his rotation is priced from skill
+    // objects (tier-150 tot ~260x the raw package; ~12-18k DPS
+    // delivered on Auto at reb25). Anchor bots to the hero's
+    // EFFECTIVE package instead: the per-hit bases that make a
+    // rotation duel at af=1 last ~12 game-s both ways, in the
+    // game's own taken formulas (f40 for bot swings, f45 for the
+    // hero's PK swings, heroInt = his handleHeroAttackBot
+    // interval, 0.65s blended bot swing, hurtF ~1 average). The
+    // bot side also credits the hero's passive regen, which a
+    // bot must out-damage to ever threaten him.
+    const f40 = 100 / (100 + D * 0.4), f45 = 100 / (100 + D * 0.45);
+    const heroInt = P.speed ? Math.max(0.35, 0.75 / P.speed) : 0.55;
+    const regen = Math.min(P.regen || 0, H / 12);
+    const pkg = {
+      dmg: (H / 12 + regen) * 0.65 / f40,
+      hp: H,
+      def: D,
+      hit: (H / 12) * heroInt / (1.075 * f45),
+      raw: raw
+    };
     if (!(pkg.dmg > 0) || !(pkg.hp > 0)) return null;
     _botHeroPkg = pkg; _botHeroPkgAt = now;
     return pkg;
   } catch (e) { return null; }
+}
+
+// HERO EFF HIT (v21): the hero's effective per-hit base for
+// his wild-PK swings. R.P.dmg is never produced by calc(), so
+// handleHeroAttackBot's stock fallback (150 -> the 20/hit
+// floor) priced every hero swing at nothing; this returns
+// the effective rotation base from botHeroPackage(), or the
+// stock 150 when there is no hero package to price from.
+function botHeroEffHit() {
+  const p = botHeroPackage();
+  return (p && p.hit > 0) ? Math.round(p.hit) : 150;
 }
 
 function syncBotStats(bot) {
@@ -361,14 +395,16 @@ function syncBotStats(bot) {
   bot.def = Math.round(bot.def * pw.def);
   bot.maxHp = Math.round(bot.maxHp * pw.hp);
   bot.spd = Math.round(bot.spd * pw.spd);
-  // BOT ANCHOR (v20): the hero is the benchmark (Thanh: "Lấy mốc
-  // mình làm chuẩn") — pin the combat package to the hero's own
-  // calc() at ±5%; the bot's fixed offset picks its place in the
-  // band (off -3..+3 -> x0.950..x1.050, equal steps). The native
-  // stats above stay as the fallback when no hero package exists.
-  // Progression (level, gear, đập đồ, kinh mạch, ấn, chuyển sinh)
-  // still runs and still drives levels, loot and the arena ladder;
-  // it no longer moves live combat stats outside the hero's band.
+  // BOT ANCHOR (v21): the hero is the benchmark (Thanh: "Lấy mốc
+  // mình làm chuẩn") — pin the combat package to the hero's
+  // EFFECTIVE calc() package (rotation-inclusive; see
+  // botHeroPackage) at ±5%; the bot's fixed offset picks its
+  // place in the band (off -3..+3 -> x0.950..x1.050, equal
+  // steps). The native stats above stay as the fallback when no
+  // hero package exists. Progression (level, gear, đập đồ, kinh
+  // mạch, ấn, chuyển sinh) still runs and still drives levels,
+  // loot and the arena ladder; it no longer moves live combat
+  // stats outside the hero's band.
   const hpkg = botHeroPackage();
   if (hpkg) {
     let aoff = (typeof bot.off === 'number') ? bot.off : 0;
@@ -1763,8 +1799,8 @@ function botAiDotTick(bot, dt) {
 // The town wrapper re-checks every tick: if the stock code re-derives
 // the ent's maxHp (its own _scaledV2/_scaledV3 passes), the x2 ratio is
 // re-applied to the new base instead of being lost or doubled.
-const BOSSBANG_FIELD_HP = 150, BOSSBANG_FIELD_DMG = 26;
-const BOSSBANG_TOWN_HP = 2.5, BOSSBANG_TOWN_DMG = 4;
+const BOSSBANG_FIELD_HP = 2900, BOSSBANG_FIELD_DMG = 26;
+const BOSSBANG_TOWN_HP = 48, BOSSBANG_TOWN_DMG = 4;
 
 function bossBangScaleField() {
   try {
@@ -3374,7 +3410,7 @@ function botExecuteAttack(bot, targetObj) {
       }
     } else registerDot();
   }
-}function handleHeroAttackBot(_0x22d012){const _0x5d08ee=_0x980524,_0x44ae8f=R[_0x5d08ee(0x54ba)];if(!_0x44ae8f||_0x44ae8f['hp']<=0x0||_0x44ae8f[_0x5d08ee(0x5124)]){R[_0x5d08ee(0x54ba)]=null;return;}const dist=Math['hypot'](_0x44ae8f['x']-H['x'],_0x44ae8f['y']-H['y']);if(dist>0x1c2)return;R[_0x5d08ee(0x36bd)]=(R[_0x5d08ee(0x36bd)]||0x0)-_0x22d012;if(R[_0x5d08ee(0x36bd)]<=0x0){const _0x3ee1c0=R['P'];if(!_0x3ee1c0)return;let _0x13f955=typeof pickAttack===_0x5d08ee(0x337)?pickAttack(_0x3ee1c0,!![]):null;if(!_0x13f955)_0x13f955=_0x3ee1c0[_0x5d08ee(0x231b)]||_0x3ee1c0[_0x5d08ee(0x4bb9)];const atkSpd=_0x3ee1c0[_0x5d08ee(0xc25)]?Math['max'](0.35,0.75/_0x3ee1c0[_0x5d08ee(0xc25)]):0.55;R[_0x5d08ee(0x36bd)]=_0x13f955&&_0x13f955['cd']?Math[_0x5d08ee(0x30fe)](atkSpd,_0x13f955['cd']):atkSpd,H[_0x5d08ee(0x51be)]=typeof dirOf===_0x5d08ee(0x337)?dirOf(_0x44ae8f['x']-H['x'],_0x44ae8f['y']-H['y']):0x0,H['face']=_0x44ae8f['x']>=H['x']?0x1:-0x1,H['act']='at',H[_0x5d08ee(0x4119)]=0x0;if(typeof skillFx===_0x5d08ee(0x337)&&_0x13f955)skillFx(H,_0x44ae8f,_0x13f955);if(_0x13f955&&_0x13f955['id']&&typeof skillSfx===_0x5d08ee(0x337))try{skillSfx(_0x13f955['id']);}catch(_0x1b7a02){}const _0x4c6682=(_0x3ee1c0[_0x5d08ee(0x3e1c)]||0x96)*(0.9+Math[_0x5d08ee(0x1a42)]()*0.35),_0x8a4594=Math['max'](0x14,Math[_0x5d08ee(0x1825)](_0x4c6682*(0x64/(0x64+_0x44ae8f[_0x5d08ee(0x4cb0)]*0.45))));_0x44ae8f['hp']=Math[_0x5d08ee(0x30fe)](0x0,_0x44ae8f['hp']-_0x8a4594);if(typeof burst===_0x5d08ee(0x337))burst(_0x44ae8f['x'],_0x44ae8f['y'],_0x5d08ee(0x2fc2));R[_0x5d08ee(0x305f)]&&R[_0x5d08ee(0x305f)][_0x5d08ee(0x779)]({'t':'-'+fmt(_0x8a4594),'x':_0x44ae8f['x']+(Math[_0x5d08ee(0x1a42)]()*0x1e-0xf),'y':_0x44ae8f['y']-0x4b,'color':_0x5d08ee(0x34fd),'size':0xe,'life':0.85});!_0x44ae8f[_0x5d08ee(0x2bec)]&&(_0x44ae8f[_0x5d08ee(0x2bec)]=!![],_0x44ae8f[_0x5d08ee(0x220b)]=0x1,_0x44ae8f[_0x5d08ee(0x36e7)]={'type':_0x5d08ee(0x4eab),'ent':H,'x':H['x'],'y':H['y']},_0x44ae8f[_0x5d08ee(0x526d)]=_0x44ae8f[_0x5d08ee(0x46f3)]||_0x5d08ee(0x2def)+_0x5d08ee(0x41ac)+_0x5d08ee(0x51fe)+'\x20à!',_0x44ae8f['bubbleT']=3.5,toast('⚔\x20'+_0x44ae8f[_0x5d08ee(0x26c)]+(_0x5d08ee(0x4aae)+'Ồ\x20SÁT]\x20phả'+_0x5d08ee(0x2e10)+_0x5d08ee(0x26c1))));if(_0x44ae8f['hp']<=0x0){_0x44ae8f[_0x5d08ee(0x22b1)]=_0x5d08ee(0x2880),_0x44ae8f[_0x5d08ee(0x4119)]=0x0,R[_0x5d08ee(0x54ba)]=null,S[_0x5d08ee(0x3d54)]=(S['pkValue']||0x0)+0x1;const goldReward=0x7d0+_0x44ae8f[_0x5d08ee(0x3423)]*0xfa;S[_0x5d08ee(0x1744)]=(S[_0x5d08ee(0x1744)]||0x0)+goldReward,log(_0x5d08ee(0x3824)+_0x5d08ee(0x2d23)+_0x5d08ee(0x18e0)+_0x5d08ee(0x4d9a)+_0x5d08ee(0x3ed6)+_0x5d08ee(0x2c2d)+'gục\x20Hiệp\x20K'+_0x5d08ee(0x3d27)+'yle=\x22color'+':#ffd24a\x22>'+_0x44ae8f[_0x5d08ee(0x26c)]+_0x5d08ee(0x39bd)+_0x44ae8f['lvl']+(_0x5d08ee(0x125e)+_0x5d08ee(0x10b8))+fmtL(goldReward)+('\x20lượng</b>'+_0x5d08ee(0x2c69)+_0x5d08ee(0x23b1)+'>')+S[_0x5d08ee(0x3d54)]+_0x5d08ee(0x27dd)),toast(_0x5d08ee(0x2b0a)+'c\x20'+_0x44ae8f[_0x5d08ee(0x26c)]+'!\x20Nhận\x20'+fmtL(goldReward)+_0x5d08ee(0x45eb)),refreshPkBtn();if(typeof save===_0x5d08ee(0x337))save();}}}function aiBotClick(cx, cy) {
+}function handleHeroAttackBot(_0x22d012){const _0x5d08ee=_0x980524,_0x44ae8f=R[_0x5d08ee(0x54ba)];if(!_0x44ae8f||_0x44ae8f['hp']<=0x0||_0x44ae8f[_0x5d08ee(0x5124)]){R[_0x5d08ee(0x54ba)]=null;return;}const dist=Math['hypot'](_0x44ae8f['x']-H['x'],_0x44ae8f['y']-H['y']);if(dist>0x1c2)return;R[_0x5d08ee(0x36bd)]=(R[_0x5d08ee(0x36bd)]||0x0)-_0x22d012;if(R[_0x5d08ee(0x36bd)]<=0x0){const _0x3ee1c0=R['P'];if(!_0x3ee1c0)return;let _0x13f955=typeof pickAttack===_0x5d08ee(0x337)?pickAttack(_0x3ee1c0,!![]):null;if(!_0x13f955)_0x13f955=_0x3ee1c0[_0x5d08ee(0x231b)]||_0x3ee1c0[_0x5d08ee(0x4bb9)];const atkSpd=_0x3ee1c0[_0x5d08ee(0xc25)]?Math['max'](0.35,0.75/_0x3ee1c0[_0x5d08ee(0xc25)]):0.55;R[_0x5d08ee(0x36bd)]=_0x13f955&&_0x13f955['cd']?Math[_0x5d08ee(0x30fe)](atkSpd,_0x13f955['cd']):atkSpd,H[_0x5d08ee(0x51be)]=typeof dirOf===_0x5d08ee(0x337)?dirOf(_0x44ae8f['x']-H['x'],_0x44ae8f['y']-H['y']):0x0,H['face']=_0x44ae8f['x']>=H['x']?0x1:-0x1,H['act']='at',H[_0x5d08ee(0x4119)]=0x0;if(typeof skillFx===_0x5d08ee(0x337)&&_0x13f955)skillFx(H,_0x44ae8f,_0x13f955);if(_0x13f955&&_0x13f955['id']&&typeof skillSfx===_0x5d08ee(0x337))try{skillSfx(_0x13f955['id']);}catch(_0x1b7a02){}const _0x4c6682=(_0x3ee1c0[_0x5d08ee(0x3e1c)]||((typeof botHeroEffHit==='function')?botHeroEffHit():0x96))*(0.9+Math[_0x5d08ee(0x1a42)]()*0.35),_0x8a4594=Math['max'](0x14,Math[_0x5d08ee(0x1825)](_0x4c6682*(0x64/(0x64+_0x44ae8f[_0x5d08ee(0x4cb0)]*0.45))));_0x44ae8f['hp']=Math[_0x5d08ee(0x30fe)](0x0,_0x44ae8f['hp']-_0x8a4594);if(typeof burst===_0x5d08ee(0x337))burst(_0x44ae8f['x'],_0x44ae8f['y'],_0x5d08ee(0x2fc2));R[_0x5d08ee(0x305f)]&&R[_0x5d08ee(0x305f)][_0x5d08ee(0x779)]({'t':'-'+fmt(_0x8a4594),'x':_0x44ae8f['x']+(Math[_0x5d08ee(0x1a42)]()*0x1e-0xf),'y':_0x44ae8f['y']-0x4b,'color':_0x5d08ee(0x34fd),'size':0xe,'life':0.85});!_0x44ae8f[_0x5d08ee(0x2bec)]&&(_0x44ae8f[_0x5d08ee(0x2bec)]=!![],_0x44ae8f[_0x5d08ee(0x220b)]=0x1,_0x44ae8f[_0x5d08ee(0x36e7)]={'type':_0x5d08ee(0x4eab),'ent':H,'x':H['x'],'y':H['y']},_0x44ae8f[_0x5d08ee(0x526d)]=_0x44ae8f[_0x5d08ee(0x46f3)]||_0x5d08ee(0x2def)+_0x5d08ee(0x41ac)+_0x5d08ee(0x51fe)+'\x20à!',_0x44ae8f['bubbleT']=3.5,toast('⚔\x20'+_0x44ae8f[_0x5d08ee(0x26c)]+(_0x5d08ee(0x4aae)+'Ồ\x20SÁT]\x20phả'+_0x5d08ee(0x2e10)+_0x5d08ee(0x26c1))));if(_0x44ae8f['hp']<=0x0){_0x44ae8f[_0x5d08ee(0x22b1)]=_0x5d08ee(0x2880),_0x44ae8f[_0x5d08ee(0x4119)]=0x0,R[_0x5d08ee(0x54ba)]=null,S[_0x5d08ee(0x3d54)]=(S['pkValue']||0x0)+0x1;const goldReward=0x7d0+_0x44ae8f[_0x5d08ee(0x3423)]*0xfa;S[_0x5d08ee(0x1744)]=(S[_0x5d08ee(0x1744)]||0x0)+goldReward,log(_0x5d08ee(0x3824)+_0x5d08ee(0x2d23)+_0x5d08ee(0x18e0)+_0x5d08ee(0x4d9a)+_0x5d08ee(0x3ed6)+_0x5d08ee(0x2c2d)+'gục\x20Hiệp\x20K'+_0x5d08ee(0x3d27)+'yle=\x22color'+':#ffd24a\x22>'+_0x44ae8f[_0x5d08ee(0x26c)]+_0x5d08ee(0x39bd)+_0x44ae8f['lvl']+(_0x5d08ee(0x125e)+_0x5d08ee(0x10b8))+fmtL(goldReward)+('\x20lượng</b>'+_0x5d08ee(0x2c69)+_0x5d08ee(0x23b1)+'>')+S[_0x5d08ee(0x3d54)]+_0x5d08ee(0x27dd)),toast(_0x5d08ee(0x2b0a)+'c\x20'+_0x44ae8f[_0x5d08ee(0x26c)]+'!\x20Nhận\x20'+fmtL(goldReward)+_0x5d08ee(0x45eb)),refreshPkBtn();if(typeof save===_0x5d08ee(0x337))save();}}}function aiBotClick(cx, cy) {
   if (!R || !R.aiBotsActive || !R.aiBotsActive.length) return false;
   for (const b of R.aiBotsActive) {
     if (b.hp <= 0 || b.removed) continue;
