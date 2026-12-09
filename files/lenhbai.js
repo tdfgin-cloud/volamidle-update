@@ -70,6 +70,13 @@
      lần chế bậc cao + vài lần nhỏ, cùng cỡ mặc định của Chân Khí Hoàn).
      Cấp/trừ đều qua matAdd('misc','mys',±n) của game nên số dư panel hiện
      là chính số dư đường chế Bạch Kim đọc (matHave('misc','mys')).
+   - Tinh Chùy = vật phẩm misc 'tinhchuy' (thêm 2026-12-09 theo yêu cầu
+     của Thanh): nguyên liệu Thức Tỉnh của game — hệ thống tẩy luyện
+     dòng 7 / thức tỉnh (getTinhChuyDef / TINH_CHUY_AWAKEN_POOL) trừ
+     đúng số dư matHave('misc','tinhchuy') theo cost 'tc' mỗi lần tẩy;
+     game tự rơi tinhchuy rất hiếm (8% khi hạ quái ở chuỗi hạ ≥500).
+     Cùng pattern với mys: ô số lượng điền sẵn 100, cấp bằng cách cộng
+     thẳng vào s.mats.misc['tinhchuy'] rồi commitState.
    - Quân Công: ô nhập là số dư tiêu được s.tk.pts (shop Tống Kim trừ đúng
      trường này — tkBuy). Phần tăng thêm so với số dư cũ cộng vào tổng tích
      lũy s.tk.totalPts y như addQuanCong() của game, nên Quan Hàm
@@ -902,6 +909,9 @@
       '<div class="lbRow"><label>Thần Bí Khoáng Thạch</label><input type="number" id="lbAmtMys" min="1" value="100">' +
       '<button class="lbGrantBtn" id="lbGrantMys">Thêm</button></div>' +
       '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntMys">0</span> · dùng chế Bạch Kim (bỏ vào mỗi lần chế, càng nhiều tỉ lệ càng cao)</div>' +
+      '<div class="lbRow"><label>Tinh Chùy</label><input type="number" id="lbAmtTc" min="1" value="100">' +
+      '<button class="lbGrantBtn" id="lbGrantTc">Thêm</button></div>' +
+      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntTc">0</span> · dùng Thức Tỉnh trang bị (tẩy luyện dòng 7)</div>' +
       '</div></div>' +
       '<div class="lbSec"><button class="lbSecH" data-sec="plat"><span>⚜ Đồ Bạch Kim nguyên bộ</span><span class="lbChev">▾</span></button>' +
       '<div class="lbSecBody" id="lbSec-plat">' +
@@ -940,6 +950,7 @@
     document.getElementById('lbGrantDnh').addEventListener('click', function () { onGrantMat('dnh', 'lbAmtDnh', 'Đá Ngũ Hành'); });
     document.getElementById('lbGrantCkh').addEventListener('click', function () { onGrantMat('ckh', 'lbAmtCkh', 'Chân Khí Hoàn'); });
     document.getElementById('lbGrantMys').addEventListener('click', function () { onGrantMat('mys', 'lbAmtMys', 'Thần Bí Khoáng Thạch'); });
+    document.getElementById('lbGrantTc').addEventListener('click', function () { onGrantMat('tinhchuy', 'lbAmtTc', 'Tinh Chùy'); });
     wrap.querySelectorAll('.lbSecH').forEach(function (h) {
       h.addEventListener('click', function () { toggleSec(h.getAttribute('data-sec')); });
     });
@@ -1150,6 +1161,7 @@
       document.getElementById('lbCntDnh').textContent = fmt(matCount(s, 'dnh'));
       document.getElementById('lbCntCkh').textContent = fmt(matCount(s, 'ckh'));
       document.getElementById('lbCntMys').textContent = fmt(matCount(s, 'mys'));
+      document.getElementById('lbCntTc').textContent = fmt(matCount(s, 'tinhchuy'));
       document.getElementById('lbLvl').value = s.lvl || 1;
       document.getElementById('lbReb').value = rebCountOf(s);
       refreshRebNote(s);
