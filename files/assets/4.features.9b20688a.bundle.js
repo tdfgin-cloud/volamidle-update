@@ -1301,6 +1301,18 @@ let BOTLIFE_TK_HOOKED = false;
 function botLifeTkHook() {
   if (BOTLIFE_TK_HOOKED) return;
   BOTLIFE_TK_HOOKED = true;
+  // v26: TK unit footwork rides the battle tick (orbit /
+  // back-off nudges after the stock tick has run).
+  try {
+    const otk = tkBattleTick;
+    if (typeof otk === 'function') {
+      tkBattleTick = function (dt) {
+        const r = otk.apply(null, arguments);
+        try { botTkMoveStep(dt); } catch (e) {}
+        return r;
+      };
+    }
+  } catch (err) {}
   try {
     const orig = tkBattleFinish;
     if (typeof orig === 'function') {
@@ -1908,7 +1920,7 @@ function botAiKit(bot) {
     }
   }
   dmgScored.sort(function (a, b) { return b.sc - a.sc; });
-  kit.dmg = dmgScored.slice(0, 7).map(function (x) { return x.id; });
+  kit.dmg = dmgScored.slice(0, 12).map(function (x) { return x.id; });
   // the two legacy skills are always in the rotation (pre-v16 behaviour)
   let primary = null;
   try { primary = getBotSkill(bot); } catch (e) {}
@@ -1918,6 +1930,128 @@ function botAiKit(bot) {
   if (!kit.nuke && dmgScored.length) kit.nuke = dmgScored[0].id;
   if (!kit.poke && dmgScored.length) kit.poke = dmgScored[0].id;
   return kit;
+}
+
+// ---- v26 COMBAT MOVEMENT (nhấp nhả): strike, then MOVE ----
+// Shared orbit/back-off stepper for AiBots in combat range.
+// justStruck=true on the attack beat: counts strikes, flips
+// the orbit direction, and every 2-3 strikes triggers a
+// brief break-off (dash back out of counter range, trail
+// shown) before the approach logic dives back in — the
+// hit-and-run rhythm of a real PK player. Between strikes
+// the bot orbits its target tangentially with a radial
+// correction toward its preferred band, so it is never
+// standing in place inside a fight. Movement goes through
+// botAiMove (obstacle-checked) like every other bot step.
+function botAiCombatStep(bot, tx, ty, dist, dt, justStruck) {
+  try {
+    if (bot._cSeed === undefined) { bot._cSeed = Math.floor(Math.random() * 3); bot._strDir = Math.random() < 0.5 ? -1 : 1; }
+    const gt = botAiGameT();
+    if (justStruck) {
+      bot._cStrikes = (bot._cStrikes || 0) + 1;
+      if (Math.random() < 0.45) bot._strDir = -(bot._strDir || 1);
+      if (bot._cStrikes >= 2 + (bot._cSeed % 2)) { bot._cStrikes = 0; bot._backT = gt + 0.4 + Math.random() * 0.25; }
+    }
+    const dx = bot.x - tx, dy = bot.y - ty;
+    const d = Math.hypot(dx, dy) || 1;
+    const rx = dx / d, ry = dy / d;
+    const gx = -ry * (bot._strDir || 1), gy = rx * (bot._strDir || 1);
+    const backing = bot._backT && gt < bot._backT;
+    let mx, my, spdK;
+    if (backing) {
+      mx = rx * 0.9 + gx * 0.45; my = ry * 0.9 + gy * 0.45; spdK = 1.6;
+      if (Math.random() < 0.35 && bot.dashTrail) bot.dashTrail.push({ x: bot.x, y: bot.y, dir: bot.dir, act: 'run', life: 0.18 });
+    } else {
+      const want = bot.type === 'melee' ? 70 : botAiPref(bot);
+      const rad = dist > want + 26 ? -0.75 : (dist < want - 30 ? 0.65 : 0);
+      mx = gx + rx * rad; my = gy + ry * rad; spdK = 1.2;
+    }
+    const ml = Math.hypot(mx, my) || 1;
+    const step = bot.spd * spdK * dt;
+    if (botAiMove(bot, bot.x + mx / ml * step, bot.y + my / ml * step)) {
+      if (bot.act !== 'at') bot.act = 'run';
+      botAiFace(bot, mx, my);
+    }
+  } catch (e) {}
+}
+
+// v26 ARENA FOOTWORK: the ranked opponent is an engine enemy
+// that plants between swings; steer its position with the
+// same orbit/back-off rhythm between the engine's own steps
+// (position nudges only — its targeting/damage stay stock).
+function botArenaMoveStep(o, dt) {
+  try {
+    if (o._aSeed === undefined) { o._aSeed = Math.floor(Math.random() * 3); o._aDir = Math.random() < 0.5 ? -1 : 1; o._aStrikes = 0; }
+    const gt = botAiGameT();
+    const dx = o.x - H.x, dy = o.y - H.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    if (dist > 300) return; // engine is still closing in
+    // strike cadence proxy: the engine attacks on its own cd;
+    // count a "strike" whenever it is in reach and off the
+    // back-off beat, mirroring the bot rhythm.
+    if (!(o._aBackT && gt < o._aBackT) && dist < 110) {
+      o._aCd = (o._aCd || 0) - dt;
+      if (o._aCd <= 0) { o._aCd = 0.8; o._aStrikes++; if (Math.random() < 0.45) o._aDir = -(o._aDir || 1); if (o._aStrikes >= 2 + (o._aSeed % 2)) { o._aStrikes = 0; o._aBackT = gt + 0.45 + Math.random() * 0.25; } }
+    }
+    const rx = dx / dist, ry = dy / dist;
+    const gx = -ry * (o._aDir || 1), gy = rx * (o._aDir || 1);
+    const backing = o._aBackT && gt < o._aBackT;
+    let mx, my, spdK;
+    if (backing) { mx = rx * 0.9 + gx * 0.45; my = ry * 0.9 + gy * 0.45; spdK = 1.55; }
+    else { const rad = dist > 120 ? -0.7 : (dist < 55 ? 0.6 : 0); mx = gx + rx * rad; my = gy + ry * rad; spdK = 1.15; }
+    const ml = Math.hypot(mx, my) || 1;
+    const step = (o.spd || 130) * spdK * dt;
+    let nx = o.x + mx / ml * step, ny = o.y + my / ml * step;
+    if (typeof obsWalk === 'function' && !obsWalk(nx, ny)) { o._aDir = -(o._aDir || 1); nx = o.x - mx / ml * step; ny = o.y - my / ml * step; if (!obsWalk(nx, ny)) return; }
+    o.x = nx; o.y = ny;
+  } catch (e) {}
+}
+
+// v26 TK FOOTWORK: units in the TK battle (bots AND troops —
+// the crowd in Thanh's screenshot stood in a clump trading
+// blows) orbit their nearest enemy between the tick's own
+// steps. Only when actually engaged (enemy within 230px);
+// marching/lane movement and the soai anchors are untouched.
+function botTkMoveStep(dt) {
+  try {
+    const B = (typeof R !== 'undefined' && R) ? R.tkBattle : null;
+    if (!B) return;
+    if (!(dt > 0) || dt > 1) dt = 0.05;
+    window.__tkMoveT = (window.__tkMoveT || 0) + dt;
+    const gt = window.__tkMoveT;
+    const units = [];
+    for (const u of (B.bots || [])) if (u) units.push(u);
+    for (const u of (B.allies || [])) if (u) units.push(u);
+    const foesOf = u => {
+      let best = null, bd = 230;
+      const consider = (v, vx, vy) => { if (!v) return; const dd = Math.hypot((vx || 0) - u.x, (vy || 0) - u.y); if (dd < bd) { bd = dd; best = { x: vx, y: vy }; } };
+      for (const v of units) { if (v === u || !v || v.hp <= 0 || v.dead || !!v.isEnemy === !!u.isEnemy) continue; consider(v, v.x, v.y); }
+      if (u.isEnemy && typeof H !== 'undefined' && typeof R !== 'undefined' && R.life > 0) consider(H, H.x, H.y);
+      return best;
+    };
+    for (const u of units) {
+      if (!u || u.hp <= 0 || u.dead || u.role === 'nguyensoai') continue;
+      const f = foesOf(u);
+      if (!f) continue;
+      if (u._tkSeed === undefined) { u._tkSeed = Math.floor(Math.random() * 3); u._tkDir = Math.random() < 0.5 ? -1 : 1; }
+      const dx = u.x - f.x, dy = u.y - f.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      if (u._tkBackT && gt >= u._tkBackT && u._tkBackT > 0) { u._tkBackT = 0; }
+      if (!(u._tkBackT > gt) && dist < (u.range || 90) + 30) {
+        u._tkCd = (u._tkCd || 0) - dt;
+        if (u._tkCd <= 0) { u._tkCd = 0.9; u._tkStrikes = (u._tkStrikes || 0) + 1; if (Math.random() < 0.4) u._tkDir = -(u._tkDir || 1); if (u._tkStrikes >= 3) { u._tkStrikes = 0; u._tkBackT = gt + 0.4; } }
+      }
+      const rx = dx / dist, ry = dy / dist;
+      const gx = -ry * (u._tkDir || 1), gy = rx * (u._tkDir || 1);
+      const backing = u._tkBackT > gt;
+      let mx, my, spdK;
+      if (backing) { mx = rx * 0.9 + gx * 0.4; my = ry * 0.9 + gy * 0.4; spdK = 1.4; }
+      else { const want = u.range || 90; const rad = dist > want + 30 ? -0.7 : (dist < want - 35 ? 0.6 : 0); mx = gx + rx * rad; my = gy + ry * rad; spdK = 0.95; }
+      const ml = Math.hypot(mx, my) || 1;
+      const step = (u.spd || 120) * spdK * dt;
+      u.x += mx / ml * step; u.y += my / ml * step;
+    }
+  } catch (e) {}
 }
 
 function botAiDotOn(bot, ent) {
@@ -1938,6 +2072,12 @@ function botAiDecide(bot, targetObj) {
   const prof = botAiProfile(bot);
   const ent = targetObj.ent;
   const dist = Math.hypot((ent.x || 0) - bot.x, (ent.y || 0) - bot.y);
+  // v26: fight age — a fresh engagement vs a running fight
+  // gates the ultimate window and the control opener.
+  const _gt26 = botAiGameT();
+  if (!bot._fightStart || (_gt26 - (bot._lastFightT || 0)) > 3) bot._fightStart = _gt26;
+  bot._lastFightT = _gt26;
+  const fightAge = _gt26 - bot._fightStart;
   let hpPct = null;
   if (targetObj.type === 'hero') hpPct = (typeof R !== 'undefined' && R && R.P && R.P.life) ? R.life / R.P.life : null;
   else {
@@ -1954,17 +2094,36 @@ function botAiDecide(bot, targetObj) {
   // 3) execute — burst the finisher into a weakened target
   const execAt = (prof.arch === 'burst' || prof.arch === 'assassin') ? 0.40 : 0.30;
   if (kit.nuke && hpPct !== null && hpPct <= execAt && botAiReady(bot, kit.nuke)) return pick(kit.nuke, 'nuke');
-  // 4) control vs strong targets (stun skills)
+  // 3b) ultimate window (v26): the trấn phái nuke is saved
+  // for a REAL window — fight underway (>3.5 s, so it is not
+  // dumped into empty air at the start), target still
+  // healthy enough that it is not wasted on a corpse, and
+  // actually in range. Execute (rule 3) still finishes low
+  // targets first.
+  if (kit.nuke && botAiReady(bot, kit.nuke) && hpPct !== null &&
+    hpPct > execAt && hpPct <= 0.8 && fightAge > 3.5 &&
+    (targetObj.type === 'hero' || targetObj.type === 'bot') &&
+    dist <= ((SK[kit.nuke] && SK[kit.nuke].radius) || 90) + 60) return pick(kit.nuke, 'nuke');
+  // 4) control (v26): deterministic opener on a fresh fight
+  // and peel when the bot is hurt; the old probabilistic
+  // cast vs strong targets stays as the mid-fight case.
+  const selfPct = bot.maxHp > 0 ? bot.hp / bot.maxHp : 1;
   if (kit.control && kit.control !== kit.nuke && botAiReady(bot, kit.control) &&
     (targetObj.type !== 'monster' || hpPct === null || hpPct > 0.6) &&
-    Math.random() < (prof.arch === 'control' ? 0.8 : 0.55)) return pick(kit.control, 'control');
-  // 5) AoE when the target has company
-  if (kit.aoe && botAiReady(bot, kit.aoe) && targetObj.type === 'monster' &&
-    typeof R !== 'undefined' && R && R.enemies) {
+    (fightAge < 1.2 || selfPct < 0.45 ||
+     Math.random() < (prof.arch === 'control' ? 0.8 : 0.55))) return pick(kit.control, 'control');
+  // 5) AoE when the target has company (v26: also vs
+  // player targets — bang chiến / PK crowds, not only mobs)
+  if (kit.aoe && botAiReady(bot, kit.aoe) &&
+    typeof R !== 'undefined' && R) {
     let near = 0;
-    for (const m of R.enemies) {
-      if (m.dead || m.hp <= 0 || m === ent) continue;
+    if (R.enemies) for (const m of R.enemies) {
+      if (!m || m.dead || m.hp <= 0 || m === ent) continue;
       if (Math.hypot(m.x - ent.x, m.y - ent.y) <= 150) near++;
+    }
+    if (targetObj.type !== 'monster' && R.aiBotsActive) for (const b2 of R.aiBotsActive) {
+      if (!b2 || b2 === bot || b2.hp <= 0 || b2.removed) continue;
+      if (Math.hypot(b2.x - ent.x, b2.y - ent.y) <= 150) near++;
     }
     if (near >= ((prof.arch === 'cleave' || prof.arch === 'aoe') ? 2 : 3)) return pick(kit.aoe, 'aoe');
   }
@@ -1972,9 +2131,19 @@ function botAiDecide(bot, targetObj) {
   if ((prof.arch === 'poke' || prof.arch === 'dot') && dist > 170 && kit.poke && botAiReady(bot, kit.poke)) {
     return pick(kit.poke, 'hit');
   }
-  // 7) rotation: strongest ready kit skill, else the primary filler
-  for (const id of kit.dmg) {
-    if (id && SK[id] && botAiReady(bot, id)) return { skill: SK[id], kind: 'hit' };
+  // 7) rotation (v26): round-robin through the bot's whole
+  // learned damage kit — every learned chiêu gets used in
+  // turn (Thanh: bots must exploit every skill they have),
+  // instead of only the strongest firing on every beat.
+  // Skills still on cooldown are skipped; the primary is
+  // the filler when nothing is ready.
+  if (kit.dmg && kit.dmg.length) {
+    const _n26 = kit.dmg.length;
+    const _s26 = (bot._rotI || 0) % _n26;
+    for (let _k26 = 0; _k26 < _n26; _k26++) {
+      const _id26 = kit.dmg[(_s26 + _k26) % _n26];
+      if (_id26 && SK[_id26] && botAiReady(bot, _id26)) { bot._rotI = (_s26 + _k26 + 1) % _n26; return { skill: SK[_id26], kind: 'hit' }; }
+    }
   }
   return fallback;
 }
@@ -3234,6 +3403,9 @@ function pkBotTick(dt) {
   if (!S || !S.fac || !R) return;
   R._botGameT = (R._botGameT || 0) + dt;
   try { bcTick(dt); } catch (e) {} // game-time clock for the scheduler
+  // v26: ranked-arena opponent footwork (orbit/back-off
+  // steering between the engine enemy's own steps).
+  try { if (R.arenaMatch && R.enemies && R.enemies.length && R.life > 0) { const _ao = R.enemies[0]; if (_ao && _ao.hp > 0) botArenaMoveStep(_ao, dt); } } catch (e) {}
   if (((R._arenaUiT = (R._arenaUiT || 0) + dt) > 0.7)) { R._arenaUiT = 0; botArenaSeasonUiTick(); }
   if (S.optHideWildBots) {
     if (R.aiBotsActive && R.aiBotsActive.length) R.aiBotsActive = [];
@@ -3316,6 +3488,15 @@ function pkBotTick(dt) {
         botAiSyncOut(bot);
         continue;
       }
+    }
+    // ---- REACTIVE DEFENSE (v26): below 50% HP a heal /
+    // buff / shield cast preempts the attack cycle instead
+    // of waiting for the next attack beat (botAiSupportAct
+    // itself gates on readiness and its own thresholds).
+    if (hpFrac < 0.5 && botAiSupportAct(bot)) {
+      bot.atkCd = Math.max(bot.atkCd, 0.5); bot.act = 'at'; bot.actT = 0;
+      botAiSyncOut(bot);
+      continue;
     }
     // ---- SUPPORT (v16): heal/buff casts outrank the next hit ----
     if (bot.atkCd <= 0 && botAiSupportAct(bot)) {
@@ -3513,14 +3694,24 @@ function pkBotTick(dt) {
           if (bot.atkCd <= 0) {
             botExecuteAttack(bot, bot.target);
             bot.atkCd = 0.45; bot.act = 'at'; bot.actT = 0;
-          } else if (bot.actT >= 0.25) bot.act = 'st';
+            botAiCombatStep(bot, tx, ty, dist, dt, true);
+          } else {
+            // v26: between swings the bot keeps moving
+            // (orbit / back-off beat) instead of standing.
+            botAiCombatStep(bot, tx, ty, dist, dt, false);
+            if (bot.actT >= 0.25 && bot.act !== 'run') bot.act = 'st';
+          }
         }
       } else {
         if (dist < botAiPref(bot) - 55) {
           bot.kiting = true;
           const step = bot.spd * 1.35 * dt;
-          const nx = bot.x - (tx - bot.x) / dist * step;
-          const ny = bot.y - (ty - bot.y) / dist * step;
+          // v26: retreat diagonally (radial + orbit tangent),
+          // not a straight back-pedal into the scenery.
+          const _sd = bot._strDir || 1;
+          const _rx = (bot.x - tx) / (dist || 1), _ry = (bot.y - ty) / (dist || 1);
+          const nx = bot.x + (_rx + -_ry * _sd * 0.55) * step;
+          const ny = bot.y + (_ry + _rx * _sd * 0.55) * step;
           botAiMove(bot, nx, ny);
           bot.act = 'run';
           if (bot.atkCd <= 0 && dist >= 60) {
@@ -3532,7 +3723,12 @@ function pkBotTick(dt) {
           if (bot.atkCd <= 0) {
             botExecuteAttack(bot, bot.target);
             bot.atkCd = 0.75; bot.act = 'at'; bot.actT = 0;
-          } else if (bot.actT >= 0.3) bot.act = 'st';
+            botAiCombatStep(bot, tx, ty, dist, dt, true);
+          } else {
+            // v26: strafe inside the band between casts.
+            botAiCombatStep(bot, tx, ty, dist, dt, false);
+            if (bot.actT >= 0.3 && bot.act !== 'run') bot.act = 'st';
+          }
         } else {
           bot.kiting = false;
           // converging on the Gold Boss is a run, not a stroll: ranged
