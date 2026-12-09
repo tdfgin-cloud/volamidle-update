@@ -928,6 +928,7 @@
       '<div class="lbSecBody" id="lbSec-misc">' +
       '<label class="lbTog"><input type="checkbox" id="lbTXp"> Lên cấp nhanh x100 (bật là có hiệu lực ngay)</label>' +
       '<div class="lbRow"><button class="lbBtn2" id="lbRepair">🔧 Sửa đồ đang mặc</button></div>' +
+      '<div class="lbRow"><button class="lbBtn2" id="lbAlbumFull">📖 Mở full Sưu Tầm</button></div>' +
       '<div style="border-top:1px solid #4a3a22;margin-top:8px;padding-top:8px">' +
       '<textarea id="lbTxt" placeholder="Dán nội dung save đã xuất từ bản gốc vào đây…"></textarea>' +
       '<div class="lbRow"><button class="lbBtn2" id="lbExport">Xuất save hiện tại</button>' +
@@ -969,6 +970,12 @@
     document.getElementById('lbBackup').addEventListener('click', function () { msg(backupNow() ? 'Đã sao lưu save hiện tại.' : 'Chưa có save để sao lưu.'); });
     document.getElementById('lbRestore').addEventListener('click', onRestore);
     document.getElementById('lbRepair').addEventListener('click', onRepairGear);
+    document.getElementById('lbAlbumFull').addEventListener('click', function () {
+      try {
+        if (typeof window.albumFillFull === 'function' && window.albumFillFull(true)) msg('Đã mở full Sưu Tầm: tất cả các bộ đều đủ ✓ (thưởng +30%).');
+        else msg('Chưa mở được Sưu Tầm — hãy vào trong game trước.');
+      } catch (e) { msg('Lỗi mở Sưu Tầm: ' + (e && e.message || e)); }
+    });
     document.getElementById('lbRebornNow').addEventListener('click', onRebornNow);
     var c = cfg();
     document.getElementById('lbTXp').checked = !!c.fastxp;
