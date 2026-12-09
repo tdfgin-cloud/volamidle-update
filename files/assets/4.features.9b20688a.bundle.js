@@ -471,6 +471,10 @@ function syncBotStats(bot) {
     bot.dmg = Math.max(1, Math.round(hpkg.dmg * af));
     bot.def = Math.max(0, Math.round(hpkg.def * af));
     bot.maxHp = Math.max(1, Math.round(hpkg.hp * af));
+    // LIVE FOLLOW stamp (v23): remember the hero package this pin
+    // used, so botLifeApplyBand can detect drift and re-pin a bot
+    // that is already alive when the hero grows (see below).
+    bot._pkgD = hpkg.dmg; bot._pkgH = hpkg.hp; bot._pkgF = hpkg.def;
   }
 }// ============================================================================
 // Võ Lâm Idle — bot AI upgrade (PC-style fake players) — replacement functions
@@ -544,7 +548,8 @@ function botLifeEntry(bot) {
 // REBIRTH TRACKING (v22): bot rebirth counts cluster around the
 // HERO's count (Thanh: some equal, some a bit below, some a bit
 // above — never drifting off on the sim's own clock). Each entry
-// carries a fixed rbOff in [-4..+4]; its target is the hero's
+// carries a fixed rbOff in [-6..+4] (v23 widened from [-4..+4]
+// per Thanh's example: he at reb 51 wants bots ~45-55); its target is the hero's
 // current rebirth + rbOff, clamped to [0, REBORN_MAX].
 // botLifeInitEntry is the funnel (scheduler, spend, sim, settle,
 // instance fill all pass through it), so pinning there keeps the
@@ -573,7 +578,12 @@ function botLifeInitEntry(e) {
   if (!e.an) e.an = { tier: 1, star: 0 };
   if (e.km === undefined) e.km = 0;
   if (e.reborn === undefined) e.reborn = 0;
-  if (e.rbOff === undefined) e.rbOff = (botLifeHash(e.id + '#rb') % 9) - 4;
+  // v23: seed range widened to [-6..+4]; saves from v22 already
+  // carry an rbOff in the old [-4..+4] range, so the seed is
+  // versioned (rbOffV) and re-rolled once for them — rbOff is a
+  // mod-invented offset, re-seeding only re-picks the bot's place
+  // in the band around the hero's CURRENT rebirth count.
+  if (e.rbOff === undefined || e.rbOffV !== 2) { e.rbOff = (botLifeHash(e.id + '#rb') % 11) - 6; e.rbOffV = 2; }
   botLifeRebirthSync(e);
   if (e.tkPts === undefined) e.tkPts = 0;
   if (e.tkKills === undefined) e.tkKills = 0;
@@ -630,6 +640,33 @@ function botLifeApplyBand(bot, keepHpFrac) {
     syncBotStats(bot);
     bot.hp = Math.max(1, Math.round(bot.maxHp * frac));
     return true;
+  }
+  // LIVE FOLLOW (v23, Thanh: "mình lên sức mạnh hay chuyển sinh
+  // lên thì tụi nó cũng tăng lên theo"): the level band above only
+  // notices hero LEVEL changes. Everything else that grows the
+  // hero — rebirth count, gear, album, kinh mạch — flows through
+  // calc() without moving S.lvl, and a bot already alive in the
+  // zone used to keep the package from its spawn forever. Now:
+  // if the hero's live package has drifted >3% (dmg/hp/def) from
+  // the package this bot was pinned to, re-pin it on the spot,
+  // HP fraction preserved. Runs on the per-tick ApplyBand call;
+  // botHeroPackage is 1.5 s-cached, so the check is cheap, and
+  // syncBotStats only re-runs on real drift. Fully automatic —
+  // no retune builds as the hero climbs.
+  if (bot.hp > 0 && bot.maxHp > 0) {
+    const hpNow = botHeroPackage();
+    if (hpNow) {
+      const drifted = typeof bot._pkgD !== 'number'
+        || (bot._pkgD > 0 && Math.abs(hpNow.dmg - bot._pkgD) / bot._pkgD > 0.03)
+        || (bot._pkgH > 0 && Math.abs(hpNow.hp - bot._pkgH) / bot._pkgH > 0.03)
+        || Math.abs(hpNow.def - (bot._pkgF || 0)) / Math.max(1, bot._pkgF || 0) > 0.03;
+      if (drifted) {
+        const frac2 = bot.hp / bot.maxHp;
+        syncBotStats(bot);
+        bot.hp = Math.max(1, Math.round(bot.maxHp * frac2));
+        return true;
+      }
+    }
   }
   return false;
 }
