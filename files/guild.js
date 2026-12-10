@@ -1,5 +1,5 @@
 /* =====================================================================
-   Võ Lâm Idle MOD — guild.js (v19): BANG HỘI THẬT (real guilds)
+   Võ Lâm Idle MOD — guild.js (v19, panel Phase A v36): BANG HỘI THẬT (real guilds)
 
    The stock game has NO guild system — only a display layer the bot
    work added (5 bot guilds on S.aiBots entries). This add-on grows
@@ -532,6 +532,7 @@
     var S = gameS();
     if (!S) return;
     try { v30Migrate(); } catch (e) {}
+    try { v36Migrate(); ensureRoles(); } catch (e) {}
     try { checkDissolutions(); } catch (e) {}
     var now = Date.now();
     if (!ecoNextAt) ecoNextAt = now + 25000 + Math.random() * 20000;
@@ -795,33 +796,306 @@
     }
   }
 
-  /* ---------------- panel ---------------- */
+  /* ---------------- Phase A (v36): chức danh + phe phái ----------------
+     Official-style guild interface (preview approved 2026-12-10).
+     Roles: Bang Chủ/Phó/Trưởng Lão/Đường Chủ/Bang Chúng, quota
+     1/1/2/2/rest, auto-assigned by strength; the hero (as Bang Chủ)
+     appoints manually (e.groleManual) and appointments persist.
+     Camps: Chánh/Trung/Tà per guild; hero picks first time free,
+     changing costs 1,000,000 gold. Bot guilds take a camp from
+     their leader's Sims trait. War toggle (S.guildWar, default ON)
+     gates the social flame-war drama; boss bang-chiến is Thanh's
+     law and is NEVER gated by it. Chat-gắt checkbox is the existing
+     S.social.spicy toggle. */
+  var ROLES = [
+    { k: 'master', n: 'Bang Chủ', c: '#ffd24a', quota: 1 },
+    { k: 'vice', n: 'Phó Bang Chủ', c: '#fb923c', quota: 1 },
+    { k: 'elder', n: 'Trưởng Lão', c: '#c084fc', quota: 2 },
+    { k: 'hall', n: 'Đường Chủ', c: '#38bdf8', quota: 2 },
+    { k: 'member', n: 'Bang Chúng', c: '#cbd5e1', quota: 99 }
+  ];
+  var CAMPS = [
+    { k: 'chanh', n: 'Chánh Phái', short: 'Chánh', icon: '🔵', c: '#60a5fa', bd: '#3b82f6', bg: 'rgba(37,99,235,.16)', ds: 'Chính nghĩa võ lâm, hành hiệp trượng nghĩa' },
+    { k: 'trung', n: 'Trung Lập', short: 'Trung', icon: '🟡', c: '#facc15', bd: '#eab308', bg: 'rgba(234,179,8,.10)', ds: 'Tiêu dao giang hồ, tự do lập trường' },
+    { k: 'ta', n: 'Tà Phái', short: 'Tà', icon: '🔴', c: '#f87171', bd: '#ef4444', bg: 'rgba(220,38,38,.12)', ds: 'Bá đạo giang hồ, cường giả vi tôn' }
+  ];
+  var CAMP_CHANGE_COST = 1000000;
+  var SECT_NAME36 = {
+    shaolin: 'Thiếu Lâm', tianwang: 'Thiên Vương', yangmen: 'Dương Môn',
+    tangmen: 'Đường Môn', wudu: 'Ngũ Độc', xiaoyao: 'Tiêu Dao',
+    emei: 'Nga My', cuiyan: 'Thúy Yên', huashan: 'Hoa Sơn',
+    gaibang: 'Cái Bang', tianren: 'Thiên Nhẫn', wudang: 'Võ Đang',
+    kunlun: 'Côn Lôn', quanzhen: 'Toàn Chân'
+  };
+  var SECT_COLOR36 = {
+    shaolin: '#ffd24a', tianwang: '#ffd24a', yangmen: '#ffd24a',
+    tangmen: '#7ed957', wudu: '#7ed957', xiaoyao: '#7ed957',
+    emei: '#6ec3ff', cuiyan: '#6ec3ff', huashan: '#6ec3ff',
+    gaibang: '#ff9f43', tianren: '#ff9f43',
+    wudang: '#d9a05b', kunlun: '#d9a05b', quanzhen: '#d9a05b'
+  };
+  function roleOf(k) { for (var i = 0; i < ROLES.length; i++) if (ROLES[i].k === k) return ROLES[i]; return ROLES[4]; }
+  function campOf(k) { for (var i = 0; i < CAMPS.length; i++) if (CAMPS[i].k === k) return CAMPS[i]; return null; }
+  function sectName36(key) { return SECT_NAME36[key] || facName(key) || key || ''; }
+  function strengthCmp(a, b) {
+    var d = (b.off || 0) - (a.off || 0); if (d) return d;
+    d = (b.lvl || 1) - (a.lvl || 1); if (d) return d;
+    return (b.reborn || 0) - (a.reborn || 0);
+  }
+  function assignRoles(members, leaderEntry) {
+    /* members: bot entries of one guild; leaderEntry may be null
+       (hero's own guild — hero is master, bots fill the rest) */
+    var sorted = members.slice().sort(strengthCmp);
+    var used = { master: leaderEntry ? 1 : 1, vice: 0, elder: 0, hall: 0 };
+    sorted.forEach(function (e) {
+      if (leaderEntry && e === leaderEntry) { e.grole = 'master'; e.groleManual = 0; return; }
+      if (e.groleManual && e.grole && e.grole !== 'master' && used[e.grole] < roleOf(e.grole).quota) {
+        used[e.grole]++;
+      } else if (e.groleManual) { e.groleManual = 0; e.grole = null; }
+    });
+    sorted.forEach(function (e) {
+      if (leaderEntry && e === leaderEntry) return;
+      if (e.groleManual && e.grole) return;
+      var pick = 'member';
+      for (var i = 1; i < 4; i++) if (used[ROLES[i].k] < ROLES[i].quota) { pick = ROLES[i].k; break; }
+      if (pick !== 'member') used[pick]++;
+      e.grole = pick;
+    });
+  }
+  function ensureRoles() {
+    var S = gameS(); if (!S) return;
+    entries().forEach(function (e) {
+      if (!e) return;
+      var inGuild = e.hguild || (e.guild !== null && e.guild !== undefined);
+      if (!inGuild) { e.grole = null; e.groleManual = 0; }
+    });
+    allGuildIds().forEach(function (gid) {
+      assignRoles(botGuildMembers(gid), botGuildLeader(gid));
+    });
+    if (S.guild && S.guild.own) assignRoles(heroMembers(), null);
+  }
+  function campMap() {
+    var S = gameS(); if (!S) return {};
+    if (!S.guildCamp || typeof S.guildCamp !== 'object') S.guildCamp = {};
+    return S.guildCamp;
+  }
+  function campForGuild(gid) {
+    var m = campMap();
+    if (m[gid] && campOf(m[gid])) return m[gid];
+    var lead = botGuildLeader(gid);
+    var t = lead && lead.trait;
+    var pref = (t === 'fierce' || t === 'sly') ? ['ta', 'trung', 'chanh']
+      : (t === 'loyal' || t === 'calm') ? ['chanh', 'trung', 'ta']
+      : ['trung', 'chanh', 'ta'];
+    /* balance the three camps across guilds (official rivals sit in
+       different camps); leader trait only breaks the tie */
+    var counts = { chanh: 0, trung: 0, ta: 0 };
+    for (var k in m) if (counts[m[k]] !== undefined) counts[m[k]]++;
+    var camp = pref[0];
+    pref.forEach(function (c) { if (counts[c] < counts[camp]) camp = c; });
+    m[gid] = camp;
+    return camp;
+  }
+  function heroCamp() {
+    var S = gameS(); if (!S || !S.guild) return null;
+    if (S.guild.own) return (S.guild.camp && campOf(S.guild.camp)) ? S.guild.camp : null;
+    return campForGuild(S.guild.gid);
+  }
+  function warOn() { var S = gameS(); return !S || S.guildWar !== 0; }
+  function spicyOn() { var S = gameS(); return !S || !S.social || S.social.spicy !== 0; }
+  function v36Migrate() {
+    var S = gameS(); if (!S || S.guildV36Mig) return;
+    S.guildV36Mig = 1;
+    if (S.guildWar === undefined) S.guildWar = 1;
+    allGuildIds().forEach(function (gid) { campForGuild(gid); });
+    try { ensureRoles(); } catch (e) {}
+    saveNow();
+  }
+  function setHeroCamp(camp) {
+    var S = gameS();
+    if (!S || !S.guild || !S.guild.own) return 'Chỉ Bang Chủ mới chọn phe được.';
+    if (!campOf(camp)) return 'Phe không hợp lệ.';
+    var cur = heroCamp();
+    if (cur === camp) return null;
+    if (cur) {
+      if ((S.gold || 0) < CAMP_CHANGE_COST) return 'Đổi phe cần ' + fmt(CAMP_CHANGE_COST) + ' lượng.';
+      S.gold -= CAMP_CHANGE_COST;
+    }
+    S.guild.camp = camp;
+    saveNow();
+    toast('🚩 ' + S.guild.name + ' thuộc ' + campOf(camp).n + '!');
+    return null;
+  }
+  function setMemberRole(id, role) {
+    var S = gameS();
+    if (!S || !S.guild || !S.guild.own) return 'Chỉ Bang Chủ mới đổi chức vụ được.';
+    if (!roleOf(role) || role === 'master') return 'Chức vụ không hợp lệ.';
+    var e = null;
+    heroMembers().forEach(function (x) { if (String(x.id) === String(id)) e = x; });
+    if (!e) return 'Không tìm thấy thành viên.';
+    e.grole = role; e.groleManual = 1;
+    /* quota: demote extra manual holders of the same role */
+    var holders = heroMembers().filter(function (x) { return x !== e && x.groleManual && x.grole === role; });
+    while (holders.length >= roleOf(role).quota) {
+      var h = holders.pop(); h.grole = 'member'; h.groleManual = 0;
+    }
+    ensureRoles();
+    saveNow();
+    toast('⚜ ' + e.name + ' lên chức ' + roleOf(role).n + '!');
+    return null;
+  }
+  var expelArmedId = null, expelArmedUntil = 0;
+  function expelMember(id) {
+    var S = gameS();
+    if (!S || !S.guild || !S.guild.own) return 'Chỉ Bang Chủ mới trục xuất được.';
+    var e = null;
+    heroMembers().forEach(function (x) { if (String(x.id) === String(id)) e = x; });
+    if (!e) return 'Không tìm thấy thành viên.';
+    var total = heroMembers().length + 1;
+    if (S.guild.formed && total - 1 < GUILD_MIN) {
+      if (expelArmedId !== id || Date.now() > expelArmedUntil) {
+        expelArmedId = id; expelArmedUntil = Date.now() + 4000;
+        return 'Trục xuất nữa là bang dưới ' + GUILD_MIN + ' người và sẽ GIẢI TÁN. Chạm Trục xuất lần nữa nếu chắc chắn.';
+      }
+    }
+    expelArmedId = null;
+    e.hguild = 0; e.grole = null; e.groleManual = 0;
+    saveNow();
+    toast('⚜ Đã trục xuất ' + e.name + ' khỏi ' + S.guild.name + '.');
+    try { checkDissolutions(); } catch (err) {}
+    try { ensureRoles(); } catch (err) {}
+    return null;
+  }
+  function inviteMember(id) {
+    var S = gameS();
+    if (!S || !S.guild || !S.guild.own) return 'Chỉ Bang Chủ mới mời được.';
+    if (heroMembers().length >= HERO_BOT_CAP) return 'Bang đã đủ ' + GUILD_CAP + ' người.';
+    var e = null;
+    poolBots().forEach(function (x) { if (String(x.id) === String(id)) e = x; });
+    if (!e) return 'Hiệp khách này không còn tự do.';
+    e.hguild = 1; e.grole = null; e.groleManual = 0;
+    ensureRoles();
+    saveNow();
+    toast('⚜ ' + e.name + ' đã gia nhập ' + S.guild.name + '!');
+    greetActiveBot(e, 'Xin chào bang chủ! Từ nay ta là người của ' + S.guild.name + '!');
+    return null;
+  }
+  /* truthful display data */
+  function heroLC() {
+    var R = gameR();
+    try { if (R && R.P && R.P.main && R.P.main.tot > 0) return R.P.main.tot; } catch (e) {}
+    return 0;
+  }
+  function botLC(e) {
+    var base = heroLC();
+    if (!base) return 0;
+    var af = 1 + (((e.off || 0) + 3) / 6) * 0.3;   // v32 band x1.00..x1.30
+    return Math.round(base * af);
+  }
+  function fmtLC(n) {
+    if (!n) return '—';
+    if (n >= 1000000) return (n / 1000000).toFixed(2).replace('.', ',') + 'tr';
+    if (n >= 1000) return Math.round(n / 1000) + 'k';
+    return '' + Math.round(n);
+  }
+  function activeBotIds() {
+    var R = gameR(), m = {};
+    if (R && R.aiBotsActive) R.aiBotsActive.forEach(function (b) { if (b && !b.removed && b.hp > 0) m[b.id] = 1; });
+    return m;
+  }
+  function heroZoneKey() {
+    var R = gameR(), S = gameS();
+    if (!R || !S) return '';
+    return R.town ? 'town' : 'stage_' + (S.stage || 1);
+  }
+  function botOnline(e) {
+    return !(e.zone === 'town' && e.actKind === 'rest');
+  }
+  function botLoc(e, actIds) {
+    if (!botOnline(e)) return 'Offline';
+    if (e.actKind === 'tower') return 'Leo tháp';
+    if (e.actKind === 'datao') return 'Dã Tẩu';
+    if (e.zone === 'town') return 'Ba Lăng Huyện';
+    if (e.zone && e.zone.indexOf('stage_') === 0) {
+      var n = +e.zone.slice(6);
+      var zo = gameFn('zoneOf');
+      if (zo) { try { var z = zo(n); if (z && (z.n || z.name)) return z.n || z.name; } catch (err) {} }
+      return 'Bãi luyện';
+    }
+    return 'Giang hồ';
+  }
+  function botSameMap(e, actIds) {
+    return !!actIds[e.id] || (!!e.zone && e.zone === heroZoneKey());
+  }
+  function guildTotalLC(members, includeHero) {
+    var t = includeHero ? heroLC() : 0;
+    members.forEach(function (e) { t += botLC(e); });
+    return t;
+  }
+  function guildOnlineCount(members) {
+    return members.filter(botOnline).length;
+  }
+
+  /* ---------------- panel (official style) ---------------- */
   var panelOpen = false;
   var disbandArmedUntil = 0;
+  var uiTab = 'ov';           // ov | mine | rivals
+  var rivalGid = null;
+  var selId = null;
+  var detailId = null;
+  var inviteOpen = false;
+  var filt = { q: '', role: '', fac: '', st: '' };
 
   var CSS = '\
-#ghPanel{position:fixed;inset:0;z-index:999992;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center}\
-#ghBox{background:#171310;border:2px solid #c9a227;border-radius:14px;width:min(560px,94vw);max-height:92vh;overflow-y:auto;color:#e8dcc0;padding:14px 16px;font-size:15px;box-shadow:0 10px 40px rgba(0,0,0,.8)}\
-#ghBox h2{margin:0 0 2px;color:#ffd98a;font-size:20px;text-align:center;letter-spacing:1px}\
-#ghBox .sub{text-align:center;color:#b8a888;font-size:13px;margin-bottom:10px}\
-#ghClose{float:right;background:none;border:none;color:#ffd98a;font-size:22px;cursor:pointer;line-height:1}\
-.ghSec{border:1px solid #4a3a22;border-radius:10px;margin-top:10px;padding:10px 12px}\
-.ghSecT{color:#ffd98a;font-size:16px;font-weight:bold;margin-bottom:6px}\
-.ghRow{display:flex;align-items:center;gap:8px;margin:7px 0}\
-.ghRow label{flex:0 0 118px;color:#ffd98a}\
-.ghRow input[type=text]{flex:1;background:#241d16;border:1px solid #6b5836;border-radius:8px;color:#fff;padding:8px;font-size:16px;min-width:0}\
-.ghBtn{background:#3a2c17;border:1px solid #6b5836;color:#ffd98a;border-radius:8px;padding:9px 12px;cursor:pointer;font-size:14px;min-height:44px}\
+#ghPanel{position:fixed;inset:0;z-index:999992;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center}\
+#ghBox{background:linear-gradient(180deg,rgba(58,10,16,.98),rgba(34,6,10,.98));border:2px solid #c8871a;border-radius:10px;width:min(881px,98vw);max-height:96vh;overflow-y:auto;color:#e2e8f0;padding:8px 12px;font-size:13px;box-shadow:0 0 0 2px #2a1503,0 10px 30px rgba(0,0,0,.8)}\
+#ghBox *{box-sizing:border-box}\
+.ghTitle{display:flex;justify-content:space-between;align-items:center;height:26px}\
+.ghTitle h3{color:#ffd24a;font-size:17px;letter-spacing:.5px;text-shadow:0 2px 3px #000;margin:0}\
+.ghTitle .gold{color:#fde047;font-size:13px;font-weight:700}\
+#ghClose{width:26px;height:26px;border-radius:50%;border:2px solid #c8871a;background:linear-gradient(#7a1020,#42060f);color:#ffe9b0;text-align:center;line-height:20px;font-weight:900;cursor:pointer;padding:0}\
+.ghTabs{display:flex;gap:6px;margin:3px 0 8px}\
+.ghTabs button{flex:1;padding:7px 4px;font-size:13px;font-weight:700;color:#cbd5e1;background:rgba(10,20,26,.75);border:1px solid #3c5f68;border-radius:6px;cursor:pointer;min-height:36px}\
+.ghTabs button.on{color:#1a1002;background:linear-gradient(#ffd24a,#d99a00);border-color:#ffe9b0}\
+.ghCard{background:rgba(10,20,26,.65);border:1px solid #334e5a;border-radius:7px;padding:7px 11px}\
+.ghBtn{padding:6px 12px;font-size:12px;font-weight:700;color:#e2e8f0;background:rgba(20,40,50,.9);border:1px solid #3c5f68;border-radius:5px;cursor:pointer;white-space:nowrap;min-height:34px}\
+.ghBtn.on{color:#1a1002;background:linear-gradient(#ffd24a,#d99a00);border-color:#ffe9b0}\
+.ghBtn.red{background:rgba(220,38,38,.25);border-color:#ef4444;color:#fca5a5}\
+.ghBtn.sm{padding:4px 9px;font-size:11.5px;min-height:30px}\
 .ghBtn:disabled{opacity:.45;cursor:default}\
-.ghBig{width:100%;background:linear-gradient(180deg,#8a1f1f,#5f1212);color:#ffd98a;border:2px solid #c9a227;border-radius:10px;padding:12px;font-size:17px;font-weight:bold;cursor:pointer;margin:8px 0 2px;min-height:48px}\
-.ghBig:disabled{opacity:.45;cursor:default}\
-.ghMem{display:flex;justify-content:space-between;gap:8px;padding:5px 8px;border:1px solid #33270f;border-radius:8px;margin:3px 0;background:#1d1712;font-size:13.5px}\
-.ghMem .who{color:#e8dcc0}\
-.ghMem .meta{color:#b8a888;white-space:nowrap}\
-.ghMem.me{border-color:#8a6d2f;background:#241a10}\
-.ghNote{color:#b8a888;font-size:12.5px;margin:3px 0;line-height:1.45}\
-.ghInvite{border:1px solid #8a6d2f;background:#2b2010;border-radius:10px;padding:9px 12px;margin-top:10px}\
+.ghDim{color:#94a3b8}\
+.ghPill{font-size:10px;padding:1px 6px;border-radius:4px;border:1px solid;white-space:nowrap}\
+#ghBox select,#ghBox input[type=text]{background:#091317;border:1px solid #3c5f68;border-radius:4px;color:#e2e8f0;font-size:12px;padding:6px 7px;min-height:34px}\
+.ghOv{display:flex;gap:10px;align-items:flex-start}\
+.ghOvL{width:min(528px,60%);display:flex;flex-direction:column;gap:8px}\
+.ghOvR{flex:1;display:flex;flex-direction:column;gap:7px;min-width:0}\
+.ghCamps{display:flex;gap:8px}\
+.ghCamp{flex:1;text-align:center;padding:7px 6px;border-radius:7px;border:1.5px solid;background:rgba(10,20,26,.75);cursor:pointer;color:#e2e8f0}\
+.ghCamp .nm{font-size:15px;font-weight:800;margin-bottom:3px}\
+.ghCamp .ds{font-size:11px;color:#cbd5e1;line-height:1.35;margin-bottom:5px}\
+.ghCamp .st{font-size:11px;font-weight:700}\
+.ghCamp:disabled{cursor:default}\
+.ghGcard{padding:6px 10px}\
+.ghGcard .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:6px}\
+.ghGcard .info{font-size:11.5px;color:#cbd5e1;line-height:1.5}\
+.ghRhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap}\
+.ghFilters{display:flex;gap:6px;margin-bottom:8px}\
+.ghFilters input{flex:1 1 150px;min-width:110px}.ghFilters select{flex:0 1 auto;max-width:190px}\
+.ghRoster{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px;border:1px solid #233a43;border-radius:6px;background:rgba(5,12,15,.65);padding:4px 8px}\
+.ghRowM{display:flex;overflow:hidden;align-items:center;gap:5px;padding:4px 4px;min-height:32px;border-bottom:1px solid rgba(51,78,90,.45);font-size:12px;min-width:0;cursor:pointer}\
+.ghRowM.hero{background:rgba(255,210,74,.08)}\
+.ghRowM.sel{background:rgba(56,189,248,.10);outline:1px solid rgba(56,189,248,.5);border-radius:4px}\
+.ghDot{width:7px;height:7px;border-radius:50%;flex-shrink:0}\
+.ghRowM .nm{font-weight:700;color:#f1f5f9;white-space:nowrap;font-size:11.5px;overflow:hidden;text-overflow:ellipsis}\
+.ghRowM .sub{margin-left:auto;text-align:right;color:#94a3b8;font-size:9.5px;white-space:nowrap}\
+.ghRole{font-size:10.5px;font-weight:700;white-space:nowrap}\
+.ghSect{font-size:10.5px;white-space:nowrap}\
+.ghActbar{display:flex;gap:8px;align-items:center;margin-top:9px;flex-wrap:wrap}\
+.ghRivalsel{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}\
+.ghRivalsel button{flex:1 1 180px;min-width:160px;font-size:11.5px;padding:6px 6px}\
 #ghMsg{text-align:center;min-height:18px;color:#9fe08a;font-size:13px;margin-top:6px}\
-.ghQuote{color:#9fc7e8;font-style:italic;font-size:13px;text-align:center;margin-top:10px}\
+.ghNote{color:#94a3b8;font-size:12px;margin:3px 0;line-height:1.45}\
+@media (max-width:640px){.ghOv{flex-direction:column}.ghOvL{width:100%}.ghRoster{grid-template-columns:minmax(0,1fr)}}\
 ';
   function buildUI() {
     if (document.getElementById('ghPanel')) return;
@@ -830,12 +1104,13 @@
     document.head.appendChild(st);
     var wrap = document.createElement('div');
     wrap.id = 'ghPanel';
-    wrap.innerHTML = '<div id="ghBox"><button id="ghClose">✕</button><h2>⚜ BANG HỘI ⚜</h2>' +
-      '<div class="sub" id="ghInfo">…</div><div id="ghBody"></div><div id="ghMsg"></div></div>';
+    wrap.innerHTML = '<div id="ghBox"><div id="ghBody"></div><div id="ghMsg"></div></div>';
     document.body.appendChild(wrap);
-    document.getElementById('ghClose').addEventListener('click', closePanel);
     wrap.addEventListener('click', function (e) { if (e.target === wrap) closePanel(); });
-    document.getElementById('ghBody').addEventListener('click', onPanelClick);
+    var body = document.getElementById('ghBody');
+    body.addEventListener('click', onPanelClick);
+    body.addEventListener('change', onPanelChange);
+    body.addEventListener('input', onPanelInput);
   }
   function panelMsg(m) {
     var el = document.getElementById('ghMsg');
@@ -843,6 +1118,7 @@
   }
   function openPanel() {
     buildUI();
+    try { v36Migrate(); ensureRoles(); } catch (e) {}
     panelOpen = true;
     var p = document.getElementById('ghPanel');
     if (p) p.style.display = 'flex';
@@ -854,124 +1130,398 @@
     var p = document.getElementById('ghPanel');
     if (p) p.style.display = 'none';
   }
-  function memberRow(name, fac, lvl, tag, isMe) {
-    return '<div class="ghMem' + (isMe ? ' me' : '') + '"><span class="who">' + esc(name) +
-      (tag ? ' · <span style="color:#ffd98a">' + esc(tag) + '</span>' : '') +
-      '</span><span class="meta">' + esc(fac) + ' · Lv' + (lvl || 1) + '</span></div>';
+  function campPill(campKey, full) {
+    var c = campOf(campKey);
+    if (!c) return '';
+    return '<span class="ghPill" style="color:' + c.c + ';border-color:' + c.c + '">' + c.icon + ' ' + (full ? c.n : c.short) + '</span>';
+  }
+  function sortedMembers(members) {
+    return members.slice().sort(function (a, b) {
+      var ra = ROLES.map(function (r) { return r.k; }).indexOf(a.grole || 'member');
+      var rb = ROLES.map(function (r) { return r.k; }).indexOf(b.grole || 'member');
+      if (ra !== rb) return ra - rb;
+      return strengthCmp(a, b);
+    });
+  }
+  function memberRowHtml(e, actIds, selectable) {
+    var role = roleOf(e.grole || 'member');
+    var on = botOnline(e);
+    var same = on && botSameMap(e, actIds);
+    var extra = same ? '<span class="ghPill" style="color:#4ade80;border-color:rgba(34,197,94,.4)">Cùng map</span>' : '';
+    var sub = (e.lvl || 1) + '·CS' + (e.reborn || 0) + '·' + fmtLC(botLC(e)) +
+      (extra ? '' : ' · <span style="color:' + (on ? '#93c5fd' : '#94a3b8') + '">' + esc(botLoc(e, actIds)) + '</span>');
+    return '<div class="ghRowM' + (selId === e.id && selectable ? ' sel' : '') + '"' +
+      (selectable ? ' data-sel="' + esc(e.id) + '"' : '') + '>' +
+      '<span class="ghDot" style="background:' + (on ? '#22c55e' : '#64748b') + '"></span>' +
+      '<span class="nm">' + esc(e.name) + '</span>' +
+      '<span class="ghRole" style="color:' + role.c + '">[' + role.n + ']</span>' +
+      '<span class="ghSect" style="color:' + (SECT_COLOR36[e.fac] || '#cbd5e1') + '">' + esc(sectName36(e.fac)) + '</span>' +
+      extra + '<span class="sub">' + sub + '</span></div>';
+  }
+  function heroRowHtml(S, actIds) {
+    var role = S.guild && S.guild.own ? 'Bang Chủ - Bạn' : 'Bang Chúng';
+    var rc = S.guild && S.guild.own ? '#ffd24a' : '#cbd5e1';
+    return '<div class="ghRowM hero"><span class="ghDot" style="background:#22c55e"></span>' +
+      '<span class="nm">👑 ' + esc(S.name) + '</span>' +
+      '<span class="ghRole" style="color:' + rc + '">[' + role + ']</span>' +
+      '<span class="ghSect" style="color:' + (SECT_COLOR36[S.fac] || '#cbd5e1') + '">' + esc(sectName36(S.fac)) + '</span>' +
+      '<span class="ghPill" style="color:#4ade80;border-color:rgba(34,197,94,.4)">Cùng map</span>' +
+      '<span class="sub">' + (S.lvl || 1) + '·CS' + ((S.rw && S.rw.stat && S.rw.stat.reborn) || 0) + '·' + fmtLC(heroLC()) + '</span></div>';
+  }
+  function applyFilters(members, actIds) {
+    return members.filter(function (e) {
+      if (filt.role && (e.grole || 'member') !== filt.role) return false;
+      if (filt.fac && e.fac !== filt.fac) return false;
+      if (filt.st === 'online' && !botOnline(e)) return false;
+      if (filt.st === 'offline' && botOnline(e)) return false;
+      if (filt.st === 'samemap' && !botSameMap(e, actIds)) return false;
+      if (filt.q) {
+        var hay = (e.name + ' ' + sectName36(e.fac) + ' ' + botLoc(e, actIds)).toLowerCase();
+        if (hay.indexOf(filt.q.toLowerCase()) < 0) return false;
+      }
+      return true;
+    });
+  }
+  function filtersHtml() {
+    var roleOpts = '<option value="">Tất cả chức vụ</option>' + ROLES.map(function (r) {
+      return '<option value="' + r.k + '"' + (filt.role === r.k ? ' selected' : '') + '>' + r.n + '</option>';
+    }).join('');
+    var facKeys = Object.keys(SECT_NAME36);
+    var facOpts = '<option value="">' + facKeys.length + ' môn phái</option>' + facKeys.map(function (k) {
+      return '<option value="' + k + '"' + (filt.fac === k ? ' selected' : '') + '>' + SECT_NAME36[k] + '</option>';
+    }).join('');
+    var stOpts = [['', 'Mọi trạng thái'], ['samemap', 'Đang ở map này'], ['online', 'Online'], ['offline', 'Offline']].map(function (o) {
+      return '<option value="' + o[0] + '"' + (filt.st === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+    }).join('');
+    return '<div class="ghFilters"><input type="text" id="ghQ" placeholder="Tìm tên / map..." value="' + esc(filt.q) + '">' +
+      '<select id="ghFRole">' + roleOpts + '</select><select id="ghFFac">' + facOpts + '</select>' +
+      '<select id="ghFSt">' + stOpts + '</select></div>';
+  }
+  function rosterHtml(members, actIds, selectable, heroFirst) {
+    var S = gameS();
+    var shown = applyFilters(sortedMembers(members), actIds);
+    var h = '<div class="ghRoster" id="ghRoster">';
+    if (heroFirst && S) h += heroRowHtml(S, actIds);
+    shown.forEach(function (e) { h += memberRowHtml(e, actIds, selectable); });
+    if (!shown.length && !heroFirst) h += '<div class="ghNote" style="padding:8px">Không có ai khớp bộ lọc.</div>';
+    h += '</div>';
+    return { html: h, shown: shown.length };
+  }
+  function guildCardHtml(name, isMine, campKey, masterName, count, online, totalLC, act, gid) {
+    return '<div class="ghCard ghGcard"' + (isMine ? ' style="border-color:#d49b35;background:rgba(75,52,16,.22)"' : '') + '>' +
+      '<div class="hd"><b style="color:' + (isMine ? '#ffd24a' : '#e2e8f0') + ';font-size:13.5px">⚔️ ' + esc(name) + '</b>' +
+      (isMine ? '<span class="ghPill" style="color:#fde047;border-color:#a16207">Bang mình</span>'
+              : '<span class="ghPill" style="color:#94a3b8;border-color:#334155">Đối thủ</span>') + '</div>' +
+      '<div class="info">' + campPill(campKey) + ' Bang Chủ: <b style="color:#fff">' + esc(masterName || '?') + '</b>' +
+      ' · <b style="color:#7dd3fc">' + count + '/' + GUILD_CAP + '</b> · Online <b style="color:#4ade80">' + online + '</b>' +
+      ' · LC <b style="color:#fbbf24">' + fmtLC(totalLC) + '</b></div>' +
+      '<button class="ghBtn sm" style="width:100%;margin-top:4px" data-act="' + act + '"' +
+      (gid !== null && gid !== undefined ? ' data-gid="' + gid + '"' : '') + '>🔍 Xem thành viên</button></div>';
+  }
+  function overviewHtml(S, actIds) {
+    var G = S.guild;
+    var h = '<div class="ghOv"><div class="ghOvL">';
+    if (!G) {
+      if (pendingInvite) {
+        var invLead = botGuildLeader(pendingInvite.gid);
+        h += '<div class="ghCard" style="border-color:#8a6d2f"><b style="color:#ffd24a">📩 Lời mời gia nhập</b>' +
+          '<div class="ghNote">' + esc(invLead ? invLead.name : '') + ' mời bạn vào <b style="color:#ffd24a">' +
+          esc(guildName(pendingInvite.gid)) + '</b>.</div>' +
+          '<div style="display:flex;gap:6px"><button class="ghBtn sm" data-act="join" data-gid="' + pendingInvite.gid + '">Gia Nhập</button>' +
+          '<button class="ghBtn sm" data-act="dismissInvite">Để Sau</button></div></div>';
+      }
+      h += '<div class="ghCard"><b style="color:#ffd24a;font-size:13.5px">🏰 Lập Bang Hội</b>' +
+        '<div style="display:flex;gap:6px;margin-top:7px"><input type="text" id="ghName" maxlength="20" placeholder="Tên Bang Hội:" style="flex:1;min-width:0">' +
+        '<button class="ghBtn on" data-act="found">🏰 Lập Bang</button></div></div>';
+      h += '<div class="ghCard"><b style="color:#ffd24a;font-size:13.5px">Các Bang Hiện Có</b>';
+      allGuildIds().forEach(function (gid) {
+        var ms = botGuildMembers(gid), lead = botGuildLeader(gid), full = ms.length >= GUILD_CAP;
+        h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px">' +
+          '<span>⚔️ <b>' + esc(guildName(gid)) + '</b> ' + campPill(campForGuild(gid)) +
+          ' <span class="ghDim">' + esc(lead ? lead.name : '?') + ' · ' + ms.length + '/' + GUILD_CAP + '</span></span>' +
+          '<button class="ghBtn sm" data-act="join" data-gid="' + gid + '"' + (full ? ' disabled' : '') + '>' +
+          (full ? 'Đã Đủ ' + GUILD_CAP : 'Gia Nhập') + '</button></div>';
+      });
+      h += '</div>';
+    } else {
+      var mates = guildMates();
+      var total = mates.length + 1;
+      var online = guildOnlineCount(mates) + 1;
+      h += '<div class="ghCard" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+        '<div><b style="color:#86efac;font-size:13px">✓ Sĩ số ' + total + '/' + GUILD_CAP + '</b>' +
+        '<span class="ghDim" style="font-size:12px"> · Tối thiểu ' + GUILD_MIN + ' · Online <b style="color:#fff">' + online + '</b></span></div>' +
+        '<div style="display:flex;gap:6px"><button class="ghBtn sm" data-act="tab" data-tab="mine">👥 Quản lý thành viên</button>' +
+        (G.own ? '<button class="ghBtn sm" data-act="inviteOpen">➕ Mời thêm</button>' : '') + '</div></div>';
+      /* camps */
+      var cur = heroCamp();
+      h += '<div class="ghCard"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+        '<b style="color:#ffd24a;font-size:13.5px">🚩 Phe Chánh / Trung / Tà</b>' +
+        '<small class="ghDim">' + (cur ? 'Đổi phe: <b style="color:#ffd24a">' + fmt(CAMP_CHANGE_COST) + ' lượng</b>' : 'Chọn lần đầu: <b style="color:#86efac">Miễn phí</b>') + '</small></div>' +
+        '<div class="ghCamps">' + CAMPS.map(function (c) {
+          var isCur = cur === c.k;
+          var st = isCur ? '<span style="color:#86efac">✓ Phe hiện tại</span>'
+            : '<span style="color:#ffd24a">' + (cur ? 'Đổi phe (' + fmt(CAMP_CHANGE_COST) + ')' : 'Chọn phe (Miễn phí)') + '</span>';
+          return '<button class="ghCamp" data-act="camp" data-camp="' + c.k + '"' +
+            (G.own && !isCur ? '' : ' disabled') +
+            ' style="border-color:' + c.bd + ';' + (isCur ? 'background:' + c.bg : 'opacity:.75') + '">' +
+            '<div class="nm" style="color:' + c.c + '">' + c.icon + ' ' + c.n + '</div>' +
+            '<div class="ds">' + c.ds + '</div><div class="st">' + st + '</div></button>';
+        }).join('') + '</div></div>';
+      /* war card */
+      var war = warOn();
+      h += '<div class="ghCard" style="' + (war ? 'border-color:#ef4444;background:rgba(220,38,38,.12)' : '') +
+        ';display:flex;justify-content:space-between;align-items:center;gap:10px">' +
+        '<div><b style="color:#fca5a5;font-size:13.5px">⚔️ Bang Chiến 3 Phe: <span style="color:' + (war ? '#f87171' : '#94a3b8') + '">' +
+        (war ? 'ĐANG BẬT' : 'HÒA BÌNH') + '</span></b><br>' +
+        '<label style="font-size:11.5px;color:#cbd5e1"><input type="checkbox" id="ghSpicy"' + (spicyOn() ? ' checked' : '') +
+        ' style="vertical-align:-2px"> 🔥 Chat gắt &amp; thù dai</label></div>' +
+        '<button class="ghBtn red" style="padding:7px 14px;font-weight:800" data-act="warToggle"' + (cur ? '' : ' disabled') + '>' +
+        (war ? '🕊️ Tắt Bang Chiến' : '⚔️ Bật Bang Chiến') + '</button></div>';
+      /* guild boss + leave/disband */
+      var reason = bossBlockReason();
+      h += '<div class="ghCard"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+        '<b style="color:#ffd24a;font-size:13.5px">👑 Boss Bang Hội</b>' +
+        '<span class="ghDim" style="font-size:11.5px">Tuần này: <b style="color:#ffd24a">' +
+        (GB.ent ? 'Boss đang xuất hiện!' : (bossDoneThisWeek() ? 'Đã hạ' : 'Chưa hạ')) + '</b> · Cùng đánh: ' + Math.min(mates.length, PARTY_MAX) + '</span>' +
+        '<button class="ghBtn sm on" data-act="summon"' + (reason ? ' disabled' : '') + '>Triệu Hồi Boss Bang</button></div>' +
+        (reason ? '<div class="ghNote">' + esc(reason) + '</div>' : '') + '</div>';
+      h += '<div style="display:flex;gap:6px">' +
+        (G.own
+          ? '<button class="ghBtn sm red" data-act="disband" style="flex:1">' +
+            (Date.now() < disbandArmedUntil ? 'Chạm Lần Nữa Để Giải Tán Thật!' : 'Giải Tán Bang') + '</button>'
+          : '<button class="ghBtn sm" data-act="leave" style="flex:1">Rời Bang</button>') + '</div>';
+    }
+    h += '</div><div class="ghOvR"><b style="color:#e2d3b3;font-size:13px">⚖️ Cục Diện Giang Hồ</b>';
+    if (G) {
+      var mates2 = guildMates();
+      var masterName = G.own ? S.name : ((botGuildLeader(G.gid) || {}).name || '?');
+      h += guildCardHtml(G.name, true, heroCamp(), masterName, mates2.length + 1,
+        guildOnlineCount(mates2) + 1, guildTotalLC(mates2, true), 'tabMine', null);
+    }
+    allGuildIds().forEach(function (gid) {
+      if (G && !G.own && G.gid === gid) return;
+      var ms = botGuildMembers(gid), lead = botGuildLeader(gid);
+      h += guildCardHtml(guildName(gid), false, campForGuild(gid), lead ? lead.name : '?',
+        ms.length, guildOnlineCount(ms), guildTotalLC(ms, false), 'viewRival', gid);
+    });
+    h += '</div></div>';
+    return h;
+  }
+  function detailHtml(e) {
+    var plusTot = 0;
+    if (e.plus) for (var k in e.plus) plusTot += e.plus[k] || 0;
+    var role = roleOf(e.grole || 'member');
+    return '<div class="ghCard" style="margin-top:9px"><b style="color:#ffd24a">' + esc(e.name) + '</b> ' +
+      '<span class="ghRole" style="color:' + role.c + '">[' + role.n + ']</span> ' +
+      '<span style="color:' + (SECT_COLOR36[e.fac] || '#cbd5e1') + '">' + esc(sectName36(e.fac)) + '</span>' +
+      '<div class="ghNote" style="color:#cbd5e1">Cấp ' + (e.lvl || 1) + ' · CS ' + (e.reborn || 0) +
+      ' · LC ' + fmtLC(botLC(e)) + ' · Cường hóa +' + plusTot +
+      ' · Kinh mạch ' + (e.km || 0) + ' · Ấn tầng ' + ((e.an && e.an.tier) || 1) +
+      ' · Ngựa Lv' + (e.horseLv || 0) + ' · Pet Lv' + (e.petLv || 0) + ' · Cánh Lv' + (e.wingLv || 0) +
+      ' · ' + esc(botLoc(e, activeBotIds())) + '</div></div>';
+  }
+  function mineHtml(S, actIds) {
+    var G = S.guild;
+    if (!G) return overviewHtml(S, actIds);
+    var mates = guildMates();
+    var total = mates.length + 1;
+    var sameCount = mates.filter(function (e) { return botSameMap(e, actIds); }).length + 1;
+    var r = rosterHtml(mates, actIds, !!G.own, true);
+    var h = '<div class="ghRhead"><div><b style="color:#ffd24a;font-size:14px">⚔️ ' + esc(G.name) + '</b>' +
+      '<span style="margin-left:6px">' + campPill(heroCamp(), true) + '</span></div>' +
+      '<div class="ghDim" style="font-size:11.5px">Hiển thị <b style="color:#e2e8f0" id="ghShown">' + (r.shown + 1) + '</b> / <b style="color:#e2e8f0">' + total + '</b>' +
+      ' · Online: <b style="color:#4ade80">' + (guildOnlineCount(mates) + 1) + '</b> · Map này: <b style="color:#7dd3fc">' + sameCount + '</b></div></div>' +
+      filtersHtml() + r.html;
+    if (G.own) {
+      var sel = null;
+      mates.forEach(function (e) { if (e.id === selId) sel = e; });
+      h += '<div class="ghActbar">';
+      if (sel) {
+        var roleOpts = ROLES.slice(1).map(function (ro) {
+          return '<option value="' + ro.k + '"' + ((sel.grole || 'member') === ro.k ? ' selected' : '') + '>' + ro.n + '</option>';
+        }).join('');
+        h += '<b style="color:' + roleOf(sel.grole || 'member').c + ';font-size:12.5px">' + esc(sel.name) + '</b>' +
+          '<select id="ghRoleSel" style="color:' + roleOf(sel.grole || 'member').c + '">' + roleOpts + '</select>' +
+          '<button class="ghBtn sm" data-act="detail" data-id="' + esc(sel.id) + '">Xem trang bị</button>' +
+          '<button class="ghBtn sm red" data-act="expel" data-id="' + esc(sel.id) + '">Trục xuất</button>';
+      } else {
+        h += '<span class="ghDim" style="font-size:11.5px">Chạm một thành viên để đổi chức vụ</span>';
+      }
+      h += '<span style="flex:1"></span><span class="ghDim" style="font-size:11.5px">Chỗ trống: <b style="color:#7dd3fc">' +
+        Math.max(0, GUILD_CAP - total) + '</b></span>' +
+        '<button class="ghBtn sm on" data-act="inviteOpen">➕ Mời thành viên</button></div>';
+      if (detailId) {
+        var de = null;
+        mates.forEach(function (e) { if (e.id === detailId) de = e; });
+        if (de) h += detailHtml(de);
+      }
+      if (inviteOpen) {
+        var pool = poolBots().slice().sort(strengthCmp);
+        h += '<div class="ghCard" style="margin-top:9px"><b style="color:#ffd24a;font-size:13px">➕ Mời thành viên</b>';
+        if (!pool.length) {
+          h += '<div class="ghNote">Không còn hiệp khách tự do.</div>' +
+            '<button class="ghBtn sm" data-act="inviteAuto">Mời tự động</button>';
+        } else {
+          pool.slice(0, 10).forEach(function (e) {
+            h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:5px">' +
+              '<span><b>' + esc(e.name) + '</b> <span style="color:' + (SECT_COLOR36[e.fac] || '#cbd5e1') + '">' + esc(sectName36(e.fac)) + '</span>' +
+              ' <span class="ghDim">Cấp ' + (e.lvl || 1) + ' · CS ' + (e.reborn || 0) + ' · LC ' + fmtLC(botLC(e)) + '</span></span>' +
+              '<button class="ghBtn sm" data-act="invite" data-id="' + esc(e.id) + '">Mời</button></div>';
+          });
+        }
+        h += '</div>';
+      }
+    }
+    return h;
+  }
+  function rivalsHtml(S, actIds) {
+    var ids = allGuildIds().filter(function (gid) { return !(S.guild && !S.guild.own && S.guild.gid === gid); });
+    if (!ids.length) return '<div class="ghNote">Giang hồ chưa có bang đối thủ nào.</div>';
+    if (rivalGid === null || ids.indexOf(rivalGid) < 0) rivalGid = ids[0];
+    var h = '<div class="ghRivalsel">' + ids.map(function (gid) {
+      var c = campOf(campForGuild(gid));
+      return '<button class="ghBtn' + (gid === rivalGid ? ' on' : '') + '" data-act="viewRival" data-gid="' + gid + '">' +
+        '⚔️ ' + esc(guildName(gid)) + ' ' + (c ? c.icon + ' ' + c.short : '') + ' · ' + botGuildMembers(gid).length + '/' + GUILD_CAP + '</button>';
+    }).join('') + '</div>';
+    var ms = botGuildMembers(rivalGid), lead = botGuildLeader(rivalGid);
+    var warPill = warOn() && heroCamp() && campForGuild(rivalGid) !== heroCamp()
+      ? '<span class="ghPill" style="color:#f87171;border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.14)">⚔️ Đang tuyên chiến</span>' : '';
+    var r = rosterHtml(ms, actIds, false, false);
+    h += '<div class="ghRhead"><div><b style="color:#ffd24a;font-size:14px">⚔️ ' + esc(guildName(rivalGid)) + '</b>' +
+      '<span style="margin-left:6px">' + campPill(campForGuild(rivalGid), true) + '</span> ' + warPill + '</div>' +
+      '<div class="ghDim" style="font-size:11.5px">Bang Chủ: <b style="color:#fff">' + esc(lead ? lead.name : '?') + '</b>' +
+      ' · Quân số <b style="color:#7dd3fc">' + ms.length + '/' + GUILD_CAP + '</b> · Online: <b style="color:#4ade80">' + guildOnlineCount(ms) + '</b>' +
+      ' · Tổng lực chiến: <b style="color:#fbbf24">' + fmtLC(guildTotalLC(ms, false)) + '</b></div></div>' +
+      filtersHtml() + r.html;
+    return h;
   }
   var lastSig = '';
   function panelSig(S) {
     try {
       return JSON.stringify({
-        g: S.guild, bw: S.guildBossWeek || '',
+        g: S.guild, bw: S.guildBossWeek || '', war: S.guildWar, spicy: S.social && S.social.spicy,
+        camp: S.guildCamp, tab: uiTab, rival: rivalGid, sel: selId, det: detailId, invOpen: inviteOpen,
         inv: pendingInvite ? pendingInvite.gid : -1,
         hm: heroMembers().length,
+        roles: entries().map(function (e) { return (e.grole || '') + (e.groleManual ? '!' : ''); }).join(','),
         sizes: allGuildIds().map(function (g) { return botGuildMembers(g).length; }),
-        boss: !!GB.ent, armed: Date.now() < disbandArmedUntil
+        boss: !!GB.ent, armed: Date.now() < disbandArmedUntil, gold: S.gold || 0
       });
     } catch (e) { return ''; }
   }
   function renderPanel(force) {
     if (!panelOpen) return;
     var S = gameS();
-    var info = document.getElementById('ghInfo');
     var body = document.getElementById('ghBody');
     if (!S || !body) return;
+    try { v36Migrate(); ensureRoles(); } catch (e) {}
     var sig = panelSig(S);
     if (!force && sig === lastSig) return;
     lastSig = sig;
-    /* preserve a half-typed guild name across re-renders */
     var oldInp = document.getElementById('ghName');
     var oldVal = oldInp ? oldInp.value : null;
     var oldFocus = oldInp && document.activeElement === oldInp;
-    info.textContent = S.name + ' · Cấp ' + (S.lvl || 1) + ' · ' + facName(S.fac) +
-      (S.guild ? ' · ' + S.guild.name : ' · Chưa có bang');
-    var h = '';
     var G = S.guild;
-    if (!G) {
-      if (pendingInvite) {
-        var invLead = botGuildLeader(pendingInvite.gid);
-        h += '<div class="ghInvite"><div class="ghSecT">📩 Lời mời gia nhập</div>' +
-          '<div class="ghNote">' + esc(invLead ? invLead.name : '') + ' mời bạn vào <b style="color:#ffd98a">' +
-          esc(guildName(pendingInvite.gid)) + '</b>.</div>' +
-          '<div class="ghRow"><button class="ghBtn" data-act="join" data-gid="' + pendingInvite.gid + '">Gia Nhập</button>' +
-          '<button class="ghBtn" data-act="dismissInvite">Để Sau</button></div></div>';
-      }
-      h += '<div class="ghSec"><div class="ghSecT">Lập Bang Mới</div>' +
-        '<div class="ghRow"><label>Tên bang</label><input type="text" id="ghName" maxlength="20" placeholder="Nhập tên bang…"></div>' +
-        '<button class="ghBig" data-act="found">Lập Bang — Bạn Là Bang Chủ</button></div>';
-      h += '<div class="ghSec"><div class="ghSecT">Các Bang Hiện Có</div>';
-      allGuildIds().forEach(function (gid) {
-        var ms = botGuildMembers(gid);
-        var lead = botGuildLeader(gid);
-        var full = ms.length >= GUILD_CAP;
-        h += '<div class="ghMem"><span class="who">' + esc(guildName(gid)) + '</span>' +
-          '<span class="meta">Bang chủ: ' + esc(lead ? lead.name : '?') + ' · Sĩ số ' + ms.length + '/' + GUILD_CAP + '</span></div>' +
-          '<div class="ghRow"><button class="ghBtn" data-act="join" data-gid="' + gid + '"' +
-          (full ? ' disabled' : '') + '>' + (full ? 'Đã Đủ ' + GUILD_CAP + ' Người' : 'Gia Nhập ' + esc(guildName(gid))) + '</button></div>';
-      });
-      h += '</div>';
-    } else {
-      var mates = guildMates();
-      var total = mates.length + 1;
-      h += '<div class="ghSec"><div class="ghSecT">' + esc(G.name) + '</div>' +
-        '<div class="ghNote">Bang chủ: <b style="color:#ffd98a">' +
-        esc(G.own ? (S.name + ' (Bạn)') : ((botGuildLeader(G.gid) || {}).name || '?')) +
-        '</b> · Sĩ số: ' + total + '/' + GUILD_CAP + '</div>';
-      h += memberRow(S.name, facName(S.fac), S.lvl, G.own ? 'Bang chủ' : '', true);
-      mates.forEach(function (e) {
-        h += memberRow(e.name, facName(e.fac), e.lvl, e.glead ? 'Bang chủ' : '', false);
-      });
-      if (G.own) {
-        h += '<div class="ghNote">' + (mates.length >= HERO_BOT_CAP
-          ? 'Bang đã đủ ' + GUILD_CAP + ' người.'
-          : 'Hiệp khách tự do sẽ lần lượt xin vào bang…') + '</div>';
-      }
-      h += '</div>';
-      /* guild boss */
-      var reason = bossBlockReason();
-      h += '<div class="ghSec"><div class="ghSecT">👑 Boss Bang Hội (mỗi tuần 1 lần)</div>' +
-        '<div class="ghNote">Triệu hồi ở bãi ngoài thành: toàn bang cùng đánh, hạ boss nhận vàng + KNB.</div>' +
-        '<div class="ghNote">Tuần này: <b style="color:#ffd98a">' +
-        (GB.ent ? 'Boss đang xuất hiện!' : (bossDoneThisWeek() ? 'Đã hạ' : 'Chưa hạ')) + '</b>' +
-        ' · Thành viên cùng đánh: ' + Math.min(mates.length, PARTY_MAX) + '</div>' +
-        '<button class="ghBig" data-act="summon"' + (reason ? ' disabled' : '') + '>Triệu Hồi Boss Bang</button>' +
-        (reason ? '<div class="ghNote">' + esc(reason) + '</div>' : '') +
-        '</div>';
-      /* leave / disband */
-      h += '<div class="ghSec">';
-      if (G.own) {
-        var armed = Date.now() < disbandArmedUntil;
-        h += '<button class="ghBtn" data-act="disband" style="width:100%">' +
-          (armed ? 'Chạm Lần Nữa Để Giải Tán Thật!' : 'Giải Tán Bang') + '</button>';
-      } else {
-        h += '<button class="ghBtn" data-act="leave" style="width:100%">Rời Bang</button>';
-      }
-      h += '</div>';
-      /* flavour: a member's greeting line */
-      if (mates.length) {
-        var q = mates[Math.floor(Math.random() * mates.length)];
-        if (q && q.quotePeace) h += '<div class="ghQuote">“' + esc(q.quotePeace) + '” — ' + esc(q.name) + '</div>';
-      }
-    }
+    if (!G && uiTab === 'mine') uiTab = 'ov';
+    var actIds = activeBotIds();
+    var tabs = '<div class="ghTabs">' +
+      '<button class="' + (uiTab === 'ov' ? 'on' : '') + '" data-act="tab" data-tab="ov">Tổng Quan &amp; Phe</button>' +
+      (G ? '<button class="' + (uiTab === 'mine' ? 'on' : '') + '" data-act="tab" data-tab="mine">Bang Mình (' + (guildMates().length + 1) + '/' + GUILD_CAP + ')</button>' : '') +
+      '<button class="' + (uiTab === 'rivals' ? 'on' : '') + '" data-act="tab" data-tab="rivals">Bang Đối Thủ</button></div>';
+    var h = '<div class="ghTitle"><h3>🏰 Bang Hội</h3>' +
+      '<span class="gold">🪙 ' + fmt(S.gold || 0) + ' lượng</span>' +
+      '<button id="ghClose" data-act="close">✕</button></div>' + tabs;
+    if (uiTab === 'mine') h += mineHtml(S, actIds);
+    else if (uiTab === 'rivals') h += rivalsHtml(S, actIds);
+    else h += overviewHtml(S, actIds);
     body.innerHTML = h;
     if (oldVal !== null) {
       var inp2 = document.getElementById('ghName');
-      if (inp2) {
-        inp2.value = oldVal;
-        if (oldFocus) { try { inp2.focus(); } catch (e) {} }
+      if (inp2) { inp2.value = oldVal; if (oldFocus) { try { inp2.focus(); } catch (e) {} } }
+    }
+  }
+  function refreshRosterOnly() {
+    /* search/filter typing: swap only the roster grid, keep focus */
+    var S = gameS(); if (!S) return;
+    var actIds = activeBotIds();
+    var members, heroFirst = false, selectable = false;
+    if (uiTab === 'mine' && S.guild) { members = guildMates(); heroFirst = true; selectable = !!S.guild.own; }
+    else if (uiTab === 'rivals' && rivalGid !== null) { members = botGuildMembers(rivalGid); }
+    else return;
+    var r = rosterHtml(members, actIds, selectable, heroFirst);
+    var el = document.getElementById('ghRoster');
+    if (el) {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = r.html;
+      el.replaceWith(tmp.firstChild);
+    }
+    var shown = document.getElementById('ghShown');
+    if (shown) shown.textContent = r.shown + (heroFirst ? 1 : 0);
+    lastSig = panelSig(S);
+  }
+  function onPanelInput(e) {
+    if (e.target && e.target.id === 'ghQ') { filt.q = e.target.value; refreshRosterOnly(); }
+  }
+  function onPanelChange(e) {
+    var t = e.target;
+    if (!t) return;
+    if (t.id === 'ghFRole') { filt.role = t.value; refreshRosterOnly(); }
+    else if (t.id === 'ghFFac') { filt.fac = t.value; refreshRosterOnly(); }
+    else if (t.id === 'ghFSt') { filt.st = t.value; refreshRosterOnly(); }
+    else if (t.id === 'ghRoleSel' && selId) {
+      var err = setMemberRole(selId, t.value);
+      panelMsg(err || '');
+      renderPanel(true);
+    } else if (t.id === 'ghSpicy') {
+      var S = gameS();
+      if (S) {
+        if (!S.social || typeof S.social !== 'object') S.social = { spicy: 1, ticker: 0, feed: [] };
+        S.social.spicy = t.checked ? 1 : 0;
+        saveNow();
       }
+      lastSig = '';
     }
   }
   function onPanelClick(e) {
-    var t = e.target;
-    var btn = t && t.closest ? t.closest('[data-act]') : null;
+    var selRow = e.target && e.target.closest ? e.target.closest('[data-sel]') : null;
+    if (selRow) { selId = selRow.getAttribute('data-sel'); renderPanel(true); return; }
+    var btn = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
     if (!btn || btn.disabled) return;
     var act = btn.getAttribute('data-act');
-    if (act === 'found') {
+    var S = gameS();
+    if (act === 'close') closePanel();
+    else if (act === 'tab') { uiTab = btn.getAttribute('data-tab'); renderPanel(true); }
+    else if (act === 'tabMine') { uiTab = 'mine'; renderPanel(true); }
+    else if (act === 'viewRival') { rivalGid = +btn.getAttribute('data-gid'); uiTab = 'rivals'; renderPanel(true); }
+    else if (act === 'camp') {
+      var errC = setHeroCamp(btn.getAttribute('data-camp'));
+      panelMsg(errC || '');
+      renderPanel(true);
+    } else if (act === 'warToggle') {
+      if (S) { S.guildWar = warOn() ? 0 : 1; saveNow(); toast(S.guildWar ? '⚔️ Bang Chiến 3 Phe: ĐANG BẬT' : '🕊️ Bang Chiến 3 Phe: HÒA BÌNH'); }
+      renderPanel(true);
+    } else if (act === 'inviteOpen') { inviteOpen = !inviteOpen; uiTab = 'mine'; renderPanel(true); }
+    else if (act === 'invite') {
+      var errI = inviteMember(btn.getAttribute('data-id'));
+      panelMsg(errI || '');
+      renderPanel(true);
+    } else if (act === 'inviteAuto') {
+      var got = ecoPoachForHero();
+      panelMsg(got ? '' : 'Chưa mời được ai lúc này.');
+      renderPanel(true);
+    } else if (act === 'expel') {
+      var errE = expelMember(btn.getAttribute('data-id'));
+      if (!errE) { selId = null; detailId = null; }
+      panelMsg(errE || '');
+      renderPanel(true);
+    } else if (act === 'detail') {
+      detailId = detailId === btn.getAttribute('data-id') ? null : btn.getAttribute('data-id');
+      renderPanel(true);
+    } else if (act === 'found') {
       var inp = document.getElementById('ghName');
       var err = doFound(inp ? inp.value : '');
       panelMsg(err || 'Đã lập bang!');
+      if (!err) uiTab = 'ov';
       renderPanel(true);
     } else if (act === 'join') {
       var err2 = doJoin(+btn.getAttribute('data-gid'));
@@ -984,12 +1534,14 @@
     } else if (act === 'leave') {
       doLeave();
       panelMsg('Đã rời bang.');
+      uiTab = 'ov';
       renderPanel(true);
     } else if (act === 'disband') {
       if (Date.now() < disbandArmedUntil) {
         disbandArmedUntil = 0;
         doDisband();
         panelMsg('Đã giải tán bang.');
+        uiTab = 'ov';
       } else {
         disbandArmedUntil = Date.now() + 3000;
         panelMsg('Chạm lần nữa để giải tán thật — các thành viên sẽ rời bang.');
@@ -1088,7 +1640,11 @@
         invite: pendingInvite,
         gone: guildGone().slice(),
         formed: S ? !!(S.guild && S.guild.formed) : false,
-        min: GUILD_MIN
+        min: GUILD_MIN,
+        camp: heroCamp(),
+        war: warOn(),
+        camps: campMap(),
+        roles: guildMates().map(function (e) { return { id: e.id, name: e.name, role: e.grole, manual: !!e.groleManual }; })
       };
     },
     found: doFound,
@@ -1103,6 +1659,16 @@
     dissolveGuild: dissolveGuild,
     marquee: function (t) { window.__bcMarquee(t); },
     summon: summonBoss,
+    setCamp: setHeroCamp,
+    heroCamp: heroCamp,
+    campForGuild: campForGuild,
+    setRole: setMemberRole,
+    expel: expelMember,
+    invite: inviteMember,
+    ensureRoles: ensureRoles,
+    warOn: warOn,
+    tab: function (t) { uiTab = t; renderPanel(true); },
+    select: function (id) { selId = id; renderPanel(true); },
     openPanel: openPanel,
     _bossTick: bossTick,
     gb: GB

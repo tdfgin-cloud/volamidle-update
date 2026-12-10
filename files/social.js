@@ -1300,8 +1300,9 @@ window.__SOCIAL_POOLS = {
       var e1 = weightedEntry(mates, { loyal: 2, calm: 1.5 });
       var ctx1 = Math.random() < 0.25 ? 'guildEvent' : 'ambient';
       said = speak(e1, ctx1, { ch: 'g', slots: { guild: heroGuildName() } });
-    } else if (roll < 0.60) {
-      // flame-war drama between two rival guilds
+    } else if (roll < 0.60 && (function(){var _s=gameS();return !_s||_s.guildWar!==0;})()) {
+      // flame-war drama between two rival guilds (v36: gated by the
+      // guild panel's Bang Chiến toggle; boss bang-chiến unaffected)
       var rivals = rivalGuilds();
       if (rivals.length >= 2) {
         var a = pick(rivals);
