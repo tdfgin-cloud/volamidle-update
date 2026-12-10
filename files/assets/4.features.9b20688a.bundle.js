@@ -22,7 +22,7 @@ function tkAnchorBot(b, botId) {
       const e = (getAiBotsState() || []).find(x => x && x.id === botId);
       if (e && typeof e.off === 'number') off = e.off;
     }
-    const af = 1 + off / 60;
+    const af = 1 + ((off + 3) / 6) * 0.3;   // v32 band x1.00..x1.30 (was 1 + off/60 = x0.95..x1.05)
     b.def = Math.max(0, Math.round(pkg.def * af));
     // v25 offence: x4.5 on the dmg stat — a TK bot's real
     // damage channel vs the hero is its own AI/skill path
@@ -694,8 +694,14 @@ function syncBotStats(bot) {
   if (hpkg) {
     let aoff = (typeof bot.off === 'number') ? bot.off : 0;
     if (typeof bot.off !== 'number') { const e0 = botLifeEntry(bot); if (e0 && typeof e0.off === 'number') aoff = e0.off; }
-    const af = 1 + aoff / 60;
-    bot.dmg = Math.max(1, Math.round(hpkg.dmg * (1 + aoff / 16)));
+    // v32 BAND (Thanh 2026-12-10 15:07: "Mạnh bằng và hơn mình
+    // nữa"): every bot's package now sits AT or ABOVE the hero's
+    // — one per-bot factor x1.00..x1.30 (off -3..+3, equal
+    // steps) on dmg/def/maxHp, read live from his account like
+    // everything else in this anchor. Weakest bot = an even
+    // fight by the v21 construction; strongest clearly above.
+    const af = 1 + ((aoff + 3) / 6) * 0.3;
+    bot.dmg = Math.max(1, Math.round(hpkg.dmg * af));
     bot.def = Math.max(0, Math.round(hpkg.def * af));
     bot.maxHp = Math.max(1, Math.round(hpkg.hp * af));
     // LIVE FOLLOW stamp (v23): remember the hero package this pin
@@ -812,6 +818,59 @@ function botLifeRebirthSync(e) {
   try { const t = botLifeRebirthTarget(e); if (e.reborn !== t) e.reborn = t; } catch (err) {}
 }
 
+// LEVEL ANCHOR (v32, Thanh 2026-12-10 14:54: "Sao bot trong bang
+// mình còn lẹt đẹt cấp quá vậy"): the persisted bot LEVEL was the
+// last progression number still running on the sim's own track —
+// strength (v21/v23) and rebirth (v22/v23) already follow the
+// hero live, level never did, so his guild panel showed a
+// Lv53..162 scatter next to his 157. Mirror of the rebirth
+// design above: each entry carries a stable lvlOff in [-15..+5];
+// its level target is the hero's CURRENT level + lvlOff, read
+// live from S.lvl, so as he levels the whole roster rises with
+// him (his standing auto-scale order — no recoding). The
+// one-time migration assigns lvlOff by the RANK of the bot's
+// existing level, so the roster's relative ordering survives
+// the re-band. One level source everywhere: the S.aiBots entry
+// lvl — guild panel member rows, world spawns (ownLvl seed),
+// TK/arena fills all read it.
+const BOTLIFE_LVL_OFF_LO = -15;
+const BOTLIFE_LVL_OFF_HI = 5;
+function botLifeHeroLvl() {
+  try { return (typeof S !== 'undefined' && S && S.lvl) ? (S.lvl | 0) : 1; } catch (err) { return 1; }
+}
+function botLifeLevelTarget(e) {
+  if (!e || typeof e.lvlOff !== 'number') return null;
+  return Math.max(1, botLifeHeroLvl() + e.lvlOff);
+}
+function botLifeLevelSync(e) {
+  if (!e) return;
+  try { const t = botLifeLevelTarget(e); if (t !== null && e.lvl !== t) e.lvl = t; } catch (err) {}
+}
+function botLifeLevelRosterSync() {
+  try {
+    if (typeof getAiBotsState !== 'function') return;
+    const st = getAiBotsState() || [];
+    for (let i = 0; i < st.length; i++) botLifeLevelSync(st[i]);
+  } catch (err) {}
+}
+function botLifeLevelMigrate32() {
+  try {
+    if (typeof S === 'undefined' || !S || S.__lvlAnchor32) return;
+    if (typeof getAiBotsState !== 'function') return;
+    const st = (getAiBotsState() || []).filter(e => e && e.id);
+    if (st.length < 2) return;
+    const sorted = st.slice().sort((a, b) => ((a.lvl || 1) - (b.lvl || 1)) || (botLifeHash(a.id) - botLifeHash(b.id)));
+    const n = sorted.length;
+    for (let i = 0; i < n; i++) {
+      sorted[i].lvlOff = BOTLIFE_LVL_OFF_LO + Math.round((BOTLIFE_LVL_OFF_HI - BOTLIFE_LVL_OFF_LO) * (i / (n - 1)));
+      sorted[i].lvlOffV = 1;
+    }
+    S.__lvlAnchor32 = 1;
+    S.__lvlAnchorHero = botLifeHeroLvl();
+    botLifeLevelRosterSync();
+  } catch (err) {}
+}
+
 function botLifeInitEntry(e) {
   if (!e) return e;
   if (e.off === undefined) e.off = (botLifeHash(e.id) % 7) - 3;
@@ -831,6 +890,14 @@ function botLifeInitEntry(e) {
   // in the band around the hero's CURRENT rebirth count.
   if (e.rbOff === undefined || e.rbOffV !== 2) { e.rbOff = (botLifeHash(e.id + '#rb') % 11) - 6; e.rbOffV = 2; }
   botLifeRebirthSync(e);
+  // v32 level anchor: rank-based migration once per save, hash
+  // seed for entries created after the migration, roster re-pin
+  // when the hero's level has moved since the last funnel touch,
+  // then pin this entry to hero level + lvlOff.
+  botLifeLevelMigrate32();
+  if (e.lvlOff === undefined || e.lvlOffV !== 1) { e.lvlOff = (botLifeHash(e.id + '#lv') % 21) - 15; e.lvlOffV = 1; }
+  try { if (typeof S !== 'undefined' && S && S.__lvlAnchor32 && S.__lvlAnchorHero !== botLifeHeroLvl()) { S.__lvlAnchorHero = botLifeHeroLvl(); botLifeLevelRosterSync(); } } catch (err) {}
+  botLifeLevelSync(e);
   if (e.tkPts === undefined) e.tkPts = 0;
   if (e.tkKills === undefined) e.tkKills = 0;
   if (e.dtN === undefined) e.dtN = 0;
@@ -3177,6 +3244,7 @@ function botAiSyncOut(bot) {
   const e = botAiEntry(bot);
   if (e) {
     e.lvl = Math.max(1, bot.ownLvl || bot.lvl || 1); // persist OWN level, not the banded one
+    try { if (typeof botLifeLevelSync === 'function') botLifeLevelSync(e); } catch (err) {} // v32: the persisted level is the anchored one (hero lvl + lvlOff)
     e.exp = bot.exp || 0;
     if (bot.gear) e.gear = { t: bot.gear.t, g: bot.gear.g, n: bot.gear.n, p: bot.gear.p || 0 };
     if (bot.loot) e.loot = { gold: bot.loot.gold || 0, items: bot.loot.items || 0, kills: bot.loot.kills || 0 };
@@ -4446,22 +4514,57 @@ try {
 // resists floored at 80 — applied to the persisted state and to
 // the live field entity in the same pass (fraction-preserving).
 const WB16_HP_K31 = 15;   // v31 wb16 HP multiplier (tuned by measurement)
+// v32: the scale stamp is VERSIONED (A.__wbK = HP multiplier
+// already applied). A boss scaled by <=1.4.119 code carries
+// __v29s with NO __wbK and x6 stats — the v31 guard skipped it
+// forever, so the boss alive when 1.4.120 landed on Thanh's
+// phone kept x6 for its whole 30-min life (his 2026-12-10 14:51
+// screenshot: 572.38M, not 1.43B; diagnosis in WB16_DIAG_V32.md).
+// Now the applied multiplier is inferred from maxHp vs the raw
+// spawn stats: an under-scaled boss is TOPPED UP to the current
+// K (hp fraction preserved, def set from raw x2.5, resists
+// floored 90); a boss already at K is only stamped; an
+// unidentifiable state is left untouched.
 function wb16Scale29() {
   try {
     if (typeof getWb16State !== 'function') return;
     const st = getWb16State();
-    if (!st || !st.active || st.active.__v29s) return;
+    if (!st || !st.active) return;
     const A = st.active;
-    A.__v29s = true;
-    if (A.maxHp > 0) { A.maxHp = Math.round(A.maxHp * WB16_HP_K31); A.hp = Math.round((A.hp || A.maxHp) * WB16_HP_K31); }
-    if (A.def > 0) A.def = Math.round(A.def * 2.5);
+    if (A.__wbK === WB16_HP_K31) return;
+    let raw = null;
+    try { if (typeof computeGoldBossStats === 'function' && typeof WB16_DEFS !== 'undefined' && WB16_DEFS[A.idx]) raw = computeGoldBossStats((typeof S !== 'undefined' && S && S.lvl) || 60, WB16_DEFS[A.idx]); } catch (e) {}
+    let applied = (typeof A.__wbK === 'number') ? A.__wbK : 0;
+    if (!applied && A.__v29s && raw && raw.maxHp > 0 && A.maxHp > 0) {
+      const r = A.maxHp / raw.maxHp;
+      if (r > 11 && r < 19) applied = WB16_HP_K31; else if (r > 4.5 && r < 7.6) applied = 6; else if (r > 0.8 && r < 1.25) applied = 1;
+    }
+    if (applied === WB16_HP_K31) { A.__wbK = WB16_HP_K31; A.__v29s = true; return; }
+    if (A.__v29s && !applied) return; // scaled by something unidentifiable: leave it alone
+    const oldMax = A.maxHp || 0;
+    let newMax = 0;
+    if (raw && raw.maxHp > 0) newMax = Math.round(raw.maxHp * WB16_HP_K31);
+    else if (oldMax > 0) newMax = Math.round(oldMax * (WB16_HP_K31 / (applied || 1)));
+    if (newMax > 0 && oldMax > 0) {
+      const frac = Math.min(1, (A.hp || oldMax) / oldMax);
+      A.maxHp = newMax;
+      A.hp = Math.max(1, Math.round(newMax * frac));
+    } else if (newMax > 0) { A.maxHp = newMax; A.hp = newMax; }
+    if (raw && raw.def > 0) A.def = Math.round(raw.def * 2.5);
+    else if (A.def > 0) A.def = Math.round(A.def * (applied === 6 ? (2.5 / 1.8) : 2.5));
     if (A.res) for (const k in A.res) A.res[k] = Math.max(A.res[k] || 0, 90);
+    A.__v29s = true;
+    A.__wbK = WB16_HP_K31;
     if (typeof R !== 'undefined' && R && Array.isArray(R.enemies)) {
       const ent = R.enemies.find(e => e && e.isWb16);
       if (ent) {
-        if (ent.maxHp > 0) { ent.maxHp = Math.round(ent.maxHp * WB16_HP_K31); ent.hp = Math.round((ent.hp || ent.maxHp) * WB16_HP_K31); }
-        else if (ent.max > 0) { ent.max = Math.round(ent.max * WB16_HP_K31); ent.hp = Math.round((ent.hp || ent.max) * WB16_HP_K31); }
-        if (ent.def > 0) ent.def = Math.round(ent.def * 2.5);
+        const eMax = ent.maxHp > 0 ? ent.maxHp : ent.max;
+        if (eMax > 0 && newMax > 0) {
+          const efrac = Math.min(1, (ent.hp || eMax) / eMax);
+          if (ent.maxHp > 0) ent.maxHp = newMax; else ent.max = newMax;
+          ent.hp = Math.max(1, Math.round(newMax * efrac));
+        }
+        if (A.def > 0) ent.def = A.def;
         if (ent.res) for (const k in ent.res) ent.res[k] = Math.max(ent.res[k] || 0, 90);
       }
     }
@@ -4543,5 +4646,20 @@ try {
     wb16HpK: (typeof WB16_HP_K31 !== 'undefined') ? WB16_HP_K31 : null,
     tkHeroFrac: (typeof TK_HERO_FRAC !== 'undefined') ? TK_HERO_FRAC : null,
     tkOffDmgK: (typeof TK_OFF_DMG_K !== 'undefined') ? TK_OFF_DMG_K : null
+  };
+} catch (e) {}
+
+/* ================= MOD v32 (payload 1.4.121) =================
+   wb16: versioned scale stamp (__wbK) + top-up for bosses
+   scaled by older code (diagnosis: WB16_DIAG_V32.md).
+   Bot LEVEL anchor: lvlOff [-15..+5] around the hero's live
+   level, rank-preserving migration (Thanh: guild bots lagged
+   in level). Bot strength band: x1.00..x1.30 of his package
+   (Thanh: "Manh bang va hon minh nua"). */
+try {
+  window.__v32 = {
+    wb16HpK: (typeof WB16_HP_K31 !== 'undefined') ? WB16_HP_K31 : null,
+    lvlBand: [BOTLIFE_LVL_OFF_LO, BOTLIFE_LVL_OFF_HI],
+    strBand: [1.0, 1.3]
   };
 } catch (e) {}
