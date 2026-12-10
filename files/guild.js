@@ -7,9 +7,9 @@
    2026-12-08: "Bang hội thì y như cũ. 1 bang 10 người. Bot cũng
    biết tự lập bang rồi vô bang"):
 
-   - EVERY guild caps at 10 NGƯỜI total — the hero's own guild is
-     the hero + at most 9 bot members; a bot guild with 10 bots is
-     full (the hero cannot join it until a slot opens).
+   - EVERY guild caps at 15 NGƯỜI total (v30; was 10) — the hero's
+     own guild is the hero + at most 14 bot members; a bot guild with
+     15 bots is full (the hero cannot join it until a slot opens).
    - Hero state: S.guild = null | {own, gid, name, role, since} in
      the save. FOUND his own guild (free, text-input name; he is
      Bang chủ) or JOIN any existing guild with a free slot.
@@ -22,19 +22,22 @@
      leave. Bot-founded guilds persist in S.guildDyn
      ({next, list:[{gid, name}]}); membership itself stays on the
      bot entries (e.guild = gid, e.glead, e.hguild).
-   - MINIMUM 5 (Thanh's final rule, 2026-12-08: "Bang nào không đủ
-     điều kiện thì xóa"): EVERY guild must hold at least 5 people.
-     Founding a bot guild therefore takes a leader + at least 4
-     followers at once (pool >= 5). A guild that falls below 5 is
-     DISSOLVED — members return to the pool, dynamic guilds leave
-     the registry, starting guilds are marked gone (S.guildGone);
-     NO guild is exempt, the 5 starting guilds included (their
-     leaders still never leave voluntarily, but a dissolution
-     unseats everyone). The hero's own guild gets a forming grace:
-     it is founded at 1 (him) and bots join over time; once it has
-     reached 5 it is "formed" (S.guild.formed) and the min-5 rule
-     applies to it too. If a bot guild the hero belongs to
-     dissolves, he becomes guildless and can found/join again.
+   - MINIMUM 10 (Thanh, 2026-12-10: "Tối thiểu 10 người"; was 5):
+     EVERY guild must hold at least 10 people. Founding a bot guild
+     therefore takes a leader + at least 9 followers at once
+     (pool >= 10). A guild that falls below 10 is DISSOLVED —
+     members return to the pool, dynamic guilds leave the registry,
+     starting guilds are marked gone (S.guildGone); NO guild is
+     exempt, the 5 starting guilds included (their leaders still
+     never leave voluntarily, but a dissolution unseats everyone).
+     The hero's own guild gets a forming grace: it is founded at 1
+     (him) and bots join over time; once it has reached 10 it is
+     "formed" (S.guild.formed) and the min-10 rule applies to it
+     too. If a bot guild the hero belongs to dissolves, he becomes
+     guildless and can found/join again. v30 MIGRATION (once per
+     save, S.guildV30Mig): bot guilds below 10 are topped up from
+     the free pool and the hero guild's grace is restored when it
+     sits below 10 — nobody is dissolved on load.
    - BANG CHIẾN announcements: the features bundle's bang-chiến
      block calls window.__bcMarquee(text) (defined here) — a
      scrolling banner naming the Gold Boss killer and their guild.
@@ -64,10 +67,10 @@
   'use strict';
 
   var BOT_GUILDS = ['Thiên Hạ Hội', 'Phong Vân Minh', 'Thiết Huyết Đường', 'Nghĩa Khí Bang', 'Long Hổ Môn'];
-  var GUILD_CAP = 10;           // people per guild, hero included
-  var GUILD_MIN = 5;            // below this a guild is dissolved (Thanh's rule)
-  var HERO_BOT_CAP = 9;         // bot members in the hero's guild (hero = the 10th)
-  var PARTY_MAX = 9;            // guild-boss party size
+  var GUILD_CAP = 15;           // people per guild, hero included (v30: Thanh 10 -> 15)
+  var GUILD_MIN = 10;           // below this a guild is dissolved (v30: Thanh 5 -> 10)
+  var HERO_BOT_CAP = 14;        // bot members in the hero's guild (hero = the 15th)
+  var PARTY_MAX = 14;           // guild-boss party: mates drafted (hero + 14 = 15)
   var MAX_GUILDS = 8;           // bot guilds total (5 starting + up to 3 founded)
   var FOUND_NAMES = ['Hắc Phong Hội', 'Thanh Long Bang', 'Bạch Hổ Đường', 'Huyền Vũ Môn', 'Thiên Ưng Giáo', 'Cự Kình Bang', 'Phi Ưng Hội', 'Thiết Chưởng Bang', 'Kim Tiền Hội', 'Lạc Dương Bang'];
   var GB_HP_MUL = 75;           // guild boss HP = boss template max x 60 (calibrated in the v19 harness)
@@ -200,9 +203,9 @@
     }
     if (S.guild && !S.guild.own && S.guild.gid === gid) {
       S.guild = null;
-      toast('⚜ Bang ' + name + ' không đủ 5 người nên đã giải tán — bạn đã rời bang.');
+      toast('⚜ Bang ' + name + ' không đủ ' + GUILD_MIN + ' người nên đã giải tán — bạn đã rời bang.');
     } else if (name) {
-      toast('📰 Bang ' + name + ' không đủ 5 người nên đã giải tán.');
+      toast('📰 Bang ' + name + ' không đủ ' + GUILD_MIN + ' người nên đã giải tán.');
     }
     saveNow();
     return true;
@@ -214,7 +217,7 @@
     entries().forEach(function (e) { if (e && e.hguild) e.hguild = 0; });
     S.guild = null;
     saveNow();
-    toast('⚜ Bang ' + name + ' không đủ 5 người nên đã giải tán.');
+    toast('⚜ Bang ' + name + ' không đủ ' + GUILD_MIN + ' người nên đã giải tán.');
     return true;
   }
   function checkDissolutions() {
@@ -239,8 +242,8 @@
     }
     return n;
   }
-  /* free bot slots in a guild: cap 10 people — if the hero is a
-     member of this guild he takes one of the 10 seats */
+  /* free bot slots in a guild: cap GUILD_CAP people — if the hero
+     is a member of this guild he takes one of the seats */
   function guildBotLimit(gid) {
     var S = gameS();
     return (S && S.guild && !S.guild.own && S.guild.gid === gid) ? GUILD_CAP - 1 : GUILD_CAP;
@@ -309,7 +312,7 @@
     var S = gameS();
     if (!S || S.guild) return 'Bạn đã ở trong một bang rồi.';
     if (allGuildIds().indexOf(gid) < 0) return 'Bang không hợp lệ.';
-    if (botGuildMembers(gid).length >= GUILD_CAP) return 'Bang đã đủ 10 người — chờ có chỗ trống nhé.';
+    if (botGuildMembers(gid).length >= GUILD_CAP) return 'Bang đã đủ ' + GUILD_CAP + ' người — chờ có chỗ trống nhé.';
     S.guild = { own: false, gid: gid, name: guildName(gid), role: 'member', since: Date.now() };
     if (pendingInvite && pendingInvite.gid === gid) pendingInvite = null;
     saveNow();
@@ -373,13 +376,48 @@
     reg.list.push({ gid: gid, name: name });
     founder.guild = gid;
     founder.glead = 1;
-    /* min-5 rule: a founding takes the leader + at least 4
-       followers at once (ecoStep only calls this with pool >= 5) */
+    /* min-10 rule: a founding takes the leader + at least 9
+       followers at once (ecoStep only calls this with pool >= 10) */
     var rest = sorted.slice(1);
-    for (var j = 0; j < rest.length && j < 4; j++) { rest[j].guild = gid; rest[j].glead = 0; }
+    for (var j = 0; j < rest.length && j < GUILD_MIN - 1; j++) { rest[j].guild = gid; rest[j].glead = 0; }
     saveNow();
     toast('⚜ Giang hồ biến động: ' + founder.name + ' vừa lập bang ' + name + '!');
     return 'found:' + gid + ':' + name;
+  }
+  /* Hero-guild recruitment when the pool is empty: transfer one
+     non-leader bot out of the largest bot guild. The donor drops
+     below the minimum and dissolves by the rule at the next check
+     (its members return to the pool), so bot guilds consolidate
+     toward fewer, fuller guilds instead of the hero guild stalling
+     at the old equilibrium. Never poaches a leader, never poaches
+     the guild the hero belongs to. */
+  function ecoPoachForHero() {
+    var S = gameS();
+    if (!S || !S.guild || !S.guild.own) return null;
+    if (heroMembers().length >= HERO_BOT_CAP) return null;
+    var best = null, bestSize = 0;
+    var ids = allGuildIds();
+    for (var i = 0; i < ids.length; i++) {
+      if (S.guild && !S.guild.own && S.guild.gid === ids[i]) continue;
+      var sz = botGuildMembers(ids[i]).length;
+      if (sz >= GUILD_MIN && sz > bestSize) { best = ids[i]; bestSize = sz; }
+    }
+    if (best === null) return null;
+    var cands = botGuildMembers(best).filter(function (e) { return !e.glead; });
+    if (!cands.length) return null;
+    var e = cands[Math.floor(Math.random() * cands.length)];
+    e.guild = null;
+    e.glead = 0;
+    e.hguild = 1;
+    saveNow();
+    /* settle the donor immediately: if it fell below the minimum it
+       dissolves NOW and its members return to the pool, so the next
+       recruitment draws from the pool instead of poaching a second
+       guild before the first dissolution has fired. */
+    try { checkDissolutions(); } catch (err) {}
+    toast('⚜ ' + e.name + ' đã gia nhập ' + S.guild.name + '!');
+    greetActiveBot(e, 'Xin chào bang chủ! Từ nay ta là người của ' + S.guild.name + '!');
+    return 'poach-hero:' + e.name;
   }
   function ecoJoin(pool) {
     var S = gameS();
@@ -388,6 +426,7 @@
     var targets = allGuildIds().filter(function (g) { return guildHasSpace(g); });
     if (!heroAvail && !targets.length) return null;
     var toHero = heroAvail && (Math.random() < 0.55 || !targets.length);
+    if (toHero && !pool.length) return ecoPoachForHero();
     var e = pool[Math.floor(Math.random() * pool.length)];
     if (toHero) {
       e.hguild = 1;
@@ -405,7 +444,7 @@
   function ecoLeave() {
     var cands = entries().filter(function (e) {
       return e && e.guild !== null && e.guild !== undefined && !e.glead && !e.hguild &&
-        botGuildMembers(e.guild).length >= 5;
+        botGuildMembers(e.guild).length > GUILD_MIN;
     });
     if (!cands.length) return null;
     var e = cands[Math.floor(Math.random() * cands.length)];
@@ -423,7 +462,7 @@
     var pool = poolBots();
     var gcount = allGuildIds().length;
     /* founding gets its chance first once enough bots are free to
-       satisfy the min-5 rule — otherwise joins would drain the
+       satisfy the min-10 rule — otherwise joins would drain the
        pool forever and no new guild could ever form */
     if (pool.length >= GUILD_MIN && gcount < MAX_GUILDS && Math.random() < 0.45) return ecoFound(pool);
     if (pool.length && Math.random() < 0.7) {
@@ -439,15 +478,60 @@
   }
   function ecoStep() {
     var ev = ecoStepInner();
-    /* a leave inside the step may have dropped a guild to 4 —
-       the min-5 rule fires immediately, not at the next step */
+    /* a leave inside the step may have dropped a guild below
+       the minimum — the min-10 rule fires immediately */
     try { checkDissolutions(); } catch (e) {}
     return ev;
+  }
+  /* ---------------- v30 migration (once per save) ----------------
+     Min rose 5 -> 10: a guild that was legal at 5-9 must not die on
+     load. Bot guilds below GUILD_MIN are topped up from the free
+     pool (the v30 roster expansion feeds it 10 fresh bots); the
+     hero's own guild re-enters its forming grace while below the
+     new minimum (formed cleared until it first reaches 10). */
+  function v30Migrate() {
+    var S = gameS();
+    if (!S || S.guildV30Mig) return;
+    S.guildV30Mig = 1;
+    if (S.guild && S.guild.own && heroMembers().length + 1 < GUILD_MIN) S.guild.formed = 0;
+    var pool = poolBots();
+    allGuildIds().forEach(function (gid) {
+      var people = guildPeople(gid);
+      while (people < GUILD_MIN && pool.length) {
+        var e = pool.shift();
+        e.guild = gid;
+        e.glead = 0;
+        people++;
+      }
+    });
+    /* pool exhausted but a guild still below the minimum: rebalance
+       from donor guilds holding more than the minimum (never below
+       GUILD_MIN + 2) instead of letting the guild die on load. */
+    allGuildIds().forEach(function (gid) {
+      var people = guildPeople(gid);
+      while (people < GUILD_MIN) {
+        var donor = null, donorSize = 0;
+        var ids = allGuildIds();
+        for (var i = 0; i < ids.length; i++) {
+          if (ids[i] === gid) continue;
+          var sz = botGuildMembers(ids[i]).length;
+          if (sz > GUILD_MIN + 2 && sz > donorSize) { donor = ids[i]; donorSize = sz; }
+        }
+        if (donor === null) break;
+        var cands = botGuildMembers(donor).filter(function (e) { return !e.glead; });
+        if (!cands.length) break;
+        cands[0].guild = gid;
+        cands[0].glead = 0;
+        people++;
+      }
+    });
+    saveNow();
   }
   function lifeTick() {
     if (!inWorld()) return;
     var S = gameS();
     if (!S) return;
+    try { v30Migrate(); } catch (e) {}
     try { checkDissolutions(); } catch (e) {}
     var now = Date.now();
     if (!ecoNextAt) ecoNextAt = now + 25000 + Math.random() * 20000;
@@ -480,6 +564,7 @@
     if (heroMembers().length >= HERO_BOT_CAP) return false;
     var pool = poolBots();
     if (!pool.length) { ecoLeave(); pool = poolBots(); }
+    if (!pool.length) return !!ecoPoachForHero();
     if (!pool.length) return false;
     var e = pool[Math.floor(Math.random() * pool.length)];
     e.hguild = 1;
@@ -823,7 +908,7 @@
         h += '<div class="ghMem"><span class="who">' + esc(guildName(gid)) + '</span>' +
           '<span class="meta">Bang chủ: ' + esc(lead ? lead.name : '?') + ' · Sĩ số ' + ms.length + '/' + GUILD_CAP + '</span></div>' +
           '<div class="ghRow"><button class="ghBtn" data-act="join" data-gid="' + gid + '"' +
-          (full ? ' disabled' : '') + '>' + (full ? 'Đã Đủ 10 Người' : 'Gia Nhập ' + esc(guildName(gid))) + '</button></div>';
+          (full ? ' disabled' : '') + '>' + (full ? 'Đã Đủ ' + GUILD_CAP + ' Người' : 'Gia Nhập ' + esc(guildName(gid))) + '</button></div>';
       });
       h += '</div>';
     } else {
@@ -839,7 +924,7 @@
       });
       if (G.own) {
         h += '<div class="ghNote">' + (mates.length >= HERO_BOT_CAP
-          ? 'Bang đã đủ 10 người.'
+          ? 'Bang đã đủ ' + GUILD_CAP + ' người.'
           : 'Hiệp khách tự do sẽ lần lượt xin vào bang…') + '</div>';
       }
       h += '</div>';
@@ -1014,6 +1099,7 @@
     forceInvite: forceInvite,
     ecoStep: ecoStep,
     checkDissolutions: checkDissolutions,
+    migrateV30: v30Migrate,
     dissolveGuild: dissolveGuild,
     marquee: function (t) { window.__bcMarquee(t); },
     summon: summonBoss,
