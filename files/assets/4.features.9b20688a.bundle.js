@@ -507,6 +507,15 @@ function botGearLookSpec(bot, defWpn, horseP) {
 // stock and untouched.
 const ARENA_BOT_HP_K = 45;
 const ARENA_BOT_TTK = 30;
+// v33 (Thanh: "Trong dau truong minh pk van de an"): the ranked
+// fight ended before the opponent could threaten him — opp max
+// castDps x30 died in ~5-13 game-s at climb ranks (landed hit was
+// already 27-35% of his bar; only 1-4 swings ever landed). Make
+// the fight LAST, scaled by rank, and steepen offence the right
+// way (offK was inverted: r50 hit harder than r5). Above parity
+// on purpose: the human player has the inherent advantage.
+function arena33Ttk(r) { return r >= 80 ? 50 : r >= 60 ? 65 : r >= 40 ? 85 : r >= 20 ? 105 : r >= 10 ? 125 : 150; }
+function arena33Cap(r) { return r >= 80 ? 0.02 : r >= 60 ? 0.015 : r >= 40 ? 0.012 : r >= 20 ? 0.01 : 0.008; }
 function arenaAnchorApply(opp, rank) {
   try {
     if (!opp) return;
@@ -520,11 +529,13 @@ function arenaAnchorApply(opp, rank) {
     // stand-and-trade — steepen the low end only. Accuracy
     // is anchored to the hero's own ar so swings land at a
     // fair rate against his def instead of whiffing ~78%.
-    const offK = 2.38 + 1.26 * Math.max(0, Math.min(1, (r - 10) / 40));
+    const offK = 1.9 + 1.7 * Math.max(0, Math.min(1, (50 - r) / 40));
     opp.dmg = Math.max(1, Math.round(pkg.dmg * af * offK));
-    if (pkg.arRef > 0) opp.ar = Math.max(opp.ar || 0, Math.round(pkg.arRef * af * 0.8));
-    opp.max = Math.max(1, Math.round((pkg.castDps || pkg.hp * ARENA_BOT_HP_K) * ARENA_BOT_TTK * af * af));
-    opp.damageCapPct = 0.03;
+    // v33 accuracy: anchor to hero DEF (hitPercent = ar/(ar+def));
+    // arRef (~116) never beat stock ar, so land rate was stock's.
+    opp.ar = Math.max(opp.ar || 0, Math.round((pkg.def || 0) * (1.1 + 0.9 * Math.max(0, Math.min(1, (50 - r) / 40)))));
+    opp.max = Math.max(1, Math.round((pkg.castDps || pkg.hp * ARENA_BOT_HP_K) * arena33Ttk(r) * af * af));
+    opp.damageCapPct = arena33Cap(r);
     opp.hp = opp.max;
   } catch (err) { /* anchor must never break arena spawn */ }
 }
@@ -593,6 +604,7 @@ function botHeroPackage() {
 // ============================================================
 const BOT_HERO_FRAC = 0.082;   // world / party / guild / boss-event bots
 const TK_HERO_FRAC = 0.084;    // TK battlefield bots (flat intake branch)
+const TK_ENEMY_MUL = 1.5;      // v33: side opposite the hero hits harder (Thanh 20:13)
 const TK_OFF_DMG_K = 18.2;      // TK bot dmg-stat multiplier (see tkAnchorBot)
 const TK_OFF_FRAC = 0.042;      // TK officers (Pho/Dai Tuong)
 const TK_SOAI_FRAC = 0.056;     // TK Nguyen Soai
@@ -647,6 +659,7 @@ function tkHeroHitScale(attacker) {
       const pv = attacker.pointVal || 0;
       frac = pv >= 50 ? 0.129 : pv >= 8 ? 0.112 : pv >= 3 ? 0.094 : 0.066;
     }
+    frac *= TK_ENEMY_MUL; // v33: attacker here is enemy-side by construction
     const k = (frac * bar) / attacker.dmg;
     return Math.min(1000, Math.max(0.001, k));
   } catch (e) { return 1; }
@@ -3940,6 +3953,10 @@ function botExecuteAttack(bot, targetObj) {
   if (dec.kind === 'curse') { bot._curseEnt = ent; bot._curseT = gt + 8; }
   // v25: bot->hero offence is priced off the hero's live HP bar
   if (targetObj.type === 'hero') roll *= botHeroHitScale();
+  // v33: in battle TK, enemy-side bots' AI-path hits on the hero
+  // carry the enemy-side multiplier (hero side read live).
+  if (targetObj.type === 'hero' && typeof R !== 'undefined' && R && R.tkBattle &&
+      typeof bot.side === 'number' && bot.side !== R.tkBattle.playerSide) roll *= TK_ENEMY_MUL;
   // per-second DoT payload, priced with the same taken formula as the hit
   let dotPs = 0;
   if (dec.kind === 'dot') {
@@ -4301,7 +4318,7 @@ function tk27HeroStrike(atk, heroUnit, stockDmg) {
   try {
     if (!atk || !heroUnit || !(heroUnit.max > 0)) return stockDmg;
     const F = { bot: 0.102, player: 0.102, gen: 0.102, boss: 0.129, guard: 0.074, npc: 0.066 };
-    const f = (atk.kind && F[atk.kind] !== undefined) ? F[atk.kind] : 0.066;
+    const f = ((atk.kind && F[atk.kind] !== undefined) ? F[atk.kind] : 0.066) * TK_ENEMY_MUL; // v33 enemy side
     return Math.max(1, Math.round(heroUnit.max * f * (0.9 + Math.random() * 0.2)));
   } catch (e) { return stockDmg; }
 }
@@ -4531,7 +4548,7 @@ function wb16Scale29() {
     const st = getWb16State();
     if (!st || !st.active) return;
     const A = st.active;
-    if (A.__wbK === WB16_HP_K31) return;
+    if (A.__wbK === WB16_HP_K31) { wb33ResistTopUp(A); return; }
     let raw = null;
     try { if (typeof computeGoldBossStats === 'function' && typeof WB16_DEFS !== 'undefined' && WB16_DEFS[A.idx]) raw = computeGoldBossStats((typeof S !== 'undefined' && S && S.lvl) || 60, WB16_DEFS[A.idx]); } catch (e) {}
     let applied = (typeof A.__wbK === 'number') ? A.__wbK : 0;
@@ -4539,7 +4556,7 @@ function wb16Scale29() {
       const r = A.maxHp / raw.maxHp;
       if (r > 11 && r < 19) applied = WB16_HP_K31; else if (r > 4.5 && r < 7.6) applied = 6; else if (r > 0.8 && r < 1.25) applied = 1;
     }
-    if (applied === WB16_HP_K31) { A.__wbK = WB16_HP_K31; A.__v29s = true; return; }
+    if (applied === WB16_HP_K31) { A.__wbK = WB16_HP_K31; A.__v29s = true; wb33ResistTopUp(A); return; }
     if (A.__v29s && !applied) return; // scaled by something unidentifiable: leave it alone
     const oldMax = A.maxHp || 0;
     let newMax = 0;
@@ -4552,9 +4569,10 @@ function wb16Scale29() {
     } else if (newMax > 0) { A.maxHp = newMax; A.hp = newMax; }
     if (raw && raw.def > 0) A.def = Math.round(raw.def * 2.5);
     else if (A.def > 0) A.def = Math.round(A.def * (applied === 6 ? (2.5 / 1.8) : 2.5));
-    if (A.res) for (const k in A.res) A.res[k] = Math.max(A.res[k] || 0, 90);
+    if (A.res) for (const k in A.res) A.res[k] = Math.max(A.res[k] || 0, 95);
     A.__v29s = true;
     A.__wbK = WB16_HP_K31;
+    A.__wb33 = 1;
     if (typeof R !== 'undefined' && R && Array.isArray(R.enemies)) {
       const ent = R.enemies.find(e => e && e.isWb16);
       if (ent) {
@@ -4565,7 +4583,7 @@ function wb16Scale29() {
           ent.hp = Math.max(1, Math.round(newMax * efrac));
         }
         if (A.def > 0) ent.def = A.def;
-        if (ent.res) for (const k in ent.res) ent.res[k] = Math.max(ent.res[k] || 0, 90);
+        if (ent.res) for (const k in ent.res) ent.res[k] = Math.max(ent.res[k] || 0, 95);
       }
     }
   } catch (e) {}
@@ -4576,6 +4594,103 @@ try {
     const r = _owb29.apply(null, arguments);
     wb16Scale29();
     return r;
+  };
+} catch (e) {}
+// ===== v33 (Thanh 2026-12-10 20:12-20:14) =====
+// WB16 resists: applyPart clamps resist to min(75, MAX_RESIST=80)
+// after the counter shift, so floor 90 already saturates vs the
+// hero — raising the number alone changes nothing (that is why
+// "mau nhieu ma it khang danh cung nhanh chet"). Floor goes to 95
+// AND the boss takes WB16_TAKEN_MUL of incoming damage on the two
+// paths that hurt it (hero casts, bot swings), ~doubling TTK.
+const WB16_RES_FLOOR33 = 95;
+const WB16_TAKEN_MUL = 0.5;
+function wb33ResistTopUp(A) {
+  try {
+    if (!A || A.__wb33) return;
+    if (A.res) for (const k in A.res) A.res[k] = Math.max(A.res[k] || 0, WB16_RES_FLOOR33);
+    A.__wb33 = 1;
+    if (typeof R !== 'undefined' && R && Array.isArray(R.enemies)) {
+      const ent = R.enemies.find(e => e && e.isWb16);
+      if (ent && ent.res) for (const k in ent.res) ent.res[k] = Math.max(ent.res[k] || 0, WB16_RES_FLOOR33);
+    }
+  } catch (e) {}
+}
+try {
+  const _ohh33 = heroHit;
+  if (typeof _ohh33 === 'function') heroHit = function (skill, target) {
+    if (target && target.isWb16 && target.hp > 0) {
+      const before = target.hp;
+      const r = _ohh33.apply(null, arguments);
+      const dealt = before - target.hp;
+      if (dealt > 0 && target.hp > 0) target.hp += dealt * (1 - WB16_TAKEN_MUL);
+      else if (dealt > 0 && target.hp <= 0 && dealt * WB16_TAKEN_MUL < before) target.hp = before - dealt * WB16_TAKEN_MUL;
+      return r;
+    }
+    return _ohh33.apply(null, arguments);
+  };
+} catch (e) {}
+try {
+  const _obea33 = botExecuteAttack;
+  if (typeof _obea33 === 'function') botExecuteAttack = function (bot, targetObj) {
+    const ent = targetObj && targetObj.ent;
+    if (ent && ent.isWb16 && ent.hp > 0) {
+      const before = ent.hp;
+      const r = _obea33.apply(null, arguments);
+      const dealt = before - ent.hp;
+      if (dealt > 0 && ent.hp > 0) ent.hp += dealt * (1 - WB16_TAKEN_MUL);
+      else if (dealt > 0 && ent.hp <= 0 && dealt * WB16_TAKEN_MUL < before) { ent.hp = before - dealt * WB16_TAKEN_MUL; ent.dead = false; }
+      return r;
+    }
+    return _obea33.apply(null, arguments);
+  };
+} catch (e) {}
+// TK battle: enemy-side unit dmg stat x TK_ENEMY_MUL (unit-vs-unit
+// flat path). Hero intake is frac-priced in tkHeroHitScale, so
+// this never double-counts against the hero. Swept per tick so
+// respawns/officer waves pick it up; _e33 marks scaled units.
+function tk33EnemySweep() {
+  try {
+    if (typeof R === 'undefined' || !R || !R.tkBattle) return;
+    const B = R.tkBattle, ps = B.playerSide;
+    const pools = [B.allies || [], R.enemies || [], B.bots || []];
+    for (const pool of pools) for (const u of pool) {
+      if (!u || u._e33 || typeof u.side !== 'number' || u.side === ps) continue;
+      u._e33 = 1;
+      if (u.dmg > 0) u.dmg = Math.round(u.dmg * TK_ENEMY_MUL);
+    }
+    for (const c of (B.clusters || [])) {
+      const units = (c && (c.units || c.members || c.list)) || null;
+      if (units) for (const u of units) {
+        if (!u || u._e33 || typeof u.side !== 'number' || u.side === ps) continue;
+        u._e33 = 1;
+        if (u.dmg > 0) u.dmg = Math.round(u.dmg * TK_ENEMY_MUL);
+      }
+    }
+    for (const s of [B.enemySoai]) {
+      if (s && !s._e33 && typeof s.side === 'number' && s.side !== ps) { s._e33 = 1; if (s.dmg > 0) s.dmg = Math.round(s.dmg * TK_ENEMY_MUL); }
+    }
+  } catch (e) {}
+}
+try {
+  const _otkb33 = tkBattleTick;
+  if (typeof _otkb33 === 'function') tkBattleTick = function (dt) {
+    tk33EnemySweep();
+    return _otkb33.apply(null, arguments);
+  };
+} catch (e) {}
+// TK field: enemy attackers' strike multiplier x TK_ENEMY_MUL
+// (unit-vs-unit; hero target repriced in tk27HeroStrike).
+try {
+  const _ots33 = tkStrike;
+  if (typeof _ots33 === 'function') tkStrike = function (atk, tgt, tk, mul) {
+    try {
+      if (atk && typeof atk.side === 'number' && typeof R !== 'undefined' && R && R.tk &&
+          typeof R.tk.side === 'number' && atk.side !== R.tk.side && tgt !== R.tk.hero) {
+        mul = (mul || 1) * TK_ENEMY_MUL;
+      }
+    } catch (e) {}
+    return _ots33.call(null, atk, tgt, tk, mul);
   };
 } catch (e) {}
 // Item G: tier-150 skills bind their missile by the STRING key
