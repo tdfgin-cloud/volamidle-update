@@ -201,6 +201,7 @@
     } else if (guildGone().indexOf(gid) < 0) {
       guildGone().push(gid);
     }
+    try { var _st3 = gsStore(); if (_st3) delete _st3.byGid[gid]; } catch (e) {}
     if (S.guild && !S.guild.own && S.guild.gid === gid) {
       S.guild = null;
       toast('⚜ Bang ' + name + ' không đủ ' + GUILD_MIN + ' người nên đã giải tán — bạn đã rời bang.');
@@ -216,6 +217,7 @@
     var name = S.guild.name;
     entries().forEach(function (e) { if (e && e.hguild) e.hguild = 0; });
     S.guild = null;
+    try { var _st4 = gsStore(); if (_st4) _st4.hero = null; } catch (e) {}
     saveNow();
     toast('⚜ Bang ' + name + ' không đủ ' + GUILD_MIN + ' người nên đã giải tán.');
     return true;
@@ -304,6 +306,7 @@
     if (name.length < 2) return 'Hãy nhập tên bang (ít nhất 2 ký tự).';
     if (nameTaken(name)) return 'Tên này đã có bang dùng — chọn tên khác nhé.';
     S.guild = { own: true, gid: -1, name: name, role: 'leader', since: Date.now() };
+    try { var _st = gsStore(); if (_st) _st.hero = gsFreshState(1); } catch (e) {}
     saveNow();
     toast('⚜ Đã lập bang ' + name + '! Bạn là Bang chủ.');
     return null;
@@ -336,6 +339,7 @@
     var name = S.guild.name;
     entries().forEach(function (e) { if (e && e.hguild) e.hguild = 0; });
     S.guild = null;
+    try { var _st5 = gsStore(); if (_st5) _st5.hero = null; } catch (e) {}
     saveNow();
     toast('Đã giải tán bang ' + name + '.');
   }
@@ -374,6 +378,7 @@
     var founder = sorted[0];
     var gid = reg.next++;
     reg.list.push({ gid: gid, name: name });
+    try { var _st2 = gsStore(); if (_st2) _st2.byGid[gid] = gsFreshState(1); } catch (e) {}
     founder.guild = gid;
     founder.glead = 1;
     /* min-10 rule: a founding takes the leader + at least 9
@@ -533,6 +538,7 @@
     if (!S) return;
     try { v30Migrate(); } catch (e) {}
     try { v36Migrate(); ensureRoles(); } catch (e) {}
+    try { gsMigrate(); gsPoll(); gsInstallHooks(); } catch (e) {}
     try { checkDissolutions(); } catch (e) {}
     var now = Date.now();
     if (!ecoNextAt) ecoNextAt = now + 25000 + Math.random() * 20000;
@@ -747,6 +753,7 @@
         });
       }
     } catch (err) {}
+    try { gsEarnMembers(mates, true, 150, 'guildboss'); } catch (e) {}
     saveNow();
     toast('🏆 Hạ Boss Bang Hội! +' + fmt(gold) + ' vàng · +' + GB_KNB + ' KNB cho bạn, cả bang cùng hưởng!');
     endRun();
@@ -990,6 +997,11 @@
     var base = heroLC();
     if (!base) return 0;
     var af = 1 + (((e.off || 0) + 3) / 6) * 0.3;   // v32 band x1.00..x1.30
+    /* Part 5: hero LC includes his Đằng Long bậc %; anchor excludes it,
+       bot adds its own bậc — display follows the same rule. */
+    try {
+      if (window.__gear) base = base / window.__gear.heroAxisF() * window.__gear.entryAxisF(e);
+    } catch (err) {}
     return Math.round(base * af);
   }
   function fmtLC(n) {
@@ -1035,6 +1047,1960 @@
   function guildOnlineCount(members) {
     return members.filter(botOnline).length;
   }
+
+  /* ---------------- Kỹ Năng Bang (v37, original design) ----------------
+     Thanh approved 2026-12-10 23:32 ("Cứ dùng của bạn dựng đi");
+     design ~/workspace/reup_check/DESIGN_GUILD_SKILLS.md. Guild
+     skills belong to the GUILD, not the hero: every guild has its
+     own tree, rival bots enjoy their guild's buffs exactly like
+     Thanh's members. Contribution points (quỹ bang + lifetime
+     personal) are earned on ONE table for hero and bots; guild
+     level 1-10 from lifetime contribution unlocks skills; 10
+     skills x 10 levels. Only Bang Chủ/Phó spend the fund — in
+     Thanh's own guild only Thanh spends (bot Phó never touches
+     his fund); bot guilds auto-upgrade by camp taste.
+     ANCHOR INTEGRITY: botHeroPackage prices bots from the hero
+     package WITHOUT guild buffs (window.__gsRawCalc flag around
+     its calc() call, patched in features), then each bot adds
+     its own guild's buffs in syncBotStats/tkAnchorBot — no
+     double-dip. Hero buffs flow through the calc() wrapper
+     below so Lực tay/HP/def on the HUD stay truthful. */
+  var GS_SKILLS = [
+    { k: 'dmg',   n: 'Long Hổ Công',       icon: '🐉', per: 0.6, unit: '%', label: 'Sát thương',          unlock: 1 },
+    { k: 'boss',  n: 'Đồng Tâm Hiệp Lực',  icon: '💥', per: 1,   unit: '%', label: 'Sát thương lên Boss', unlock: 7 },
+    { k: 'hp',    n: 'Kim Cương Thể',      icon: '🛡️', per: 0.8, unit: '%', label: 'Sinh lực',            unlock: 1 },
+    { k: 'def',   n: 'Thiết Bố Sam',       icon: '🧱', per: 0.8, unit: '%', label: 'Phòng thủ',           unlock: 2 },
+    { k: 'res',   n: 'Ngũ Hành Kháng',     icon: '☯️', per: 0.5, unit: '',  label: 'Kháng tất cả hệ',     unlock: 4 },
+    { k: 'regen', n: 'Tụ Khí Quyết',       icon: '🌿', per: 2,   unit: '%', label: 'Hồi phục HP/MP',      unlock: 3 },
+    { k: 'speed', n: 'Thần Hành Bộ',       icon: '🌀', per: 0.5, unit: '%', label: 'Tốc độ di chuyển',    unlock: 3 },
+    { k: 'luck',  n: 'Phúc Tinh Cao Chiếu', icon: '🍀', per: 1,  unit: '%', label: 'May mắn / rơi đồ',    unlock: 5 },
+    { k: 'exp',   n: 'Tu Luyện Tâm Pháp',  icon: '📿', per: 1.5, unit: '%', label: 'EXP nhận',            unlock: 5 },
+    { k: 'gold',  n: 'Tài Nguyên Quảng Tiến', icon: '💰', per: 1.5, unit: '%', label: 'Vàng nhận',        unlock: 6 }
+  ];
+  var GS_COST = [200, 350, 550, 800, 1150, 1600, 2150, 2800, 3600, 4600];
+  var GS_THRESH = [0, 0, 5000, 12000, 25000, 45000, 75000, 115000, 170000, 240000, 330000];
+  var GS_DAY_CAP = 300, GS_ARENA_DAY_CAP = 30, GS_DONATE_DAY_CAP = 50;
+  var GS_PREF = {
+    ta:    ['dmg', 'boss', 'hp', 'speed', 'def', 'res', 'regen', 'luck', 'exp', 'gold'],
+    chanh: ['hp', 'def', 'res', 'regen', 'dmg', 'boss', 'exp', 'luck', 'gold', 'speed'],
+    trung: ['dmg', 'hp', 'exp', 'def', 'gold', 'regen', 'luck', 'res', 'speed', 'boss']
+  };
+  function gsSkill(k) { for (var i = 0; i < GS_SKILLS.length; i++) if (GS_SKILLS[i].k === k) return GS_SKILLS[i]; return null; }
+  function gsFreshState(glvl) {
+    return { glvl: glvl || 1, gxp: GS_THRESH[glvl || 1] || 0, fund: 0, skills: {} };
+  }
+  function gsStore() {
+    var S = gameS(); if (!S) return null;
+    if (!S.guildSkill || typeof S.guildSkill !== 'object') S.guildSkill = { hero: null, byGid: {} };
+    if (!S.guildSkill.byGid) S.guildSkill.byGid = {};
+    return S.guildSkill;
+  }
+  /* key: 'hero' = Thanh's own guild; number = bot guild gid */
+  function gsState(key, create) {
+    var st = gsStore(); if (!st) return null;
+    if (key === 'hero') {
+      if (!st.hero && create) st.hero = gsFreshState(1);
+      return st.hero;
+    }
+    if (key === null || key === undefined) return null;
+    if (!st.byGid[key] && create) st.byGid[key] = gsFreshState(1);
+    return st.byGid[key] || null;
+  }
+  function gsHeroKey() {
+    var S = gameS(); if (!S || !S.guild) return null;
+    return S.guild.own ? 'hero' : S.guild.gid;
+  }
+  function gsEntryKey(e) {
+    if (!e) return null;
+    if (e.hguild) return 'hero';
+    return (e.guild === null || e.guild === undefined) ? null : e.guild;
+  }
+  function gsLevelFor(gxp) {
+    var lv = 1;
+    for (var i = 2; i <= 10; i++) if (gxp >= GS_THRESH[i]) lv = i;
+    return lv;
+  }
+  function gsBuffsFromState(state) {
+    var sk = (state && state.skills) || {};
+    function lv(k) { return Math.max(0, Math.min(10, sk[k] || 0)); }
+    return {
+      dmg: 1 + 0.006 * lv('dmg'), boss: 1 + 0.01 * lv('boss'),
+      hp: 1 + 0.008 * lv('hp'), def: 1 + 0.008 * lv('def'),
+      res: 0.5 * lv('res'), regen: 1 + 0.02 * lv('regen'),
+      speed: 1 + 0.005 * lv('speed'), luck: lv('luck'),
+      exp: 1 + 0.015 * lv('exp'), gold: 1 + 0.015 * lv('gold'),
+      lv: lv
+    };
+  }
+  var GS_NEUTRAL = null;
+  function gsNeutral() { if (!GS_NEUTRAL) GS_NEUTRAL = gsBuffsFromState(null); return GS_NEUTRAL; }
+  function gsBuffsHero() {
+    var key = gsHeroKey(); if (key === null) return gsNeutral();
+    var st = gsState(key, false);
+    return st ? gsBuffsFromState(st) : gsNeutral();
+  }
+  function gsBuffsForEntry(e) {
+    var key = gsEntryKey(e); if (key === null) return gsNeutral();
+    var st = gsState(key, false);
+    return st ? gsBuffsFromState(st) : gsNeutral();
+  }
+  function gsDayKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+  function gsPersonalHero() {
+    var S = gameS(); if (!S) return null;
+    if (!S.guildContrib || typeof S.guildContrib !== 'object')
+      S.guildContrib = { total: 0, day: '', amt: 0, arena: 0, donate: 0 };
+    return S.guildContrib;
+  }
+  function gsPersonalEntry(e) {
+    if (!e.contrib || typeof e.contrib !== 'object')
+      e.contrib = { total: 0, day: '', amt: 0, arena: 0, donate: 0 };
+    return e.contrib;
+  }
+  /* one earning table, hero and bots; soft caps per member/day */
+  function gsEarnInto(key, personal, pts, src) {
+    if (key === null || !(pts > 0) || !personal) return 0;
+    var today = gsDayKey();
+    if (personal.day !== today) { personal.day = today; personal.amt = 0; personal.arena = 0; personal.donate = 0; }
+    var got = pts;
+    if (src === 'arena') got = Math.min(got, Math.max(0, GS_ARENA_DAY_CAP - (personal.arena || 0)));
+    if (src === 'donate') got = Math.min(got, Math.max(0, GS_DONATE_DAY_CAP - (personal.donate || 0)));
+    got = Math.min(got, Math.max(0, GS_DAY_CAP - (personal.amt || 0)));
+    if (!(got > 0)) return 0;
+    var state = gsState(key, true);
+    if (!state) return 0;
+    var beforeLv = state.glvl || 1;
+    state.fund = (state.fund || 0) + got;
+    state.gxp = (state.gxp || 0) + got;
+    state.glvl = Math.max(beforeLv, gsLevelFor(state.gxp));
+    personal.total = (personal.total || 0) + got;
+    personal.amt = (personal.amt || 0) + got;
+    if (src === 'arena') personal.arena = (personal.arena || 0) + got;
+    if (src === 'donate') personal.donate = (personal.donate || 0) + got;
+    if (state.glvl > beforeLv && key === gsHeroKey()) {
+      var S = gameS();
+      toast('📜 ' + (S && S.guild ? S.guild.name : 'Bang') + ' lên Cấp Bang ' + state.glvl + '!');
+    }
+    if (key !== 'hero') gsAutoUpgrade(key);
+    return got;
+  }
+  function gsEarnHero(pts, src) {
+    var key = gsHeroKey(); if (key === null) return 0;
+    return gsEarnInto(key, gsPersonalHero(), pts, src);
+  }
+  function gsEarnEntry(e, pts, src) {
+    var key = gsEntryKey(e); if (key === null) return 0;
+    return gsEarnInto(key, gsPersonalEntry(e), pts, src);
+  }
+  /* award every listed member (bots) + optionally the hero */
+  function gsEarnMembers(members, heroToo, pts, src) {
+    var total = 0;
+    (members || []).forEach(function (e) { total += gsEarnEntry(e, pts, src); });
+    if (heroToo) total += gsEarnHero(pts, src);
+    if (total > 0) saveNow();
+    return total;
+  }
+  function gsCampOfKey(key) {
+    if (key === 'hero') return heroCamp() || 'trung';
+    return campForGuild(key) || 'trung';
+  }
+  function gsUpgradeCost(state, k) {
+    var lv = (state.skills && state.skills[k]) || 0;
+    return lv >= 10 ? null : GS_COST[lv];
+  }
+  function gsTryUpgradeState(state, k) {
+    var def = gsSkill(k); if (!def || !state) return 'Kỹ năng không hợp lệ.';
+    if ((state.glvl || 1) < def.unlock) return def.n + ' mở khóa ở Cấp Bang ' + def.unlock + '.';
+    var lv = (state.skills && state.skills[k]) || 0;
+    if (lv >= 10) return def.n + ' đã đạt cấp tối đa.';
+    var cost = GS_COST[lv];
+    if ((state.fund || 0) < cost) return 'Quỹ bang không đủ ' + fmt(cost) + ' điểm cống hiến.';
+    state.fund -= cost;
+    if (!state.skills) state.skills = {};
+    state.skills[k] = lv + 1;
+    return null;
+  }
+  /* bot guilds spend their own fund by camp taste; Thanh's own
+     guild is NEVER auto-spent (only he clicks). A bot guild he
+     merely belongs to is led by its bot Bang Chủ, who spends. */
+  function gsAutoUpgrade(key) {
+    if (key === 'hero') return 0;
+    var state = gsState(key, false); if (!state) return 0;
+    var pref = GS_PREF[gsCampOfKey(key)] || GS_PREF.trung;
+    var n = 0, guard = 0;
+    while (guard++ < 40) {
+      var best = null, bestScore = 1e9;
+      for (var i = 0; i < pref.length; i++) {
+        var k = pref[i], def = gsSkill(k);
+        if ((state.glvl || 1) < def.unlock) continue;
+        var lv = (state.skills && state.skills[k]) || 0;
+        if (lv >= 10) continue;
+        if ((state.fund || 0) < GS_COST[lv]) continue;
+        var score = i + lv * 2;
+        if (score < bestScore) { bestScore = score; best = k; }
+      }
+      if (!best) break;
+      if (gsTryUpgradeState(state, best)) break;
+      n++;
+    }
+    return n;
+  }
+  function gsHeroUpgrade(k) {
+    var S = gameS();
+    if (!S || !S.guild) return 'Chưa vào bang nào.';
+    if (!S.guild.own) return 'Chỉ Bang Chủ / Phó Bang Chủ mới nâng kỹ năng bang được.';
+    var state = gsState('hero', true);
+    var err = gsTryUpgradeState(state, k);
+    if (!err) {
+      saveNow();
+      toast('📜 ' + gsSkill(k).n + ' lên cấp ' + state.skills[k] + '!');
+    }
+    return err;
+  }
+  function gsDonate() {
+    var S = gameS();
+    if (!S || !S.guild) return 'Chưa vào bang nào.';
+    var personal = gsPersonalHero();
+    var today = gsDayKey();
+    if (personal.day !== today) { personal.day = today; personal.amt = 0; personal.arena = 0; personal.donate = 0; }
+    if ((personal.donate || 0) >= GS_DONATE_DAY_CAP) return 'Hôm nay đã đóng đủ ' + GS_DONATE_DAY_CAP + ' điểm.';
+    if ((S.gold || 0) < 100000) return 'Cần 100.000 lượng để đóng 10 điểm cống hiến.';
+    S.gold -= 100000;
+    var got = gsEarnHero(10, 'donate');
+    saveNow();
+    toast('📜 Đóng góp +' + got + ' điểm cống hiến vào quỹ bang.');
+    return null;
+  }
+  /* migration seed: existing guilds start lv3-5 by relative total
+     lực chiến, ~60% budget pre-allocated by camp taste; [555]
+     uses the SAME formula — no favour. New guilds start lv1. */
+  function gsSeedAllocate(state, camp, budget) {
+    var pref = GS_PREF[camp] || GS_PREF.trung;
+    var guard = 0;
+    while (budget > 0 && guard++ < 200) {
+      var best = null, bestScore = 1e9, bestCost = 0;
+      for (var i = 0; i < pref.length; i++) {
+        var k = pref[i], def = gsSkill(k);
+        if ((state.glvl || 1) < def.unlock) continue;
+        var lv = (state.skills && state.skills[k]) || 0;
+        if (lv >= 10 || GS_COST[lv] > budget) continue;
+        var score = i + lv * 2;
+        if (score < bestScore) { bestScore = score; best = k; bestCost = GS_COST[lv]; }
+      }
+      if (!best) break;
+      state.fund = (state.fund || 0) + bestCost;   // fund then spend
+      if (gsTryUpgradeState(state, best)) { state.fund -= bestCost; break; }
+      budget -= bestCost;
+    }
+    state.fund = 0;
+  }
+  function gsMigrate() {
+    var S = gameS();
+    if (!S || S.guildSkillMig) return;
+    var es = entries();
+    if (!es.length) return;   // roster not loaded yet — retry next tick
+    S.guildSkillMig = 1;
+    var guilds = [];
+    if (S.guild && S.guild.own) {
+      var mates = heroMembers();
+      guilds.push({ key: 'hero', camp: heroCamp() || 'trung', lc: guildTotalLC(mates, true) || (mates.length + 1) });
+    }
+    allGuildIds().forEach(function (gid) {
+      var ms = botGuildMembers(gid);
+      if (!ms.length) return;
+      guilds.push({ key: gid, camp: campForGuild(gid), lc: guildTotalLC(ms, false) || ms.length });
+    });
+    guilds.sort(function (a, b) { return b.lc - a.lc; });
+    var budgets = { 3: 7000, 4: 14000, 5: 24000 };
+    guilds.forEach(function (g, idx) {
+      var frac = guilds.length > 1 ? idx / (guilds.length - 1) : 0.5;
+      var glvl = Math.max(3, Math.min(5, Math.round(5 - 2 * frac)));
+      var st = gsFreshState(glvl);
+      var store = gsStore();
+      if (g.key === 'hero') store.hero = st; else store.byGid[g.key] = st;
+      gsSeedAllocate(st, g.camp, Math.round(budgets[glvl] * 0.6));
+    });
+    saveNow();
+  }
+  /* hero Dã Tẩu / tower / phó bản completion poller (earn table:
+     Dã Tẩu mỗi 10 nhiệm vụ +10; leo tháp/phó bản +15). Fields
+     are read defensively across save shapes. */
+  var gsPollPrev = null;
+  function gsHeroProgressNums() {
+    var S = gameS(); if (!S) return null;
+    var dt = 0;
+    if (S.dt && typeof S.dt === 'object') dt = S.dt.chain || S.dt.n || S.dt.count || S.dt.done || S.dt.total || 0;
+    else if (typeof S.dt === 'number') dt = S.dt;
+    var tower = S.towerBest || (S.tower && (S.tower.best || S.tower.floor)) || 0;
+    var dg = (S.dg && (S.dg.clears || S.dg.done || S.dg.n)) || S.dgClears || 0;
+    return { dt: dt || 0, tower: tower || 0, dg: dg || 0 };
+  }
+  function gsPoll() {
+    var cur = gsHeroProgressNums(); if (!cur) return;
+    if (!gsPollPrev) { gsPollPrev = cur; return; }
+    var prev = gsPollPrev; gsPollPrev = cur;
+    if (cur.dt > prev.dt) {
+      var tens = Math.floor(cur.dt / 10) - Math.floor(prev.dt / 10);
+      if (tens > 0) gsEarnHero(tens * 10, 'datao');
+    }
+    if (cur.tower > prev.tower && prev.tower > 0) gsEarnHero(15, 'tower');
+    if (cur.dg > prev.dg) gsEarnHero(15 * (cur.dg - prev.dg), 'dg');
+  }
+  /* ---- hero buff plumbing: calc() wrapper + boss-damage + gold ----
+     Installed by poller once the bundles define the globals.
+     calc wrapper is skipped while window.__gsRawCalc is set
+     (botHeroPackage anchor pricing). */
+  function gsIsBossEnt(t) {
+    return !!(t && (t.isWb16 || t.guildBoss || t.kind === 'boss' || t.cls === 'boss' || t.boss === true));
+  }
+  var gsHooksInstalled = false;
+  function gsInstallHooks() {
+    if (gsHooksInstalled) return;
+    var calcFn = gameFn('calc');
+    if (!calcFn) return;
+    gsHooksInstalled = true;
+    var origCalc = calcFn;
+    window.calc = function () {
+      var P = origCalc.apply(null, arguments);
+      try {
+        if (P && !window.__gsRawCalc) {
+          var b = gsBuffsHero();
+          if (b.hp !== 1 && P.life) P.life *= b.hp;
+          if (b.def !== 1 && P.def) P.def *= b.def;
+          if (b.regen !== 1) { if (P.regen) P.regen *= b.regen; if (P.manaRegen) P.manaRegen *= b.regen; }
+          if (b.speed !== 1) { if (P.speed) P.speed *= b.speed; if (P.speedFoot) P.speedFoot *= b.speed; }
+          if (P.wmin) P.wmin *= b.dmg;
+          if (P.wmax) P.wmax *= b.dmg;
+          /* skill objects are SHARED across calc() calls — tag the
+             applied factor and re-base instead of multiplying
+             cumulatively every call */
+          var seen37 = [];
+          ['main', 'basic', 'bestAuto'].forEach(function (kk) {
+            var so = P[kk];
+            if (!so || !so.tot || seen37.indexOf(so) >= 0) return;
+            seen37.push(so);
+            var prevF = so.__gsDmgF || 1;
+            so.tot = so.tot / prevF * b.dmg;
+            so.__gsDmgF = b.dmg;
+          });
+          if (P.res) {
+            var prevR = P.res.__gsRes || 0;
+            if (prevR !== b.res) {
+              for (var rk in P.res) if (rk !== '__gsRes') P.res[rk] = (P.res[rk] || 0) - prevR + b.res;
+              P.res.__gsRes = b.res;
+            }
+          }
+          if (b.exp !== 1) P.expPct = (P.expPct || 0) + (b.exp - 1) * 100;
+          if (b.luck) P.lucky = (P.lucky || 0) + b.luck;
+          P.__gs = b;
+        }
+      } catch (e) {}
+      return P;
+    };
+    /* Đồng Tâm Hiệp Lực: hero damage vs bosses */
+    var hh = gameFn('heroHit');
+    if (hh) {
+      var origHH = hh;
+      window.heroHit = function (skill, target) {
+        var mul = 1;
+        try { if (gsIsBossEnt(target)) mul = gsBuffsHero().boss; } catch (e) {}
+        if (mul === 1 || !target || !(target.hp > 0)) return origHH.apply(null, arguments);
+        var before = target.hp;
+        var r = origHH.apply(null, arguments);
+        var dealt = before - target.hp;
+        if (dealt > 0 && target.hp > 0) target.hp -= dealt * (mul - 1);
+        return r;
+      };
+    }
+    /* Đồng Tâm Hiệp Lực: bot damage vs bosses (own guild's tree) */
+    var bea = gameFn('botExecuteAttack');
+    if (bea) {
+      var origBEA = bea;
+      window.botExecuteAttack = function (bot, targetObj) {
+        var ent = targetObj && targetObj.ent;
+        var mul = 1;
+        try {
+          if (gsIsBossEnt(ent)) {
+            var eFn = gameFn('botLifeEntry');
+            var e = eFn ? eFn(bot) : null;
+            if (e) mul = gsBuffsForEntry(e).boss;
+          }
+        } catch (e2) {}
+        if (mul === 1 || !ent || !(ent.hp > 0)) return origBEA.apply(null, arguments);
+        var before = ent.hp;
+        var r = origBEA.apply(null, arguments);
+        var dealt = before - ent.hp;
+        if (dealt > 0 && ent.hp > 0) ent.hp -= dealt * (mul - 1);
+        return r;
+      };
+    }
+    /* Tài Nguyên Quảng Tiến: hero kill gold funnel */
+    var md = gameFn('moneyDrop');
+    if (md && !hookDone.md) { hookDone.md = 1;
+      var origMD = md;
+      window.moneyDrop = function (ent) {
+        var v = origMD.apply(null, arguments);
+        try { var g = gsBuffsHero().gold; if (g !== 1 && v > 0) v = v * g; } catch (e) {}
+        return v;
+      };
+    }
+    /* Boss Thế Giới: winning guild +200/member present */
+    var wb = gameFn('wb16OnDefeated');
+    if (wb && !hookDone.wb) { hookDone.wb = 1;
+      var origWB = wb;
+      window.wb16OnDefeated = function (ent) {
+        try {
+          if (ent && !ent._defeated && !ent.__gsPaid) {
+            ent.__gsPaid = 1;
+            var killer = null;
+            var kf = gameFn('bcKillerFor');
+            if (kf) { try { killer = kf(ent); } catch (e) {} }
+            var act = activeBotIds();
+            if (killer && killer.kind === 'bot' && killer.entry) {
+              var key = gsEntryKey(killer.entry);
+              var mates = key === 'hero' ? heroMembers()
+                : (key !== null ? botGuildMembers(key) : [killer.entry]);
+              gsEarnMembers(mates.filter(function (e) { return act[e.id] || e === killer.entry; }), false, 200, 'wb16');
+            } else {
+              gsEarnMembers(heroMembers().filter(function (e) { return act[e.id]; }), true, 200, 'wb16');
+            }
+          }
+        } catch (e) {}
+        return origWB.apply(null, arguments);
+      };
+    }
+  }
+  /* hooks the features bundle calls (all optional-chained there) */
+  window.__gsBuffsForEntry = gsBuffsForEntry;
+  window.__gsBuffsHero = gsBuffsHero;
+  window.__gsEarnHero = gsEarnHero;
+  window.__gsEarnEntry = gsEarnEntry;
+  window.__gsEarnMembers = gsEarnMembers;
+  window.__gsHeroSkillLv = function (k) {
+    var key = gsHeroKey(); if (key === null) return 0;
+    var st = gsState(key, false);
+    return (st && st.skills && st.skills[k]) || 0;
+  };
+  window.__gsGoldAdjust = function (e) {
+    /* bot loot tally: moneyDrop already carries the HERO gold
+       factor — swap it for the bot's own guild factor */
+    try {
+      var hf = gsBuffsHero().gold, bf = gsBuffsForEntry(e).gold;
+      return hf > 0 ? bf / hf : bf;
+    } catch (err) { return 1; }
+  };
+
+  /* ---------------- Phase B (v41): báo thù + tuyên chiến ----------------
+     Design ~/workspace/reup_check/DESIGN_GUILD_PORT.md §3.3-3.4.
+     REVENGE: from the Đối Thủ tab, summon up to 7 real roster members
+     of a rival guild (role then strength priority, leader first) to
+     the hero's field map as real PK enemies for 3 minutes; 10-minute
+     cooldown per target guild. Blocked in town / TK / arena / phó bản
+     / leo tháp / CTC / boss đồ-sát zone. Win (whole squad down or the
+     enemy leader falls) pays ~half the weekly guild boss + guild
+     contribution; hero death or timeout just withdraws the squad, no
+     extra penalty. REVERSE: a rival guild whose grudge counter (boss
+     losses + PK deaths at the hero guild's hands) runs high can
+     auto-revenge the hero in the field, low frequency, with a 10 s
+     marquee warning before arrival — same exclusions, same rules.
+     WAR DECLARATIONS: pairwise war state between guilds (24 h game
+     time or hòa giải 2,000,000 gold). Members of warring guilds PK
+     each other in the field through the normal bot PK machinery
+     (hostile/pkMode vs the hero, target type 'bot' between bots);
+     never in town/TK/arena/instances, and inside a boss zone the
+     bang-chiến rules stay supreme (war targeting stands down).
+     Bot guilds declare on each other (and, rarely, on the hero's
+     guild) from accumulated hostility — boss losses and PK deaths —
+     which also feeds the Sims flame-war targeting in social.js.
+     Fair-game: revenge/war bots are the real roster bots with their
+     anchored stats and their own guild-skill buffs; nothing here
+     touches bot strength. Persisted on S.guildPhaseB (wars +
+     expiry, hostility, grudge counters, revenge cooldowns);
+     migration-safe, pruned when a guild dissolves. */
+  var RV_MAX = 7;
+  var RV_MS = 3 * 60 * 1000;
+  var RV_CD_MS = 10 * 60 * 1000;
+  var RV_WARN_MS = 10000;
+  var RV_AUTO_CD_MS = 45 * 60 * 1000;
+  var RV_GRUDGE_NEED = 6;
+  var WAR_MS = 24 * 3600 * 1000;
+  var WAR_PEACE_COST = 2000000;
+  var WAR_HOSTILITY_NEED = 8;
+
+  var RV_LINES = {
+    arrive: ['{guild} tới báo thù đây! {hero}, ra tiếp chiêu!',
+      'Ân oán của {guild} hôm nay phải tính cho xong!',
+      '{hero}! {guild} kéo quân tới rồi, đừng hòng trốn!'],
+    winMate: ['Báo thù thành công! {rival} còn dám tới nữa không?',
+      'Đánh tan đội báo thù của {rival} rồi, bang mình đỉnh!',
+      '{rival} kéo tới hùng hổ, rút lui thảm hại!'],
+    winRival: ['Hôm nay {guild} nhận thua… thù này chưa xong đâu!',
+      'Bang chủ ngã rồi, rút! {guild} sẽ quay lại!',
+      'Thua trận này, {guild} ghi nhớ món nợ này!'],
+    loseRival: ['Báo thù xong! {guild} không phải bang dễ bắt nạt!',
+      '{hero} ngã rồi, {guild} rút quân trong vinh quang!',
+      'Ân oán đã trả, {guild} đi đây!'],
+    timeoutRival: ['Hết giờ, {guild} rút quân. Hẹn ngày tái chiến!',
+      '{hero} trốn giỏi đấy, {guild} rút đây!'],
+    warDeclare: ['{guild} chính thức tuyên chiến với {rival}! Gặp đâu đánh đó!',
+      'Từ hôm nay {guild} và {rival} không đội trời chung!'],
+    warPeace: ['{guild} và {rival} hòa giải, ân oán tạm gác lại.',
+      'Đánh nữa chỉ thiệt cả hai bang, {guild} đồng ý hòa với {rival}.']
+  };
+  function rvLine(pool, slots) {
+    var arr = RV_LINES[pool] || [];
+    if (!arr.length) return '';
+    var t = arr[Math.floor(Math.random() * arr.length)];
+    return t.replace(/\{(\w+)\}/g, function (m, k) {
+      return slots && slots[k] !== undefined ? slots[k] : m;
+    });
+  }
+  function rvSpeak(e, pool, slots) {
+    if (!e) return;
+    var text = rvLine(pool, slots);
+    if (!text) return;
+    try {
+      if (window.__social && window.__social.speak) {
+        window.__social.speak(e, 'guildEvent', { ch: 'w', text: text, kind: 'guildwar' });
+        return;
+      }
+    } catch (err) {}
+  }
+  function rvMarquee(text) {
+    try { if (window.__bcMarquee) window.__bcMarquee(text); } catch (e) {}
+  }
+
+  /* guild keys: 'hero' = hero's own guild, 'g<gid>' = bot guild */
+  function heroGuildKey() {
+    var S = gameS();
+    if (!S || !S.guild) return null;
+    return S.guild.own ? 'hero' : 'g' + S.guild.gid;
+  }
+  function keyOfEntry(e) {
+    if (!e) return null;
+    if (e.hguild) return 'hero';
+    return (e.guild === null || e.guild === undefined) ? null : 'g' + e.guild;
+  }
+  function nameOfKey(key) {
+    if (!key) return '';
+    if (key === 'hero') {
+      var S = gameS();
+      return (S && S.guild && S.guild.own) ? (S.guild.name || '') : '';
+    }
+    return guildName(parseInt(key.slice(1), 10)) || '';
+  }
+  function keyAlive(key) {
+    if (key === 'hero') { var S = gameS(); return !!(S && S.guild && S.guild.own); }
+    return guildExists(parseInt(key.slice(1), 10));
+  }
+  function entryByIdB(id) {
+    var es = entries();
+    for (var i = 0; i < es.length; i++) if (es[i] && String(es[i].id) === String(id)) return es[i];
+    return null;
+  }
+  function leaderEntryOfKey(key) {
+    if (key === 'hero') return null;
+    return botGuildLeader(parseInt(key.slice(1), 10));
+  }
+
+  function pbState() {
+    var S = gameS(); if (!S) return null;
+    if (!S.guildPhaseB || typeof S.guildPhaseB !== 'object') S.guildPhaseB = {};
+    var st = S.guildPhaseB;
+    if (!Array.isArray(st.wars)) st.wars = [];
+    if (!st.hostility || typeof st.hostility !== 'object') st.hostility = {};
+    if (!st.grudge || typeof st.grudge !== 'object') st.grudge = {};
+    if (!st.revengeCd || typeof st.revengeCd !== 'object') st.revengeCd = {};
+    if (!st.autoCd) st.autoCd = 0;
+    return st;
+  }
+  function pbPrune() {
+    var st = pbState(); if (!st) return;
+    var now = Date.now(), changed = false;
+    st.wars = st.wars.filter(function (w) {
+      var ok = w && w.a && w.b && w.a !== w.b && w.until > now && keyAlive(w.a) && keyAlive(w.b);
+      if (!ok) changed = true;
+      return ok;
+    });
+    for (var gid in st.revengeCd) {
+      if (!guildExists(+gid) || st.revengeCd[gid] < now - RV_CD_MS) { delete st.revengeCd[gid]; changed = true; }
+    }
+    for (var g2 in st.grudge) {
+      if (!guildExists(+g2)) { delete st.grudge[g2]; changed = true; }
+    }
+    if (changed) saveNow();
+  }
+  function addHostility(fromKey, toKey, n) {
+    if (!fromKey || !toKey || fromKey === toKey) return;
+    var st = pbState(); if (!st) return;
+    var k = fromKey + '|' + toKey;
+    st.hostility[k] = Math.max(0, Math.min(40, (st.hostility[k] || 0) + n));
+  }
+  function hostilityOf(fromKey, toKey) {
+    var st = pbState(); if (!st) return 0;
+    return st.hostility[fromKey + '|' + toKey] || 0;
+  }
+  function addGrudge(gid, n) {
+    var st = pbState(); if (!st || gid === null || gid === undefined) return;
+    st.grudge[gid] = Math.max(0, Math.min(40, (st.grudge[gid] || 0) + n));
+  }
+
+  /* ---- shared field-context gate (revenge + war PK) ---- */
+  function bossZoneNearHero() {
+    var R = gameR(), H = gameH();
+    if (!R || !H) return false;
+    var bosses = [];
+    if (R.goldBoss && R.goldBoss.hp > 0) bosses.push(R.goldBoss);
+    if (Array.isArray(R.enemies)) R.enemies.forEach(function (en) {
+      if (en && (en.goldBoss || en.isWb16 || en.guildBoss) && en.hp > 0 && !en.dead) bosses.push(en);
+    });
+    for (var i = 0; i < bosses.length; i++) {
+      if (bosses[i]._bcEnd) return true; // đồ-sát end phase anywhere on the map
+      if (Math.hypot(H.x - bosses[i].x, H.y - bosses[i].y) <= 700) return true;
+    }
+    return false;
+  }
+  function fieldBlockReason() {
+    var R = gameR();
+    if (!R) return 'Chưa vào game.';
+    if (R.town) return 'Trong thành không đánh được — hãy ra bãi.';
+    if (R.tkBattle || R.tk) return 'Đang trong Tống Kim.';
+    if (R.arenaMatch || R.tyvo || R.dautruong) return 'Đang trong đấu trường.';
+    if (R.ctcBattle) return 'Đang trong Công Thành Chiến.';
+    if (R.dg || R.tower || R.tower2 || R.phBattle) return 'Đang ở phó bản / leo tháp.';
+    if (R.guildBase) return 'Đang ở căn cứ bang.';
+    if (bossZoneNearHero()) return 'Đang trong vùng boss đồ sát.';
+    return null;
+  }
+
+  /* ---------------- war declarations ---------------- */
+  function warBetween(a, b) {
+    var st = pbState(); if (!st || !a || !b) return null;
+    var now = Date.now();
+    for (var i = 0; i < st.wars.length; i++) {
+      var w = st.wars[i];
+      if (w.until > now && ((w.a === a && w.b === b) || (w.a === b && w.b === a))) return w;
+    }
+    return null;
+  }
+  function warsOf(key) {
+    var st = pbState(); if (!st) return [];
+    var now = Date.now();
+    return st.wars.filter(function (w) { return w.until > now && (w.a === key || w.b === key); });
+  }
+  function declareWar(a, b, byKey) {
+    var st = pbState(); if (!st) return 'Chưa vào game.';
+    if (!a || !b || a === b) return 'Bang không hợp lệ.';
+    if (!keyAlive(a) || !keyAlive(b)) return 'Bang không còn tồn tại.';
+    if (warBetween(a, b)) return 'Hai bang đang tuyên chiến rồi.';
+    st.wars.push({ a: a, b: b, until: Date.now() + WAR_MS, by: byKey || a, since: Date.now() });
+    saveNow();
+    var hk = heroGuildKey();
+    var an = nameOfKey(a), bn = nameOfKey(b);
+    if (a === hk || b === hk) {
+      rvMarquee('⚔️ ' + an + ' tuyên chiến với ' + bn + '!');
+      toast('⚔️ ' + an + ' ⚔ ' + bn + ' — Đang tuyên chiến (24 giờ)');
+    }
+    var lead = leaderEntryOfKey(byKey || a) || leaderEntryOfKey(a);
+    rvSpeak(lead, 'warDeclare', { guild: an, rival: bn });
+    if (panelOpen) renderPanel(true);
+    return null;
+  }
+  function peaceWar(a, b, payer) {
+    var st = pbState(); if (!st) return 'Chưa vào game.';
+    var w = warBetween(a, b);
+    if (!w) return 'Hai bang không đang tuyên chiến.';
+    var S = gameS();
+    if (payer === 'hero') {
+      if (!S || (S.gold || 0) < WAR_PEACE_COST) return 'Cần ' + fmt(WAR_PEACE_COST) + ' lượng để hòa giải.';
+      S.gold -= WAR_PEACE_COST;
+    }
+    st.wars = st.wars.filter(function (x) { return x !== w; });
+    addHostility(a, b, -6); addHostility(b, a, -6);
+    saveNow();
+    releaseWarTargeting();
+    var hk = heroGuildKey();
+    if (a === hk || b === hk) {
+      rvMarquee('🕊️ ' + nameOfKey(a) + ' và ' + nameOfKey(b) + ' đã hòa giải!');
+      toast('🕊️ Hòa giải với ' + nameOfKey(a === hk ? b : a) + ' thành công.');
+    }
+    rvSpeak(leaderEntryOfKey(a) || leaderEntryOfKey(b), 'warPeace',
+      { guild: nameOfKey(a), rival: nameOfKey(b) });
+    if (panelOpen) renderPanel(true);
+    return null;
+  }
+  function heroDeclareWar(gid) {
+    var hk = heroGuildKey();
+    if (!hk) return 'Chưa vào bang nào.';
+    if (hk === 'g' + gid) return 'Đây là bang của bạn.';
+    return declareWar(hk, 'g' + gid, hk);
+  }
+  function heroPeaceWar(gid) {
+    var hk = heroGuildKey();
+    if (!hk) return 'Chưa vào bang nào.';
+    return peaceWar(hk, 'g' + gid, 'hero');
+  }
+
+  /* war PK: re-assert targets on the normal bot machinery.
+     Bot vs hero: hostile + pkMode (decision branch aims at hero).
+     Bot vs bot: target {type:'bot'} + hold aiTimer so the grind
+     decision does not overwrite it between beats. */
+  function releaseWarTargeting() {
+    var R = gameR(); if (!R || !R.aiBotsActive) return;
+    R.aiBotsActive.forEach(function (bot) {
+      if (!bot) return;
+      if (bot._warHostile && !bot._grudgeHostile && !bot._revenge) {
+        bot._warHostile = 0;
+        bot.hostile = false;
+        bot.pkMode = 0;
+        if (bot.target && bot.target.type === 'hero') bot.target = null;
+      }
+      if (bot._warTarget) {
+        bot._warTarget = null;
+        if (bot.target && bot.target.type === 'bot') bot.target = null;
+        if (!bot.hostile && !bot._revenge) bot.pkMode = 0;
+      }
+    });
+  }
+  function warTick() {
+    if (typeof DUEL !== 'undefined' && DUEL.active) { releaseWarTargeting(); return; }
+    var R = gameR(), H = gameH(), S = gameS();
+    if (!R || !R.aiBotsActive || !H || !S) return;
+    var st = pbState(); if (!st || !st.wars.length) return;
+    if (fieldBlockReason() || R.life <= 0) { releaseWarTargeting(); return; }
+    var hk = heroGuildKey();
+    var bots = R.aiBotsActive.filter(function (b) {
+      return b && b.hp > 0 && !b.removed && !b._party && !b._revenge;
+    });
+    if (!bots.length) return;
+    var keyByBot = {};
+    bots.forEach(function (b) { keyByBot[b.id] = keyOfEntry(entryByIdB(b.id)); });
+    bots.forEach(function (bot) {
+      var myKey = keyByBot[bot.id];
+      if (!myKey) return;
+      var myWars = warsOf(myKey);
+      if (!myWars.length) {
+        if (bot._warHostile || bot._warTarget) {
+          if (bot._warHostile && !bot._grudgeHostile) { bot._warHostile = 0; bot.hostile = false; bot.pkMode = 0; }
+          if (bot._warTarget) { bot._warTarget = null; if (bot.target && bot.target.type === 'bot') bot.target = null; }
+        }
+        return;
+      }
+      var enemyKeys = {};
+      myWars.forEach(function (w) { enemyKeys[w.a === myKey ? w.b : w.a] = 1; });
+      /* enemy is the hero's guild and the hero is near: fight the hero */
+      if (hk && enemyKeys[hk] && myKey !== hk &&
+          Math.hypot(H.x - bot.x, H.y - bot.y) < 700 && !bot.fleeing) {
+        bot.hostile = true;
+        bot.pkMode = 1;
+        bot._warHostile = 1;
+        if (bot._warTarget) { bot._warTarget = null; }
+        bot.target = { type: 'hero', ent: H, x: H.x, y: H.y };
+        return;
+      }
+      if (bot._warHostile && !bot._grudgeHostile) {
+        bot._warHostile = 0; bot.hostile = false; bot.pkMode = 0;
+        if (bot.target && bot.target.type === 'hero') bot.target = null;
+      }
+      if (bot.fleeing) return;
+      /* nearest enemy-guild bot in range */
+      var best = null, bd = 700;
+      bots.forEach(function (o) {
+        if (o === bot) return;
+        var ok = keyByBot[o.id];
+        if (!ok || !enemyKeys[ok]) return;
+        var d = Math.hypot(o.x - bot.x, o.y - bot.y);
+        if (d < bd) { bd = d; best = o; }
+      });
+      if (best) {
+        bot.pkMode = 1;
+        bot._warTarget = best.id;
+        bot.target = { type: 'bot', ent: best, x: best.x, y: best.y };
+        if (bot.aiTimer < 0.35) bot.aiTimer = 0.35;
+      } else if (bot._warTarget) {
+        bot._warTarget = null;
+        if (bot.target && bot.target.type === 'bot') bot.target = null;
+        if (!bot.hostile) bot.pkMode = 0;
+      }
+    });
+  }
+
+  /* ---------------- revenge ---------------- */
+  var RV = { active: null, pending: null };
+  function revengeBlockReason(gid) {
+    var S = gameS();
+    if (!S || !S.guild) return 'Chưa vào bang nào.';
+    if (!guildExists(gid)) return 'Bang không còn tồn tại.';
+    if (heroGuildKey() === 'g' + gid) return 'Đây là bang của bạn.';
+    if (typeof DUEL !== 'undefined' && DUEL.active) return 'Đang trong kèo solo.';
+    if (RV.active) return 'Đang có đội báo thù trên bãi.';
+    if (RV.pending) return 'Bang địch đang kéo quân tới…';
+    var st = pbState();
+    var cd = st && st.revengeCd[gid];
+    if (cd && cd > Date.now()) {
+      var s = Math.ceil((cd - Date.now()) / 1000);
+      return 'Báo thù ' + guildName(gid) + ' còn hồi chiêu ' +
+        Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2) + '.';
+    }
+    var fb = fieldBlockReason();
+    if (fb) return fb;
+    if (S.optHideWildBots) return 'Đang bật ẩn bot — tắt ẩn bot mới gọi được.';
+    if (!botGuildMembers(gid).length) return 'Bang địch không còn thành viên.';
+    return null;
+  }
+  function revengeSquad(gid) {
+    var ms = botGuildMembers(gid).slice();
+    var roleRank = {};
+    ROLES.forEach(function (r, i) { roleRank[r.k] = i; });
+    ms.sort(function (a, b) {
+      var ra = a.glead ? -1 : (roleRank[a.grole || 'member'] || 4);
+      var rb = b.glead ? -1 : (roleRank[b.grole || 'member'] || 4);
+      if (ra !== rb) return ra - rb;
+      return strengthCmp(a, b);
+    });
+    return ms.slice(0, RV_MAX);
+  }
+  function summonRevengeSquad(gid, dir) {
+    var R = gameR(), H = gameH(), S = gameS();
+    if (!R || !H || !S) return 'Chưa vào game.';
+    var mk = gameFn('botLifeMakeBot');
+    if (!mk) return 'Chưa nạp được dữ liệu bot.';
+    if (!R.aiBotsActive) R.aiBotsActive = [];
+    var squad = revengeSquad(gid);
+    if (!squad.length) return 'Bang địch không còn thành viên.';
+    var activeById = {};
+    R.aiBotsActive.forEach(function (b) { if (b) activeById[b.id] = b; });
+    var act = { gid: gid, dir: dir, ids: [], drafted: {}, converted: {},
+      leaderId: squad[0].id, dead: {}, deadline: Date.now() + RV_MS,
+      zoneKey: zoneKey(), settled: false };
+    squad.forEach(function (e, idx) {
+      var bot = activeById[e.id];
+      if (bot && bot.hp > 0 && !bot.removed && !bot._party) {
+        act.converted[e.id] = 1;
+      } else if (bot && bot._party) {
+        return; // busy in a party instance — skip, squad fights short-handed
+      } else {
+        var pos = spawnPosNearHero();
+        try { bot = mk(e, pos[0], pos[1], ''); } catch (err) { bot = null; }
+        if (!bot) return;
+        act.drafted[e.id] = 1;
+        R.aiBotsActive.push(bot);
+        var up = gameFn('botLifeUpgradeTick');
+        if (up) { for (var u = 0; u < 3; u++) { try { if (!up(bot, true)) break; } catch (err2) { break; } } }
+      }
+      bot._revenge = 1;
+      bot._revengeGid = gid;
+      bot.departT = 99999;
+      bot.fleeing = false;
+      bot.hostile = true;
+      bot.pkMode = 1;
+      bot.target = { type: 'hero', ent: H, x: H.x, y: H.y };
+      if (act.converted[e.id]) {
+        /* converted wild bot: pull it to the fight ring */
+        var p2 = spawnPosNearHero();
+        bot.x = p2[0]; bot.y = p2[1];
+      }
+      act.ids.push(e.id);
+      if (idx === 0) {
+        bot.bubbleText = rvLine('arrive', { guild: guildName(gid), hero: S.name || '' }).slice(0, 46);
+        bot._socCh = 'w';
+        bot.bubbleT = 3.2;
+      }
+    });
+    if (!act.ids.length) return 'Không gọi được đội báo thù.';
+    RV.active = act;
+    var st = pbState();
+    if (dir === 'hero' && st) st.revengeCd[gid] = Date.now() + RV_CD_MS;
+    if (dir === 'auto' && st) st.autoCd = Date.now() + RV_AUTO_CD_MS;
+    saveNow();
+    rvMarquee('⚔️ Đội báo thù của ' + guildName(gid) + ' đã tới bãi!');
+    rvSpeak(entryByIdB(act.leaderId), 'arrive',
+      { guild: guildName(gid), hero: S.name || '' });
+    updateRvPill();
+    if (panelOpen) renderPanel(true);
+    return null;
+  }
+  function heroSummonRevenge(gid) {
+    var reason = revengeBlockReason(gid);
+    if (reason) return reason;
+    return summonRevengeSquad(gid, 'hero');
+  }
+  function withdrawSquad(act, keepDead) {
+    var R = gameR();
+    if (R && R.aiBotsActive) R.aiBotsActive.forEach(function (b) {
+      if (b && b._rvDefTarget) {
+        b._rvDefTarget = null;
+        if (b.target && b.target.type === 'bot') b.target = null;
+        if (!b.hostile && !b._warTarget) b.pkMode = 0;
+      }
+    });
+    if (R && R.aiBotsActive) {
+      var sync = gameFn('botAiSyncOut');
+      R.aiBotsActive = R.aiBotsActive.filter(function (b) {
+        if (!b || !b._revenge || b._revengeGid !== act.gid) return true;
+        b._revenge = 0;
+        b._revengeGid = null;
+        if (!b._grudgeHostile && !b._warHostile) {
+          b.hostile = false;
+          b.pkMode = 0;
+          if (b.target && b.target.type === 'hero') b.target = null;
+        }
+        if (sync) { try { sync(b); } catch (e) {} }
+        if (act.drafted[b.id] && !(keepDead && act.dead[b.id])) return false;
+        b.departT = undefined;
+        return true;
+      });
+    }
+    if (RV.active === act) RV.active = null;
+    updateRvPill();
+    if (panelOpen) renderPanel(true);
+  }
+  function settleRevengeWin(act) {
+    if (act.settled) return;
+    act.settled = true;
+    var S = gameS();
+    var gold = 3000 * Math.max(1, (S && S.lvl) || 1);
+    var knb = Math.floor(GB_KNB / 2);
+    if (S) { S.gold = (S.gold || 0) + gold; S.knb = (S.knb || 0) + knb; }
+    try { gsEarnMembers(guildMates(), true, 75, 'revenge'); } catch (e) {}
+    addHostility('g' + act.gid, heroGuildKey(), 3);
+    addGrudge(act.gid, 2);
+    saveNow();
+    var myName = nameOfKey(heroGuildKey()) || (S && S.guild && S.guild.name) || '';
+    rvMarquee('🏆 ' + myName + ' đánh tan đội báo thù của ' + guildName(act.gid) + '!');
+    toast('🏆 Báo thù thắng! +' + fmt(gold) + ' vàng · +' + knb + ' KNB · +75 cống hiến bang.');
+    var mates = guildMates();
+    if (mates.length) rvSpeak(mates[Math.floor(Math.random() * mates.length)], 'winMate',
+      { rival: guildName(act.gid) });
+    rvSpeak(entryByIdB(act.leaderId), 'winRival', { guild: guildName(act.gid) });
+    withdrawSquad(act, true);
+  }
+  function settleRevengeLose(act, why) {
+    if (act.settled) return;
+    act.settled = true;
+    addGrudge(act.gid, -3);
+    saveNow();
+    if (why === 'heroDead') {
+      rvMarquee('⚔️ ' + guildName(act.gid) + ' báo thù thành công!');
+      rvSpeak(entryByIdB(act.leaderId), 'loseRival', { guild: guildName(act.gid) });
+    } else if (why === 'timeout') {
+      toast('Đội báo thù của ' + guildName(act.gid) + ' đã rút lui.');
+      rvSpeak(entryByIdB(act.leaderId), 'timeoutRival',
+        { guild: guildName(act.gid), hero: (gameS() || {}).name || '' });
+    }
+    withdrawSquad(act, true);
+  }
+  function revengeTick() {
+    var now = Date.now();
+    /* pending auto-revenge arrival */
+    if (RV.pending && now >= RV.pending.at) {
+      var gid = RV.pending.gid;
+      RV.pending = null;
+      if (!RV.active && !(typeof DUEL !== 'undefined' && DUEL.active) &&
+          !fieldBlockReason() && heroGuildKey() &&
+          heroGuildKey() !== 'g' + gid && guildExists(gid)) {
+        summonRevengeSquad(gid, 'auto');
+      } else {
+        var st0 = pbState();
+        if (st0) st0.autoCd = now + 5 * 60 * 1000; // retry later, grudge kept
+        saveNow();
+      }
+      updateRvPill();
+    }
+    var act = RV.active;
+    if (!act) { updateRvPill(); return; }
+    var R = gameR(), H = gameH();
+    if (!R || !H) { withdrawSquad(act, true); return; }
+    /* track squad deaths (bot death branch revives hp after 3 s);
+       a member merely missing from the active list (zone machinery
+       culled it) is re-drafted, not counted dead */
+    var byId = {};
+    (R.aiBotsActive || []).forEach(function (b) { if (b) byId[b.id] = b; });
+    act.ids.forEach(function (id) {
+      var b = byId[id];
+      if (b && (b.hp <= 0 || b.removed)) act.dead[id] = 1;
+    });
+    if (now >= (act.redraftAt || 0)) {
+      act.redraftAt = now + 2000;
+      var mk = gameFn('botLifeMakeBot');
+      act.ids.forEach(function (id) {
+        if (act.dead[id] || byId[id] || !mk) return;
+        var e = entryByIdB(id);
+        if (!e) { act.dead[id] = 1; return; }
+        var pos = spawnPosNearHero();
+        var bot = null;
+        try { bot = mk(e, pos[0], pos[1], ''); } catch (err) {}
+        if (!bot) return;
+        act.drafted[id] = 1;
+        bot._revenge = 1;
+        bot._revengeGid = act.gid;
+        bot.departT = 99999;
+        bot.hostile = true;
+        bot.pkMode = 1;
+        bot.target = { type: 'hero', ent: H, x: H.x, y: H.y };
+        R.aiBotsActive.push(bot);
+        byId[id] = bot;
+      });
+    }
+    var alive = act.ids.filter(function (id) { return !act.dead[id]; });
+    if (act.dead[act.leaderId] || !alive.length) { settleRevengeWin(act); return; }
+    if (R.life <= 0) { settleRevengeLose(act, 'heroDead'); return; }
+    if (zoneKey() !== act.zoneKey || fieldBlockReason()) {
+      /* hero left the field / entered a sanctioned zone: squad withdraws */
+      act.settled = true;
+      toast('Đội báo thù của ' + guildName(act.gid) + ' đã rút lui.');
+      withdrawSquad(act, true);
+      return;
+    }
+    if (now > act.deadline) { settleRevengeLose(act, 'timeout'); return; }
+    /* hero-guild mates present in the field defend their Bang Chủ:
+       nearest squad member becomes their PK target (guild vs guild,
+       same machinery as war) */
+    var hk = heroGuildKey();
+    if (hk && R.aiBotsActive) {
+      var squadBots = alive.map(function (id) { return byId[id]; }).filter(Boolean);
+      R.aiBotsActive.forEach(function (b) {
+        if (!b || b.hp <= 0 || b.removed || b._party || b._revenge || b.fleeing) return;
+        if (keyOfEntry(entryByIdB(b.id)) !== hk) return;
+        if (Math.hypot(H.x - b.x, H.y - b.y) > 900) return;
+        var best = null, bd = 800;
+        squadBots.forEach(function (o) {
+          var d = Math.hypot(o.x - b.x, o.y - b.y);
+          if (d < bd) { bd = d; best = o; }
+        });
+        if (best) {
+          b.pkMode = 1;
+          b._rvDefTarget = best.id;
+          b.target = { type: 'bot', ent: best, x: best.x, y: best.y };
+          if (b.aiTimer < 0.35) b.aiTimer = 0.35;
+        }
+      });
+    }
+    /* keep the squad on the hero through the normal PK machinery */
+    alive.forEach(function (id) {
+      var b = byId[id];
+      if (!b) return;
+      b._revenge = 1;
+      if (!b.fleeing) {
+        b.hostile = true;
+        b.pkMode = 1;
+        if (!b.target || b.target.type !== 'hero') {
+          b.target = { type: 'hero', ent: H, x: H.x, y: H.y };
+        }
+      }
+    });
+    updateRvPill();
+  }
+  /* countdown pill — labels only, small, pointer-transparent */
+  function updateRvPill() {
+    var el = document.getElementById('ghRvPill');
+    var now = Date.now();
+    var text = null;
+    if (RV.pending) {
+      var s1 = Math.max(0, Math.ceil((RV.pending.at - now) / 1000));
+      text = '⚠️ ' + guildName(RV.pending.gid) + ' báo thù · ' + s1 + 's';
+    } else if (RV.active) {
+      var act = RV.active;
+      var left = Math.max(0, Math.ceil((act.deadline - now) / 1000));
+      var alive = act.ids.filter(function (id) { return !act.dead[id]; }).length;
+      text = '⚔️ Báo thù ' + guildName(act.gid) + ' · ' +
+        Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2) + ' · còn ' + alive;
+    }
+    if (!text) { if (el) el.style.display = 'none'; return; }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ghRvPill';
+      el.style.cssText = 'position:fixed;top:70px;left:50%;transform:translateX(-50%);' +
+        'z-index:999975;pointer-events:none;background:rgba(40,8,8,.85);' +
+        'border:1px solid #c0392b;border-radius:12px;padding:3px 12px;' +
+        'color:#ffd9d0;font-size:12px;font-weight:700;white-space:nowrap';
+      document.body.appendChild(el);
+    }
+    if (el.textContent !== text) el.textContent = text;
+    el.style.display = 'block';
+  }
+
+  /* ---- hostility / grudge accumulation hooks ---- */
+  var pbKillWraps = { heroAtk: null, pkExec: null, botAtk: null };
+  function noteHeroKillBot(bot) {
+    try {
+      if (!bot || bot._party || bot._duel) return;
+      var e = entryByIdB(bot.id);
+      if (!e) return;
+      var vk = keyOfEntry(e), hk = heroGuildKey();
+      if (!vk || !hk || vk === hk) return;
+      if (fieldBlockReason()) return; // sanctioned fights feed nothing
+      addHostility(vk, hk, 1);
+      if (vk !== 'hero') addGrudge(parseInt(vk.slice(1), 10), 1);
+      saveNow();
+    } catch (err) {}
+  }
+  function pbInstallKillHooks() {
+    var f = gameFn('handleHeroAttackBot');
+    if (f && f !== pbKillWraps.heroAtk) {
+      var orig = f;
+      pbKillWraps.heroAtk = function (dt) {
+        var R = gameR();
+        var target = R && R.pkTarget;
+        var wasAlive = !!(target && target.hp > 0);
+        var r = orig.apply(null, arguments);
+        try { if (wasAlive && target && target.hp <= 0) noteHeroKillBot(target); } catch (e) {}
+        return r;
+      };
+      window.handleHeroAttackBot = pbKillWraps.heroAtk;
+    }
+    var p = gameFn('pkExecuteAttack');
+    if (p && p !== pbKillWraps.pkExec) {
+      var origP = p;
+      pbKillWraps.pkExec = function (target) {
+        var wasAlive = !!(target && target.hp > 0);
+        var r = origP.apply(null, arguments);
+        try { if (wasAlive && target && target.hp <= 0) noteHeroKillBot(target); } catch (e) {}
+        return r;
+      };
+      window.pkExecuteAttack = pbKillWraps.pkExec;
+    }
+    var ba = gameFn('botExecuteAttack');
+    if (ba && ba !== pbKillWraps.botAtk) {
+      var origB = ba;
+      pbKillWraps.botAtk = function (bot, targetObj) {
+        var ent = targetObj && targetObj.ent;
+        var isBotTgt = !!(targetObj && targetObj.type === 'bot' && ent);
+        var wasAlive = isBotTgt && ent.hp > 0;
+        var r = origB.apply(null, arguments);
+        try {
+          if (wasAlive && ent.hp <= 0 && bot && !bot._party && !ent._party) {
+            var ak = keyOfEntry(entryByIdB(bot.id));
+            var vk = keyOfEntry(entryByIdB(ent.id));
+            if (ak && vk && ak !== vk && !fieldBlockReason()) {
+              addHostility(vk, ak, 1);
+              if (ak === heroGuildKey() && vk !== 'hero') {
+                addGrudge(parseInt(vk.slice(1), 10), 1);
+              }
+              saveNow();
+            }
+          }
+        } catch (e) {}
+        return r;
+      };
+      window.botExecuteAttack = pbKillWraps.botAtk;
+    }
+  }
+  /* boss losses feed grudge/hostility: poll the bang-chiến settles */
+  var pbSettlesSeen = -1;
+  function pbBossSettlePoll() {
+    var stats = window.__bcStats;
+    if (!stats || !Array.isArray(stats.settles)) return;
+    if (pbSettlesSeen < 0) { pbSettlesSeen = stats.settles.length; return; }
+    if (stats.settles.length <= pbSettlesSeen) return;
+    var hk = heroGuildKey();
+    for (var i = pbSettlesSeen; i < stats.settles.length; i++) {
+      var s = stats.settles[i];
+      if (!s || !s.guild) continue;
+      var winKey = null;
+      if (hk && s.guild === nameOfKey(hk)) winKey = hk;
+      else allGuildIds().forEach(function (gid) {
+        if (guildName(gid) === s.guild) winKey = 'g' + gid;
+      });
+      if (!winKey) continue;
+      var keys = allGuildIds().map(function (g) { return 'g' + g; });
+      if (hk && keys.indexOf(hk) < 0) keys.push(hk);
+      keys.forEach(function (k) {
+        if (k === winKey) return;
+        addHostility(k, winKey, 2);
+        if (winKey === hk && k !== 'hero') addGrudge(parseInt(k.slice(1), 10), 2);
+      });
+    }
+    pbSettlesSeen = stats.settles.length;
+    saveNow();
+  }
+
+  /* ---- ecology: bot war declarations, peace, auto-revenge, decay ---- */
+  var pbEcoNextAt = Date.now() + 45000;
+  var pbDecayNextAt = Date.now() + 5 * 60 * 1000;
+  function pbEcology() {
+    var now = Date.now();
+    pbPrune();
+    pbBossSettlePoll();
+    if (now >= pbDecayNextAt) {
+      pbDecayNextAt = now + 5 * 60 * 1000;
+      var st = pbState();
+      if (st) {
+        for (var k in st.hostility) {
+          st.hostility[k] = Math.max(0, st.hostility[k] - 1);
+          if (!st.hostility[k]) delete st.hostility[k];
+        }
+        saveNow();
+      }
+    }
+    if (now < pbEcoNextAt) return;
+    pbEcoNextAt = now + 60000 + Math.random() * 30000;
+    if (!inWorld()) return;
+    var hk = heroGuildKey();
+    var keys = allGuildIds().map(function (g) { return 'g' + g; });
+    if (hk && keys.indexOf(hk) < 0) keys.push(hk);
+    /* declare: hottest pair over the threshold, caps keep it sane */
+    var st2 = pbState();
+    if (st2 && st2.wars.length < 5) {
+      var best = null, bestScore = 0;
+      for (var i = 0; i < keys.length; i++) {
+        for (var j = 0; j < keys.length; j++) {
+          if (i === j) continue;
+          var a = keys[i], b = keys[j];
+          if (warBetween(a, b)) continue;
+          if (warsOf(a).length >= 2 || warsOf(b).length >= 2) continue;
+          var score = hostilityOf(a, b) + hostilityOf(b, a) * 0.5;
+          if (hostilityOf(a, b) >= WAR_HOSTILITY_NEED && score > bestScore) {
+            bestScore = score; best = { a: a, b: b };
+          }
+        }
+      }
+      if (best && Math.random() < 0.6) {
+        declareWar(best.a, best.b, best.a);
+        return;
+      }
+    }
+    /* peace ecology: a bot guild in a cooled-down war sues for peace */
+    if (st2) {
+      for (var w = 0; w < st2.wars.length; w++) {
+        var war = st2.wars[w];
+        if (now - (war.since || 0) < 2 * 3600 * 1000) continue;
+        if (hostilityOf(war.a, war.b) + hostilityOf(war.b, war.a) > 4) continue;
+        if (Math.random() < 0.35) { peaceWar(war.a, war.b, 'bot'); return; }
+      }
+    }
+    /* auto-revenge: a high-grudge rival comes for the hero in the field */
+    if (!hk || RV.active || RV.pending) return;
+    if (st2 && st2.autoCd > now) return;
+    if (fieldBlockReason()) return;
+    var S = gameS();
+    if (S && S.optHideWildBots) return;
+    var cands = allGuildIds().filter(function (gid) {
+      return hk !== 'g' + gid && ((st2 && st2.grudge[gid]) || 0) >= RV_GRUDGE_NEED;
+    });
+    if (!cands.length) return;
+    if (Math.random() > 0.35) return; // low frequency
+    var gid2 = cands[Math.floor(Math.random() * cands.length)];
+    RV.pending = { gid: gid2, at: now + RV_WARN_MS };
+    rvMarquee('⚠️ ' + guildName(gid2) + ' kéo quân báo thù ' +
+      nameOfKey(hk) + ' — 10 giây nữa tới bãi!');
+    toast('⚠️ ' + guildName(gid2) + ' sắp tới báo thù!');
+    updateRvPill();
+  }
+  function pbTick() {
+    try { pbInstallKillHooks(); } catch (e) {}
+    try { revengeTick(); } catch (e) {}
+    try { warTick(); } catch (e) {}
+    try { duelTick(); } catch (e) {}
+    try { pbEcology(); } catch (e) {}
+  }
+  /* ---------------- 1v1 solo invites (v42 / payload 1.4.131) ----------------
+     Catalog §3.2 + Sims design §6 duel chain. Bots periodically challenge
+     the hero (popup: name/guild/sect/level/LC + quote, Nhận/Từ chối), at
+     most one invite per 8-12 min, field only, never during TK / arena /
+     CTC / phó bản / leo tháp / guild base / boss đồ-sát zone, never while
+     a modal is open; fierce/proud and top-of-band bots challenge likelier.
+     The hero can challenge back from the Giang Hồ feed ("Thách Đấu" list of
+     nearby + strongest bots, labels only) or by calling for a solo in chat
+     (a fierce/proud reply may turn into a real invite). The duel itself is
+     a clean 1v1 on the field through the normal bot PK machinery
+     (hostile + pkMode, anchored at-or-above stats — same path as revenge /
+     grudge / war): 3 s countdown, fight to the death or surrender/leave,
+     every other bot stands down, hero death carries no extra penalty
+     beyond the game's own respawn. Sanctioned fight: no grudge, no guild
+     hostility, no war targeting inside it; a boss đồ-sát zone appearing
+     mid-duel aborts it unsettled (bang-chiến stays supreme). Rewards settle
+     exactly once: gold + Quân Công + small guild contribution, and arena
+     Elo through the season system's own botArenaSeasonDuel (K32 zero-sum,
+     +5 arena contribution, arena post). Persisted on S.duel (invite cap,
+     per-bot reward/decline cooldowns, W/L, last result); migration-safe. */
+  var DUEL_INVITE_MIN_MS = 8 * 60 * 1000;
+  var DUEL_INVITE_MAX_MS = 12 * 60 * 1000;
+  var DUEL_INVITE_TTL_MS = 45 * 1000;
+  var DUEL_COUNTDOWN_MS = 3000;
+  var DUEL_MAX_MS = 5 * 60 * 1000;
+  var DUEL_REWARD_CD_MS = 15 * 60 * 1000;
+  var DUEL_DECLINE_CD_MS = 5 * 60 * 1000;
+  var DUEL_TRAITS = ['fierce', 'proud', 'calm', 'joker', 'loyal', 'sly'];
+  var DUEL_TRAIT_W = { fierce: 6, proud: 3, sly: 1.5, loyal: 1, joker: 0.7, calm: 0.4 };
+  var DUEL_ACCEPT_P = { fierce: 0.95, proud: 0.85, sly: 0.7, loyal: 0.6, joker: 0.65, calm: 0.45 };
+
+  var DUEL_LINES = {
+    invite: {
+      fierce: ['{hero}! Ra đây solo 1v1, ta đợi ngươi lâu rồi!',
+        'Nghe danh {hero} đã lâu — hôm nay tỷ thí một trận cho ra lẽ!',
+        '{hero}, đừng luyện với quái nữa, đánh với ta một kèo!'],
+      proud: ['{hero}, ta muốn xem bản lĩnh thật của ngươi. 1v1, dám không?',
+        'Một trận tỷ thí công bằng, {hero}. Ta không nhường đâu.',
+        '{hero} — kèo này ta gửi, nhận hay không tùy ngươi.'],
+      sly: ['{hero}, làm một kèo solo cho nóng người không?',
+        'Tỷ thí nhẹ một trận thôi {hero}, thắng thua tính sau.'],
+      loyal: ['{hero}, ta xin được tỷ thí một trận để học hỏi.',
+        'Một kèo 1v1 với {hero} — vinh dự cho ta.'],
+      joker: ['{hero} ơi, solo không? Thua thì đừng khóc nhé!',
+        'Kèo thơm đây {hero}: 1v1, ai nằm trước người đó thua!'],
+      calm: ['{hero}, nếu rảnh thì tỷ thí một trận cho vui.',
+        'Một trận 1v1 nhẹ nhàng, {hero} thấy sao?']
+    },
+    decline: ['Hừ, {hero} không dám nhận kèo à? Thôi vậy.',
+      'Từ chối rồi sao {hero}? Hẹn lần sau vậy.',
+      '{hero} bận thì thôi, kèo này ta giữ lại.'],
+    botDecline: ['Hôm nay ta không muốn đánh, {hero} tìm người khác đi.',
+      'Kèo này ta xin khất, {hero}.',
+      'Ta đang bận luyện công, {hero} thông cảm.'],
+    start: ['Tới đây {hero}! Đừng giữ sức!',
+      'Kèo bắt đầu! {hero}, tiếp chiêu!',
+      '1v1 công bằng — {hero}, ra tay đi!'],
+    winBot: ['Ha! {hero} hôm nay còn non lắm!',
+      'Thắng rồi! {hero}, lần sau cố hơn nhé.',
+      'Kèo này ta lấy. {hero} về luyện thêm đi!'],
+    loseBot: ['Ta thua rồi… {hero} quả là cao thủ!',
+      'Nhận thua. {hero} đánh hay lắm!',
+      'Hôm nay ta kém một chiêu, {hero}. Hẹn tái đấu!'],
+    surrenderBot: ['{hero} chịu thua rồi à? Thôi, kèo này ta thắng.',
+      'Đầu hàng sớm vậy {hero}? Hẹn kèo khác nhé.'],
+    timeoutBot: ['Đánh mãi không phân thắng bại, {hero}. Hòa nhé!',
+      'Hết giờ rồi {hero}, kèo này coi như hòa.']
+  };
+  function duelLine(pool, e, slots) {
+    var arr = DUEL_LINES[pool];
+    if (arr && !Array.isArray(arr)) arr = arr[duelTrait(e)] || arr.fierce;
+    if (!arr || !arr.length) return '';
+    var t = arr[Math.floor(Math.random() * arr.length)];
+    return t.replace(/\{(\w+)\}/g, function (m, k) {
+      return slots && slots[k] !== undefined ? slots[k] : m;
+    });
+  }
+  function duelSpeak(e, pool, slots) {
+    if (!e) return;
+    var text = duelLine(pool, e, slots || { hero: (gameS() || {}).name || '' });
+    if (!text) return;
+    try {
+      if (window.__social && window.__social.speak) {
+        window.__social.speak(e, 'guildEvent', { ch: 'w', text: text, kind: 'duel' });
+      }
+    } catch (err) {}
+  }
+  function duelTrait(e) {
+    if (!e) return 'calm';
+    if (e.trait && DUEL_TRAITS.indexOf(e.trait) >= 0) return e.trait;
+    var h = 0, s = String(e.id || '') + '#trait';
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return DUEL_TRAITS[Math.abs(h) % DUEL_TRAITS.length];
+  }
+  function duelState() {
+    var S = gameS(); if (!S) return null;
+    if (!S.duel || typeof S.duel !== 'object') S.duel = {};
+    var st = S.duel;
+    if (!st.rewardCd || typeof st.rewardCd !== 'object') st.rewardCd = {};
+    if (!st.declineCd || typeof st.declineCd !== 'object') st.declineCd = {};
+    if (typeof st.w !== 'number') st.w = 0;
+    if (typeof st.l !== 'number') st.l = 0;
+    return st;
+  }
+  function isMateEntry(e) {
+    if (!e) return true;
+    if (e.hguild) return true;
+    var S = gameS();
+    return !!(S && S.guild && !S.guild.own && e.guild !== null &&
+      e.guild !== undefined && e.guild === S.guild.gid);
+  }
+  function duelGuildName(e) {
+    if (!e || e.guild === null || e.guild === undefined) return '';
+    return guildName(e.guild) || '';
+  }
+  function duelModalOpen() {
+    function vis(el) {
+      return !!el && getComputedStyle(el).display !== 'none' &&
+        el.getBoundingClientRect().height > 0;
+    }
+    if (vis(document.getElementById('modal'))) return true;
+    var gh = document.getElementById('ghPanel');
+    if (gh && gh.style.display === 'flex') return true;
+    var soc = document.getElementById('socPanel');
+    if (soc && soc.style.display === 'flex') return true;
+    var ctc = document.getElementById('ctcPanel');
+    if (ctc && ctc.style.display === 'flex') return true;
+    return false;
+  }
+  var DUEL = { invite: null, active: null, listOpen: false, ecoNextAt: 0, worldSince: 0 };
+  /* why a duel/invite cannot run right now (null = clear) */
+  function duelBlockReason() {
+    var S = gameS(), R = gameR();
+    if (!S || !R || !inWorld()) return 'Chưa vào game.';
+    if (DUEL.active) return 'Đang trong kèo solo.';
+    if (RV.active || RV.pending) return 'Đang có đội báo thù trên bãi.';
+    var fb = fieldBlockReason();
+    if (fb) return fb;
+    if (S.optHideWildBots) return 'Đang bật ẩn bot — tắt ẩn bot mới solo được.';
+    if (R.life <= 0) return 'Đang chờ hồi sinh.';
+    return null;
+  }
+  function duelCandidates() {
+    var st = duelState();
+    var now = Date.now();
+    return entries().filter(function (e) {
+      if (!e || !e.id || isMateEntry(e)) return false;
+      if (st && st.declineCd[e.id] && st.declineCd[e.id] > now) return false;
+      return true;
+    });
+  }
+  function pickChallenger() {
+    var cands = duelCandidates();
+    if (!cands.length) return null;
+    var total = 0, weights = cands.map(function (e) {
+      /* fierce/proud likelier; top of the at-or-above band preferred */
+      var w = (DUEL_TRAIT_W[duelTrait(e)] || 1) * (1 + Math.max(0, e.off || 0) * 0.8);
+      total += w; return w;
+    });
+    var r = Math.random() * total;
+    for (var i = 0; i < cands.length; i++) { r -= weights[i]; if (r <= 0) return cands[i]; }
+    return cands[cands.length - 1];
+  }
+
+  /* ---------------- invite popup + challenge list ---------------- */
+  function duelCss() {
+    if (document.getElementById('duelCss')) return;
+    var st = document.createElement('style');
+    st.id = 'duelCss';
+    st.textContent = [
+      '#duelPop{position:fixed;inset:0;z-index:999994;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center}',
+      '#duelCard{background:#1d130b;border:2px solid #c0392b;border-radius:14px;width:min(440px,94vw);max-height:92vh;overflow:auto;color:#f5e6c8;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.85);text-align:center}',
+      '#duelCard h2{margin:0 0 8px;color:#ffd98a;font-size:19px;letter-spacing:1px}',
+      '.duelWho{font-size:17px;font-weight:700}',
+      '.duelMeta{font-size:13.5px;color:#d8c49a;margin:4px 0}',
+      '.duelQuote{font-size:15px;font-style:italic;color:#ffe9a8;margin:10px 4px}',
+      '.duelBtns{display:flex;gap:10px;justify-content:center;margin-top:12px}',
+      '.duelBtn{border-radius:9px;padding:11px 26px;font-size:16px;font-weight:700;cursor:pointer;min-height:46px}',
+      '.duelBtn.ok{background:linear-gradient(180deg,#a51f1f,#6d1010);border:2px solid #ffd24a;color:#ffe9a8}',
+      '.duelBtn.no{background:#2a2118;border:1px solid #8a6d3b;color:#d8c49a}',
+      '.duelRow{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid rgba(201,162,39,.45);border-radius:9px;padding:7px 10px;margin:6px 0;background:rgba(255,210,74,.05)}',
+      '.duelRow .grow{flex:1;min-width:0}',
+      '.duelRow .nm{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.duelRow .mt{font-size:12px;color:#d8c49a}',
+      '.duelRow button{background:linear-gradient(180deg,#a51f1f,#6d1010);border:1px solid #ffd24a;color:#ffe9a8;border-radius:8px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;min-height:40px}',
+      '.duelRow button:disabled{opacity:.45;cursor:default}',
+      '#duelPill{position:fixed;top:104px;left:50%;transform:translateX(-50%);z-index:999976;display:none;align-items:center;gap:10px;background:rgba(40,8,8,.88);border:1px solid #c0392b;border-radius:12px;padding:4px 8px 4px 14px;color:#ffd9d0;font-size:12.5px;font-weight:700;white-space:nowrap}',
+      '#duelPill button{background:#2a2118;border:1px solid #8a6d3b;color:#ffd9d0;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;min-height:32px}'
+    ].join('');
+    document.head.appendChild(st);
+  }
+  function duelPopEl() {
+    duelCss();
+    var pop = document.getElementById('duelPop');
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.id = 'duelPop';
+      pop.innerHTML = '<div id="duelCard"></div>';
+      document.body.appendChild(pop);
+    }
+    return pop;
+  }
+  function hideDuelPop() {
+    var pop = document.getElementById('duelPop');
+    if (pop) pop.style.display = 'none';
+    DUEL.listOpen = false;
+  }
+  function duelMetaText(e) {
+    var parts = [];
+    var g = duelGuildName(e);
+    if (g) parts.push('[' + g + ']');
+    parts.push(sectName36(e.fac));
+    parts.push('Cấp ' + (e.lvl || 1));
+    if (e.reborn) parts.push('CS' + e.reborn);
+    parts.push('LC ' + fmtLC(botLC(e)));
+    if (typeof e.arenaR === 'number') parts.push('Elo ' + Math.round(e.arenaR));
+    return parts.join(' · ');
+  }
+  function showInvite(e, src) {
+    var S = gameS();
+    var quote = duelLine('invite', e, { hero: (S && S.name) || '' });
+    DUEL.invite = { id: e.id, src: src || 'eco', at: Date.now(),
+      expires: Date.now() + DUEL_INVITE_TTL_MS, quote: quote };
+    var pop = duelPopEl();
+    var card = document.getElementById('duelCard');
+    card.innerHTML =
+      '<h2>⚔️ THÁCH ĐẤU 1V1</h2>' +
+      '<div class="duelWho">' + esc(e.name) + '</div>' +
+      '<div class="duelMeta">' + esc(duelMetaText(e)) + '</div>' +
+      '<div class="duelQuote">“' + esc(quote) + '”</div>' +
+      '<div class="duelBtns">' +
+        '<button class="duelBtn ok" id="duelAccept">Nhận</button>' +
+        '<button class="duelBtn no" id="duelDecline">Từ chối</button>' +
+      '</div>';
+    pop.style.display = 'flex';
+    document.getElementById('duelAccept').addEventListener('click', function () { acceptInvite(); });
+    document.getElementById('duelDecline').addEventListener('click', function () { declineInvite(false); });
+    duelSpeak(e, 'invite', { hero: (S && S.name) || '' });
+    return DUEL.invite;
+  }
+  function scheduleNextInvite() {
+    var st = duelState(); if (!st) return;
+    st.nextInviteAt = Date.now() + DUEL_INVITE_MIN_MS +
+      Math.random() * (DUEL_INVITE_MAX_MS - DUEL_INVITE_MIN_MS);
+    st.lastInviteAt = Date.now();
+    saveNow();
+  }
+  function declineInvite(expired) {
+    var inv = DUEL.invite;
+    DUEL.invite = null;
+    hideDuelPop();
+    scheduleNextInvite();
+    if (inv) {
+      var e = entryByIdB(inv.id);
+      var st = duelState();
+      if (st) st.declineCd[inv.id] = Date.now() + DUEL_DECLINE_CD_MS;
+      if (e) duelSpeak(e, 'decline');
+      saveNow();
+    }
+    return expired ? 'expired' : 'declined';
+  }
+  function acceptInvite() {
+    var inv = DUEL.invite;
+    if (!inv) return 'Không có kèo nào đang chờ.';
+    var e = entryByIdB(inv.id);
+    DUEL.invite = null;
+    hideDuelPop();
+    scheduleNextInvite();
+    if (!e) return 'Đối thủ đã rời giang hồ.';
+    return startDuel(e, inv.src);
+  }
+  /* hero-initiated: list nearby bots first, then the strongest roster */
+  function duelListRows() {
+    var R = gameR(), H = gameH();
+    var cands = duelCandidates();
+    var near = {};
+    if (R && H && R.aiBotsActive) R.aiBotsActive.forEach(function (b) {
+      if (b && b.hp > 0 && !b.removed && !b._party &&
+          Math.hypot(b.x - H.x, b.y - H.y) <= 900) near[b.id] = 1;
+    });
+    cands.sort(function (a, b) {
+      var na = near[a.id] ? 0 : 1, nb = near[b.id] ? 0 : 1;
+      if (na !== nb) return na - nb;
+      return strengthCmp(a, b);
+    });
+    return cands.slice(0, 8).map(function (e) {
+      return { e: e, near: !!near[e.id] };
+    });
+  }
+  function openDuelList() {
+    var reason = duelBlockReason();
+    var pop = duelPopEl();
+    var card = document.getElementById('duelCard');
+    var st = duelState();
+    var now = Date.now();
+    var html = '<h2>⚔️ THÁCH ĐẤU 1V1</h2>';
+    if (st) html += '<div class="duelMeta">Thắng ' + st.w + ' · Thua ' + st.l + '</div>';
+    if (reason) {
+      html += '<div class="duelQuote">' + esc(reason) + '</div>';
+    } else {
+      duelListRows().forEach(function (row) {
+        var e = row.e;
+        var cd = st && st.rewardCd[e.id] && st.rewardCd[e.id] > now;
+        html += '<div class="duelRow"><div class="grow">' +
+          '<div class="nm">' + esc(e.name) + (row.near ? ' 📍' : '') + '</div>' +
+          '<div class="mt">' + esc(duelMetaText(e)) + (cd ? ' · đã nhận thưởng' : '') + '</div></div>' +
+          '<button data-duel-id="' + esc(e.id) + '">Thách</button></div>';
+      });
+    }
+    html += '<div class="duelBtns"><button class="duelBtn no" id="duelListClose">Đóng</button></div>';
+    card.innerHTML = html;
+    pop.style.display = 'flex';
+    DUEL.listOpen = true;
+    document.getElementById('duelListClose').addEventListener('click', hideDuelPop);
+    card.querySelectorAll('button[data-duel-id]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        hideDuelPop();
+        var r = challengeEntry(b.getAttribute('data-duel-id'));
+        if (r) toast('⚔️ ' + r);
+      });
+    });
+    return reason;
+  }
+  /* hero challenges a bot: fierce/proud almost always accept */
+  function challengeEntry(id) {
+    var reason = duelBlockReason();
+    if (reason) return reason;
+    if (DUEL.invite) return 'Đang có kèo thách đấu chờ trả lời.';
+    var e = entryByIdB(id);
+    if (!e || isMateEntry(e)) return 'Đối thủ không hợp lệ.';
+    var p = DUEL_ACCEPT_P[duelTrait(e)] || 0.6;
+    if (Math.random() > p) {
+      var st = duelState();
+      if (st) st.declineCd[e.id] = Date.now() + DUEL_DECLINE_CD_MS;
+      saveNow();
+      duelSpeak(e, 'botDecline');
+      return e.name + ' từ chối kèo.';
+    }
+    return startDuel(e, 'hero');
+  }
+  /* Giang Hồ duel reply chain: a fierce/proud replier may send a real
+     invite shortly after the banter (same caps/exclusions as ecology) */
+  function chatInvite(e) {
+    if (!e || isMateEntry(e)) return null;
+    var tr = duelTrait(e);
+    if (tr !== 'fierce' && tr !== 'proud') return null;
+    if (DUEL.invite || DUEL.active || DUEL.listOpen) return null;
+    if (duelBlockReason() || duelModalOpen()) return null;
+    var st = duelState();
+    if (st && st.nextInviteAt && st.nextInviteAt > Date.now()) return null;
+    if (Math.random() > 0.65) return null;
+    return showInvite(e, 'chat');
+  }
+
+  /* ---------------- the duel itself ---------------- */
+  function startDuel(e, src) {
+    var reason = duelBlockReason();
+    if (reason) return reason;
+    var R = gameR(), H = gameH(), S = gameS();
+    var mk = gameFn('botLifeMakeBot');
+    if (!mk) return 'Chưa nạp được dữ liệu bot.';
+    if (!R.aiBotsActive) R.aiBotsActive = [];
+    var bot = null, drafted = false;
+    for (var i = 0; i < R.aiBotsActive.length; i++) {
+      var b = R.aiBotsActive[i];
+      if (b && String(b.id) === String(e.id)) { bot = b; break; }
+    }
+    if (bot && bot._party) return e.name + ' đang bận trong phó bản.';
+    /* ring position opposite the hero, on walkable ground */
+    var ang = Math.random() * Math.PI * 2;
+    var rx = H.x + Math.cos(ang) * 260, ry = H.y + Math.sin(ang) * 260;
+    var iw = gameFn('inWorld');
+    if (iw) { try { var p = iw(rx, ry); rx = p[0]; ry = p[1]; } catch (err) {} }
+    var ow = gameFn('obsWalk'), os = gameFn('obsSnap');
+    if (ow && os) { try { if (!ow(rx, ry)) { var q = os(rx, ry); rx = q[0]; ry = q[1]; } } catch (err2) {} }
+    if (bot && bot.hp > 0 && !bot.removed) {
+      bot.x = rx; bot.y = ry;
+    } else {
+      if (bot) R.aiBotsActive = R.aiBotsActive.filter(function (x) { return x !== bot; });
+      try { bot = mk(e, rx, ry, ''); } catch (err3) { bot = null; }
+      if (!bot) return 'Không gọi được đối thủ.';
+      drafted = true;
+      R.aiBotsActive.push(bot);
+      var up = gameFn('botLifeUpgradeTick');
+      if (up) { for (var u = 0; u < 3; u++) { try { if (!up(bot, true)) break; } catch (err4) { break; } } }
+    }
+    /* sanctioned duel: both sides fresh, bot waits for the countdown */
+    if (bot.maxHp > 0) bot.hp = bot.maxHp;
+    bot._duel = 1;
+    bot._arenaRated = 0;
+    bot.departT = 99999;
+    bot.fleeing = false;
+    bot.hostile = false;
+    bot.pkMode = 0;
+    bot.target = null;
+    bot.bubbleText = duelLine('start', e, { hero: (S && S.name) || '' }).slice(0, 46);
+    bot._socCh = 'w';
+    bot.bubbleT = 3.2;
+    DUEL.active = {
+      id: e.id, name: e.name, src: src || 'eco', drafted: drafted,
+      phase: 'countdown', startAt: Date.now() + DUEL_COUNTDOWN_MS,
+      deadline: Date.now() + DUEL_COUNTDOWN_MS + DUEL_MAX_MS,
+      zoneKey: zoneKey(), settled: false, heroDeadSeen: false, bot: bot
+    };
+    window.__duelActiveId = e.id;
+    /* hero side: Đồ Sát target locked on the duelist (sanctioned — the
+       grudge/hostility hooks skip _duel bots) */
+    S.pkMode = 1;
+    R.pkTarget = bot;
+    duelSpeak(e, 'start');
+    toast('⚔️ Solo 1v1 với ' + e.name + ' — chuẩn bị!');
+    updateDuelPill();
+    return null;
+  }
+  function duelBot() {
+    var R = gameR();
+    if (!DUEL.active) return null;
+    if (R && R.aiBotsActive) {
+      for (var i = 0; i < R.aiBotsActive.length; i++) {
+        var b = R.aiBotsActive[i];
+        if (b && String(b.id) === String(DUEL.active.id)) return b;
+      }
+    }
+    return DUEL.active.bot || null; // hero death may clear the stage first
+  }
+  function updateDuelPill() {
+    duelCss();
+    var el = document.getElementById('duelPill');
+    var act = DUEL.active;
+    if (!act) { if (el) el.style.display = 'none'; return; }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'duelPill';
+      el.innerHTML = '<span id="duelPillTxt"></span><button id="duelSurrender">🏳️ Chịu thua</button>';
+      document.body.appendChild(el);
+      document.getElementById('duelSurrender').addEventListener('click', function () {
+        surrenderDuel();
+      });
+    }
+    var now = Date.now(), text;
+    if (act.phase === 'countdown') {
+      text = '⚔️ Solo ' + act.name + ' · ' + Math.max(1, Math.ceil((act.startAt - now) / 1000));
+    } else {
+      var left = Math.max(0, Math.ceil((act.deadline - now) / 1000));
+      text = '⚔️ Solo ' + act.name + ' · ' +
+        Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2);
+    }
+    var txt = document.getElementById('duelPillTxt');
+    if (txt && txt.textContent !== text) txt.textContent = text;
+    el.style.display = 'flex';
+  }
+  /* no interference: every other bot stands down from the hero and from
+     the duelist for the whole duel (war/grudge/revenge targeting too) */
+  function duelStandDown(bot) {
+    var R = gameR();
+    if (!R || !R.aiBotsActive) return;
+    R.aiBotsActive.forEach(function (o) {
+      if (!o || o === bot || o._party) return;
+      if (o.hostile || o._warHostile || o._grudgeHostile) {
+        o._warHostile = 0;
+        o._grudgeHostile = 0;
+        o.hostile = false;
+        if (!o._revenge) o.pkMode = 0;
+      }
+      if (o.target && (o.target.type === 'hero' ||
+          (o.target.type === 'bot' && o.target.ent === bot))) {
+        o.target = null;
+        o._warTarget = null;
+        if (!o._revenge) o.pkMode = 0;
+      }
+    });
+  }
+  function endDuelCleanup(act) {
+    var R = gameR(), S = gameS();
+    var bot = duelBot();
+    if (R && R.aiBotsActive) {
+      var sync = gameFn('botAiSyncOut');
+      R.aiBotsActive = R.aiBotsActive.filter(function (b) {
+        if (!b || String(b.id) !== String(act.id)) return true;
+        b._duel = 0;
+        b.hostile = false;
+        b.pkMode = 0;
+        if (b.target && b.target.type === 'hero') b.target = null;
+        if (sync) { try { sync(b); } catch (e) {} }
+        if (act.drafted) return false; // drafted duelist leaves the stage
+        b.departT = undefined;
+        return true;
+      });
+    }
+    if (act.bot) { act.bot._duel = 0; act.bot.hostile = false; act.bot.pkMode = 0; }
+    if (R && bot && R.pkTarget === bot) R.pkTarget = null;
+    if (S && S.pkMode === 1) S.pkMode = 0;
+    if (DUEL.active === act) DUEL.active = null;
+    window.__duelActiveId = null;
+    updateDuelPill();
+  }
+  function settleDuel(heroWon, why) {
+    var act = DUEL.active;
+    if (!act || act.settled) return null;
+    act.settled = true;
+    var S = gameS(), R = gameR();
+    var e = entryByIdB(act.id);
+    var bot = duelBot();
+    var st = duelState();
+    var now = Date.now();
+    var rewardOk = !(st && st.rewardCd[act.id] && st.rewardCd[act.id] > now);
+    var lvl = Math.max(1, (S && S.lvl) || 1);
+    var gold = rewardOk ? (heroWon ? 1200 * lvl : 300 * lvl) : 0;
+    var qc = rewardOk ? (heroWon ? 60 : 15) : 0;
+    if (S) {
+      S.gold = (S.gold || 0) + gold;
+      if (!S.tk) S.tk = { pts: 0, totalPts: 0 };
+      S.tk.pts = (S.tk.pts || 0) + qc;
+      S.tk.totalPts = (S.tk.totalPts || 0) + qc;
+    }
+    if (st) {
+      if (heroWon) st.w++; else st.l++;
+      if (rewardOk) st.rewardCd[act.id] = now + DUEL_REWARD_CD_MS;
+      st.lastResult = { id: act.id, name: act.name, win: !!heroWon, why: why,
+        gold: gold, qc: qc, at: now };
+    }
+    /* arena Elo + arena contribution + arena post, season system's own
+       settle (K32 zero-sum; fires once via bot._arenaRated) */
+    var eloFn = gameFn('botArenaSeasonDuel');
+    if (eloFn && bot) { try { eloFn(bot, heroWon ? 1 : 0); } catch (err) {} }
+    /* small guild contribution on top of the arena +5 */
+    try {
+      if (heroWon) gsEarnHero(15, 'duel');
+      else if (e) gsEarnEntry(e, 15, 'duel');
+    } catch (err2) {}
+    saveNow();
+    if (heroWon) {
+      toast('🏆 Thắng solo ' + act.name + '!' +
+        (gold ? ' +' + fmt(gold) + ' vàng · +' + qc + ' Quân Công' : ''));
+      duelSpeak(e, 'loseBot');
+    } else if (why === 'surrender' || why === 'leave') {
+      toast('🏳️ Thua solo ' + act.name + '.' +
+        (gold ? ' +' + fmt(gold) + ' vàng · +' + qc + ' Quân Công' : ''));
+      duelSpeak(e, 'surrenderBot');
+    } else {
+      toast('💀 Thua solo ' + act.name + '.' +
+        (gold ? ' +' + fmt(gold) + ' vàng · +' + qc + ' Quân Công' : ''));
+      duelSpeak(e, 'winBot');
+    }
+    var result = { win: !!heroWon, why: why, gold: gold, qc: qc, name: act.name };
+    endDuelCleanup(act);
+    return result;
+  }
+  function abortDuel(why) {
+    var act = DUEL.active;
+    if (!act || act.settled) return null;
+    act.settled = true;
+    var e = entryByIdB(act.id);
+    if (why === 'timeout') {
+      toast('⚔️ Solo ' + act.name + ' — hòa!');
+      duelSpeak(e, 'timeoutBot');
+    } else if (why === 'boss') {
+      toast('⚔️ Kèo solo với ' + act.name + ' hủy — boss xuất hiện!');
+    }
+    var st = duelState();
+    if (st) st.lastResult = { id: act.id, name: act.name, win: null, why: why, at: Date.now() };
+    saveNow();
+    endDuelCleanup(act);
+    return { win: null, why: why, name: act.name };
+  }
+  function surrenderDuel() {
+    if (!DUEL.active) return null;
+    return settleDuel(false, 'surrender');
+  }
+  var duelHeroDeathWrap = null;
+  function duelInstallDeathHook() {
+    var f = gameFn('heroDeath');
+    if (!f || f === duelHeroDeathWrap) return;
+    var orig = f;
+    duelHeroDeathWrap = function () {
+      var r = orig.apply(null, arguments);
+      try {
+        if (DUEL.active && DUEL.active.phase === 'fight') DUEL.active.heroDeadSeen = true;
+      } catch (e) {}
+      return r;
+    };
+    window.heroDeath = duelHeroDeathWrap;
+  }
+  function duelTick() {
+    try { duelInstallDeathHook(); } catch (e) {}
+    var now = Date.now();
+    /* invite expiry */
+    if (DUEL.invite && now > DUEL.invite.expires) declineInvite(true);
+    var act = DUEL.active;
+    if (!act) { duelEcology(); return; }
+    var R = gameR(), H = gameH();
+    if (!R || !H) { abortDuel('gone'); return; }
+    var bot = duelBot();
+    /* deaths first: heroDeath teleports to town, which would otherwise
+       read as leaving the field */
+    if (act.heroDeadSeen || R.life <= 0) { settleDuel(false, 'heroDead'); return; }
+    if (bot && (bot.hp <= 0 || bot.removed)) { settleDuel(true, 'kill'); return; }
+    if (!bot) { abortDuel('gone'); return; }
+    /* boss đồ-sát zone appearing mid-duel: bang-chiến supreme, abort */
+    if (bossZoneNearHero()) { abortDuel('boss'); return; }
+    /* leaving the field (town/TK/arena/CTC/phó bản/zone change) = surrender */
+    if (zoneKey() !== act.zoneKey || R.town || R.tkBattle || R.tk ||
+        R.arenaMatch || R.tyvo || R.dautruong || R.ctcBattle ||
+        R.dg || R.tower || R.tower2 || R.phBattle || R.guildBase) {
+      settleDuel(false, 'leave');
+      return;
+    }
+    if (now > act.deadline) { abortDuel('timeout'); return; }
+    duelStandDown(bot);
+    bot.fleeing = false; // arena convention: the duelist does not flee
+    if (act.phase === 'countdown') {
+      bot.hostile = false;
+      bot.pkMode = 0;
+      bot.target = null;
+      if (now >= act.startAt) {
+        act.phase = 'fight';
+        bot.hostile = true;
+        bot.pkMode = 1;
+        bot.target = { type: 'hero', ent: H, x: H.x, y: H.y };
+        toast('⚔️ ĐÁNH!');
+      }
+    } else {
+      if (!bot.fleeing) {
+        bot.hostile = true;
+        bot.pkMode = 1;
+        if (!bot.target || bot.target.type !== 'hero') {
+          bot.target = { type: 'hero', ent: H, x: H.x, y: H.y };
+        }
+      }
+      /* keep the hero's Đồ Sát lock on the duelist */
+      var S = gameS();
+      if (S && S.pkMode !== 1) S.pkMode = 1;
+      if (!R.pkTarget || R.pkTarget.hp <= 0) R.pkTarget = bot;
+    }
+    updateDuelPill();
+  }
+  /* invite ecology: one invite per 8-12 min at most, field-safe only */
+  function duelEcology() {
+    var now = Date.now();
+    if (!inWorld()) { DUEL.worldSince = 0; return; }
+    if (!DUEL.worldSince) DUEL.worldSince = now;
+    if (now < DUEL.ecoNextAt) return;
+    DUEL.ecoNextAt = now + 20000 + Math.random() * 20000;
+    if (DUEL.invite || DUEL.active || DUEL.listOpen) return;
+    if (now - DUEL.worldSince < 4 * 60 * 1000) return; // settle in first
+    var st = duelState(); if (!st) return;
+    if (st.nextInviteAt && st.nextInviteAt > now) return;
+    if (duelBlockReason() || duelModalOpen()) return;
+    if (Math.random() > 0.5) return;
+    var e = pickChallenger();
+    if (e) showInvite(e, 'eco');
+  }
+  window.__duel = {
+    state: function () {
+      var st = duelState();
+      return {
+        invite: DUEL.invite ? { id: DUEL.invite.id, src: DUEL.invite.src,
+          expiresIn: Math.max(0, DUEL.invite.expires - Date.now()) } : null,
+        active: DUEL.active ? { id: DUEL.active.id, name: DUEL.active.name,
+          phase: DUEL.active.phase, src: DUEL.active.src } : null,
+        block: duelBlockReason(),
+        modal: duelModalOpen(),
+        w: st ? st.w : 0, l: st ? st.l : 0,
+        nextInviteIn: st && st.nextInviteAt ? Math.max(0, st.nextInviteAt - Date.now()) : 0,
+        lastResult: st ? st.lastResult : null
+      };
+    },
+    inviteNow: function (id) {
+      if (DUEL.invite || DUEL.active) return null;
+      var e = id ? entryByIdB(id) : pickChallenger();
+      return e ? showInvite(e, 'force') : null;
+    },
+    accept: acceptInvite,
+    decline: function () { return declineInvite(false); },
+    challenge: challengeEntry,
+    openList: openDuelList,
+    surrender: surrenderDuel,
+    chatInvite: chatInvite,
+    candidates: function () {
+      return duelListRows().map(function (row) {
+        return { id: row.e.id, name: row.e.name, near: row.near,
+          trait: duelTrait(row.e), off: row.e.off || 0, lvl: row.e.lvl || 1,
+          guild: duelGuildName(row.e), sect: sectName36(row.e.fac),
+          lc: botLC(row.e), arenaR: row.e.arenaR };
+      });
+    },
+    _tick: duelTick,
+    _forceDeadline: function () { if (DUEL.active) DUEL.active.deadline = Date.now() - 1; },
+    _eco: function () { DUEL.ecoNextAt = 0; DUEL.worldSince = Date.now() - 10 * 60 * 1000; duelEcology(); }
+  };
+
+  /* social.js flame-war targeting reads this (prefer warring pairs,
+     then different-camp pairs) */
+  window.__guildWarInfo = function () {
+    try {
+      var st = pbState();
+      var pairs = [];
+      if (st) st.wars.forEach(function (w) {
+        if (w.until > Date.now()) pairs.push([w.a, w.b]);
+      });
+      var camps = {};
+      allGuildIds().forEach(function (gid) { camps[gid] = campForGuild(gid); });
+      return { pairs: pairs, heroKey: heroGuildKey(), camps: camps, heroCamp: heroCamp() };
+    } catch (e) { return null; }
+  };
 
   /* ---------------- panel (official style) ---------------- */
   var panelOpen = false;
@@ -1095,6 +3061,25 @@
 .ghRivalsel button{flex:1 1 180px;min-width:160px;font-size:11.5px;padding:6px 6px}\
 #ghMsg{text-align:center;min-height:18px;color:#9fe08a;font-size:13px;margin-top:6px}\
 .ghNote{color:#94a3b8;font-size:12px;margin:3px 0;line-height:1.45}\
+.ghGsHead{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}\
+.ghGsBar{flex:1;min-width:180px;height:10px;background:#1c2b33;border:1px solid #3c5f68;border-radius:5px;overflow:hidden}\
+.ghGsBar i{display:block;height:100%;background:linear-gradient(90deg,#d99a00,#ffd24a)}\
+.ghGsGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}\
+.ghGsCard{display:flex;gap:9px;align-items:center;background:rgba(10,20,26,.65);border:1px solid #334e5a;border-radius:7px;padding:7px 10px;min-width:0}\
+.ghGsCard.lock{opacity:.55}\
+.ghGsIco{width:38px;height:38px;flex-shrink:0;border:1px solid #3c5f68;border-radius:6px;background:rgba(5,12,15,.8);display:flex;align-items:center;justify-content:center;font-size:20px}\
+.ghGsMain{flex:1;min-width:0}\
+.ghGsName{font-weight:800;color:#f1f5f9;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\
+.ghGsName .lv{color:#7dd3fc;font-size:11.5px}\
+.ghGsPips{letter-spacing:2px;color:#ffd24a;font-size:9px;line-height:1.2}\
+.ghGsPips .off{color:#475569}\
+.ghGsEff{font-size:11.5px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\
+.ghGsEff b{color:#4ade80}\
+.ghGsSide{text-align:right;flex-shrink:0}\
+.ghGsCost{color:#7dd3fc;font-weight:700;font-size:12px;margin-bottom:3px;white-space:nowrap}\
+.ghGsMax{color:#ffd24a;font-weight:900;font-size:13px;white-space:nowrap}\
+.ghGsFoot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:9px;flex-wrap:wrap;font-size:12px}\
+@media (max-width:640px){.ghGsGrid{grid-template-columns:minmax(0,1fr)}}\
 @media (max-width:640px){.ghOv{flex-direction:column}.ghOvL{width:100%}.ghRoster{grid-template-columns:minmax(0,1fr)}}\
 ';
   function buildUI() {
@@ -1118,7 +3103,7 @@
   }
   function openPanel() {
     buildUI();
-    try { v36Migrate(); ensureRoles(); } catch (e) {}
+    try { v36Migrate(); ensureRoles(); gsMigrate(); gsInstallHooks(); } catch (e) {}
     panelOpen = true;
     var p = document.getElementById('ghPanel');
     if (p) p.style.display = 'flex';
@@ -1318,7 +3303,9 @@
       ' · LC ' + fmtLC(botLC(e)) + ' · Cường hóa +' + plusTot +
       ' · Kinh mạch ' + (e.km || 0) + ' · Ấn tầng ' + ((e.an && e.an.tier) || 1) +
       ' · Ngựa Lv' + (e.horseLv || 0) + ' · Pet Lv' + (e.petLv || 0) + ' · Cánh Lv' + (e.wingLv || 0) +
-      ' · ' + esc(botLoc(e, activeBotIds())) + '</div></div>';
+      ' · ' + esc(botLoc(e, activeBotIds())) +
+      (window.__gear && typeof e.gearTier === 'number' ? ' · Trang bị ' + esc(window.__gear.gearNameForSteps(e.gearTier)) : '') +
+      '</div></div>';
   }
   function mineHtml(S, actIds) {
     var G = S.guild;
@@ -1374,25 +3361,116 @@
     }
     return h;
   }
+
+  var GS_UI_ORDER = ['dmg', 'hp', 'def', 'res', 'regen', 'speed', 'luck', 'exp', 'gold', 'boss'];
+  function gsFmtVal(v, unit) {
+    var s = (Math.round(v * 10) / 10).toString().replace('.', ',');
+    return '+' + s + unit;
+  }
+  function skillsHtml(S) {
+    var G = S.guild;
+    if (!G) return overviewHtml(S, activeBotIds());
+    var key = gsHeroKey();
+    var state = gsState(key, true);
+    var personal = gsPersonalHero();
+    var mates = guildMates();
+    /* hero contribution rank inside the guild */
+    var totals = mates.map(function (e) { return (e.contrib && e.contrib.total) || 0; });
+    totals.push(personal.total || 0);
+    var rank = 1 + totals.filter(function (t) { return t > (personal.total || 0); }).length;
+    var glvl = state.glvl || 1;
+    var nextThresh = glvl >= 10 ? null : GS_THRESH[glvl + 1];
+    var prevThresh = GS_THRESH[glvl] || 0;
+    var pct = nextThresh ? Math.max(0, Math.min(100, ((state.gxp || 0) - prevThresh) / (nextThresh - prevThresh) * 100)) : 100;
+    var canSpend = !!G.own;
+    var h = '<div class="ghGsHead"><div><b style="color:#ffd24a;font-size:14px">⚔️ ' + esc(G.name) + '</b>' +
+      '<span style="margin-left:6px">' + campPill(heroCamp(), true) + '</span>' +
+      '<div class="ghDim" style="font-size:11.5px">Cấp Bang <b style="color:#7dd3fc">' + glvl + '</b></div></div>' +
+      '<div style="flex:1;min-width:200px"><div class="ghGsBar"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
+      '<div class="ghDim" style="font-size:11px;display:flex;justify-content:space-between"><span>Cống hiến: <b style="color:#e2e8f0">' + fmt(state.gxp || 0) + '</b></span>' +
+      '<span>' + (nextThresh ? 'Cấp ' + (glvl + 1) + ': ' + fmt(nextThresh) : 'Cấp Bang tối đa') + '</span></div></div>' +
+      '<div style="text-align:right"><div style="color:#7dd3fc;font-weight:800;font-size:14px">◆ ' + fmt(state.fund || 0) + '</div>' +
+      '<div class="ghDim" style="font-size:11px">Quỹ bang (điểm)</div></div>' +
+      '<div style="text-align:right"><div style="color:#ffd24a;font-weight:800;font-size:14px">' + fmt(personal.total || 0) + '</div>' +
+      '<div class="ghDim" style="font-size:11px">Cống hiến của bạn · Hạng ' + rank + '</div></div></div>';
+    h += '<div class="ghGsGrid">';
+    GS_UI_ORDER.forEach(function (k) {
+      var def = gsSkill(k);
+      var lv = (state.skills && state.skills[k]) || 0;
+      var locked = glvl < def.unlock;
+      var maxed = lv >= 10;
+      var cost = maxed ? null : GS_COST[lv];
+      var pips = '';
+      for (var i = 0; i < 10; i++) pips += i < lv ? '▰' : '<span class="off">▰</span>';
+      var eff = esc(def.label) + ' <b>' + gsFmtVal(def.per * lv, def.unit) + '</b>' +
+        (!maxed && !locked ? ' → <b>' + gsFmtVal(def.per * (lv + 1), def.unit) + '</b>' : '');
+      var side;
+      if (locked) side = '<div class="ghDim" style="font-size:11.5px;white-space:nowrap">🔒 Cấp Bang ' + def.unlock + '</div>';
+      else if (maxed) side = '<div class="ghGsMax">★ MAX</div>';
+      else side = '<div class="ghGsCost">◆ ' + fmt(cost) + '</div>' +
+        '<button class="ghBtn sm on" data-act="gsUpgrade" data-k="' + k + '"' +
+        (canSpend && (state.fund || 0) >= cost ? '' : ' disabled') + '>Nâng</button>';
+      h += '<div class="ghGsCard' + (locked ? ' lock' : '') + '"><div class="ghGsIco">' + def.icon + '</div>' +
+        '<div class="ghGsMain"><div class="ghGsName">' + esc(def.n) + ' <span class="lv">Cấp ' + lv + '/10</span></div>' +
+        '<div class="ghGsPips">' + pips + '</div><div class="ghGsEff">' + eff + '</div></div>' +
+        '<div class="ghGsSide">' + side + '</div></div>';
+    });
+    h += '</div>';
+    /* footer: top contributors + donate */
+    var rows = mates.map(function (e) { return { name: e.name, total: (e.contrib && e.contrib.total) || 0 }; });
+    rows.push({ name: S.name, total: personal.total || 0, hero: true });
+    rows.sort(function (a, b) { return b.total - a.total; });
+    var top = rows.slice(0, 3).map(function (r, i) {
+      return (i === 0 ? '👑 ' : '') + '<b style="color:' + (r.hero ? '#ffd24a' : '#e2e8f0') + '">' + esc(r.name) + '</b> ' + fmt(r.total);
+    }).join(' · ');
+    h += '<div class="ghGsFoot"><span>🏆 Cống hiến cao nhất: ' + top + '</span>' +
+      '<span style="display:flex;gap:6px;align-items:center"><span class="ghDim">Nâng kỹ năng: Bang Chủ / Phó</span>' +
+      '<button class="ghBtn sm" data-act="gsDonate">Đóng 100.000 lượng → +10 điểm</button></span></div>';
+    return h;
+  }
   function rivalsHtml(S, actIds) {
     var ids = allGuildIds().filter(function (gid) { return !(S.guild && !S.guild.own && S.guild.gid === gid); });
     if (!ids.length) return '<div class="ghNote">Giang hồ chưa có bang đối thủ nào.</div>';
     if (rivalGid === null || ids.indexOf(rivalGid) < 0) rivalGid = ids[0];
     var h = '<div class="ghRivalsel">' + ids.map(function (gid) {
       var c = campOf(campForGuild(gid));
+      var hkS = heroGuildKey();
+      var wMark = hkS && warBetween(hkS, 'g' + gid) ? ' 🔥' : '';
       return '<button class="ghBtn' + (gid === rivalGid ? ' on' : '') + '" data-act="viewRival" data-gid="' + gid + '">' +
-        '⚔️ ' + esc(guildName(gid)) + ' ' + (c ? c.icon + ' ' + c.short : '') + ' · ' + botGuildMembers(gid).length + '/' + GUILD_CAP + '</button>';
+        '⚔️ ' + esc(guildName(gid)) + wMark + ' ' + (c ? c.icon + ' ' + c.short : '') + ' · ' + botGuildMembers(gid).length + '/' + GUILD_CAP + '</button>';
     }).join('') + '</div>';
     var ms = botGuildMembers(rivalGid), lead = botGuildLeader(rivalGid);
-    var warPill = warOn() && heroCamp() && campForGuild(rivalGid) !== heroCamp()
+    var hkB = heroGuildKey();
+    var atWar = !!(hkB && warBetween(hkB, 'g' + rivalGid));
+    var warPill = atWar
       ? '<span class="ghPill" style="color:#f87171;border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.14)">⚔️ Đang tuyên chiến</span>' : '';
+    var rvReason = revengeBlockReason(rivalGid);
+    var rvCd = pbState() && pbState().revengeCd[rivalGid];
+    var rvLabel = '⚔️ Báo Thù';
+    if (RV.active && RV.active.gid === rivalGid) {
+      var rvLeft = Math.max(0, Math.ceil((RV.active.deadline - Date.now()) / 1000));
+      rvLabel = '⚔️ Đang báo thù · ' + Math.floor(rvLeft / 60) + ':' + ('0' + (rvLeft % 60)).slice(-2);
+    } else if (rvCd && rvCd > Date.now()) {
+      var cdS = Math.ceil((rvCd - Date.now()) / 1000);
+      rvLabel = '⚔️ Báo Thù · ' + Math.floor(cdS / 60) + ':' + ('0' + (cdS % 60)).slice(-2);
+    }
+    var actBar = '<div class="ghActbar" style="margin:0 0 8px">' +
+      '<button class="ghBtn red" data-act="revenge" data-gid="' + rivalGid + '"' +
+      (rvReason ? ' disabled' : '') + '>' + rvLabel + '</button>' +
+      (atWar
+        ? '<button class="ghBtn" data-act="warPeace" data-gid="' + rivalGid + '">🕊️ Hòa Giải · ' + fmt(WAR_PEACE_COST) + '</button>'
+        : '<button class="ghBtn red" data-act="warDeclare" data-gid="' + rivalGid + '"' +
+          (hkB && hkB !== 'g' + rivalGid ? '' : ' disabled') + '>⚔️ Tuyên Chiến</button>') +
+      (rvReason && !(RV.active && RV.active.gid === rivalGid)
+        ? '<span class="ghDim" style="font-size:11.5px">' + esc(rvReason) + '</span>' : '') +
+      '</div>';
     var r = rosterHtml(ms, actIds, false, false);
     h += '<div class="ghRhead"><div><b style="color:#ffd24a;font-size:14px">⚔️ ' + esc(guildName(rivalGid)) + '</b>' +
       '<span style="margin-left:6px">' + campPill(campForGuild(rivalGid), true) + '</span> ' + warPill + '</div>' +
       '<div class="ghDim" style="font-size:11.5px">Bang Chủ: <b style="color:#fff">' + esc(lead ? lead.name : '?') + '</b>' +
       ' · Quân số <b style="color:#7dd3fc">' + ms.length + '/' + GUILD_CAP + '</b> · Online: <b style="color:#4ade80">' + guildOnlineCount(ms) + '</b>' +
       ' · Tổng lực chiến: <b style="color:#fbbf24">' + fmtLC(guildTotalLC(ms, false)) + '</b></div></div>' +
-      filtersHtml() + r.html;
+      actBar + filtersHtml() + r.html;
     return h;
   }
   var lastSig = '';
@@ -1405,7 +3483,12 @@
         hm: heroMembers().length,
         roles: entries().map(function (e) { return (e.grole || '') + (e.groleManual ? '!' : ''); }).join(','),
         sizes: allGuildIds().map(function (g) { return botGuildMembers(g).length; }),
-        boss: !!GB.ent, armed: Date.now() < disbandArmedUntil, gold: S.gold || 0
+        boss: !!GB.ent, armed: Date.now() < disbandArmedUntil, gold: S.gold || 0,
+        gs: S.guildSkill ? JSON.stringify(S.guildSkill) : '', gc: S.guildContrib ? S.guildContrib.total : 0,
+        pb: S.guildPhaseB ? JSON.stringify(S.guildPhaseB.wars || []) : '',
+        rv: RV.active ? RV.active.gid + ':' + Math.ceil((RV.active.deadline - Date.now()) / 1000) : '',
+        rvCd: (S.guildPhaseB && S.guildPhaseB.revengeCd && rivalGid !== null && S.guildPhaseB.revengeCd[rivalGid])
+          ? Math.ceil((S.guildPhaseB.revengeCd[rivalGid] - Date.now()) / 5000) : 0
       });
     } catch (e) { return ''; }
   }
@@ -1422,16 +3505,18 @@
     var oldVal = oldInp ? oldInp.value : null;
     var oldFocus = oldInp && document.activeElement === oldInp;
     var G = S.guild;
-    if (!G && uiTab === 'mine') uiTab = 'ov';
+    if (!G && (uiTab === 'mine' || uiTab === 'skills')) uiTab = 'ov';
     var actIds = activeBotIds();
     var tabs = '<div class="ghTabs">' +
       '<button class="' + (uiTab === 'ov' ? 'on' : '') + '" data-act="tab" data-tab="ov">Tổng Quan &amp; Phe</button>' +
       (G ? '<button class="' + (uiTab === 'mine' ? 'on' : '') + '" data-act="tab" data-tab="mine">Bang Mình (' + (guildMates().length + 1) + '/' + GUILD_CAP + ')</button>' : '') +
-      '<button class="' + (uiTab === 'rivals' ? 'on' : '') + '" data-act="tab" data-tab="rivals">Bang Đối Thủ</button></div>';
+      '<button class="' + (uiTab === 'rivals' ? 'on' : '') + '" data-act="tab" data-tab="rivals">Bang Đối Thủ</button>' +
+      (G ? '<button class="' + (uiTab === 'skills' ? 'on' : '') + '" data-act="tab" data-tab="skills">📜 Kỹ Năng Bang</button>' : '') + '</div>';
     var h = '<div class="ghTitle"><h3>🏰 Bang Hội</h3>' +
       '<span class="gold">🪙 ' + fmt(S.gold || 0) + ' lượng</span>' +
       '<button id="ghClose" data-act="close">✕</button></div>' + tabs;
-    if (uiTab === 'mine') h += mineHtml(S, actIds);
+    if (uiTab === 'skills') h += skillsHtml(S);
+    else if (uiTab === 'mine') h += mineHtml(S, actIds);
     else if (uiTab === 'rivals') h += rivalsHtml(S, actIds);
     else h += overviewHtml(S, actIds);
     body.innerHTML = h;
@@ -1547,6 +3632,26 @@
         panelMsg('Chạm lần nữa để giải tán thật — các thành viên sẽ rời bang.');
       }
       renderPanel(true);
+    } else if (act === 'gsUpgrade') {
+      var errG = gsHeroUpgrade(btn.getAttribute('data-k'));
+      panelMsg(errG || '');
+      renderPanel(true);
+    } else if (act === 'gsDonate') {
+      var errD = gsDonate();
+      panelMsg(errD || '');
+      renderPanel(true);
+    } else if (act === 'revenge') {
+      var errR = heroSummonRevenge(+btn.getAttribute('data-gid'));
+      if (errR) { panelMsg(errR); renderPanel(true); }
+      else closePanel();
+    } else if (act === 'warDeclare') {
+      var errW = heroDeclareWar(+btn.getAttribute('data-gid'));
+      panelMsg(errW || '');
+      renderPanel(true);
+    } else if (act === 'warPeace') {
+      var errP = heroPeaceWar(+btn.getAttribute('data-gid'));
+      panelMsg(errP || '');
+      renderPanel(true);
     } else if (act === 'summon') {
       var err3 = summonBoss();
       if (err3) { panelMsg(err3); renderPanel(true); }
@@ -1617,6 +3722,7 @@
     if (panelOpen) { try { renderPanel(); } catch (e) {} }
   }, 1000);
   setInterval(function () { try { bossTick(); } catch (e) {} }, 400);
+  setInterval(function () { try { pbTick(); } catch (e) {} }, 250);
 
   /* ---------------- debug hooks (harness) ---------------- */
   window.__guild = {
@@ -1668,9 +3774,992 @@
     ensureRoles: ensureRoles,
     warOn: warOn,
     tab: function (t) { uiTab = t; renderPanel(true); },
+    gsState: function (key) { return gsState(key === undefined ? gsHeroKey() : key, false); },
+    gsBuffsHero: gsBuffsHero,
+    gsBuffsForEntry: gsBuffsForEntry,
+    gsEarnHero: gsEarnHero,
+    gsEarnEntry: gsEarnEntry,
+    gsUpgrade: gsHeroUpgrade,
+    gsDonate: gsDonate,
+    gsMigrate: gsMigrate,
+    gsAutoUpgrade: gsAutoUpgrade,
     select: function (id) { selId = id; renderPanel(true); },
     openPanel: openPanel,
     _bossTick: bossTick,
-    gb: GB
+    gb: GB,
+    revenge: heroSummonRevenge,
+    revengeBlock: revengeBlockReason,
+    declareWar: heroDeclareWar,
+    peaceWar: heroPeaceWar,
+    warBetween: function (gid) { return warBetween(heroGuildKey(), 'g' + gid); },
+    pbState: pbState,
+    pbTick: pbTick,
+    pbEcology: function () { pbEcoNextAt = 0; pbEcology(); },
+    addHostility: addHostility,
+    addGrudge: addGrudge,
+    rv: RV
   };
+})();
+
+/* =====================================================================
+   Võ Lâm Idle MOD — TRỤC TRANG BỊ / ẤN 120–180 (Part 5, payload 1.4.132)
+   Design: ~/workspace/reup_check/DESIGN_GEAR_120_180.md (Thanh duyệt
+   đem về, gộp một gói chung; mặc định: nhịp ~1 tuần/bậc cả bộ, Đằng
+   Long bậc +0,8%/bậc trần +5,6%, icon ấn/mảnh nhuộm màu tái dùng,
+   Tinh Sương ngoài chuỗi).
+
+   - Chuỗi 7 bậc Huyền Viên 120 → Tử Mãng 130 → Kim Ô 140 → Bạch Hổ
+     150 → Xích Lân 160 → Minh Phượng 170 → Đằng Long 180, bảng chuỗi
+     SINH TỪ DỮ LIỆU lúc chạy (JX.sets.gold: họ + req[39]=phái +
+     thứ tự nhóm = nhánh; audit trong PART5 record). Phái mới
+     Tiêu Dao/Dương Môn/Toàn Chân không có họ bậc trong dữ liệu →
+     không có chuỗi (không bịa dòng), bot phái đó vẫn có bậc trục.
+   - Hai đường: Hoàng Kim không đòi cường hóa; Bạch Kim đòi plv ≥ 10.
+     Kế thừa: mọi trường đầu tư của món cũ (enh, plv, pv*, mf sàn,
+     khảm Văn Cương/Tinh Chùy — bất kể tên trường) mang sang món mới;
+     dòng mag/ext giữ sàn giá trị cũ theo attr. Trừ vật liệu SAU khi
+     món đích tạo thành công; túi đầy/thiếu phôi chặn trước khi trừ.
+     Đang mặc mà chưa đủ cấp bậc đích (và itemWearable của game cũng
+     không cho mặc — unlock-all thắng qua chính luật mặc của game)
+     → món mới vào hành trang.
+   - Đằng Long bậc 0→7 tại chỗ (it.dlTier, vắng = 0): +0,8% sát
+     thương +0,8% sinh lực theo bậc trung bình 10 món đang mặc,
+     qua calc wrapper như kỹ năng bang; __gsRawCalc (neo bot) bỏ qua
+     → sức mạnh trục KHÔNG nằm trong mốc neo, bot cộng bậc của chính
+     nó sau neo (không ăn hai lần).
+   - Ấn an_120..an_180 + mảnh sh_<bậc>_<ô> (70) trong S.mats.misc;
+     gộp ấn 3→1; mảnh chế nhảy cóc (cần phôi Hoàng Kim cùng ô) +
+     phân giải → ấn; shop Quân Công 240/ấn, 600/mảnh; GM cấp được
+     (lenhbai.js). Rơi từ Gold/World/boss bang/CTC/TK/tháp/quái —
+     pool bang thắng chia thành viên có mặt (bot nhận vào sim).
+   - Bot leo trục thật: entry.gearTier (0 = bộ gốc, 1..7 = bậc chuỗi,
+     8..14 = Đằng Long bậc 1..7) cụm quanh bậc của Thanh, leo bằng
+     purse + ấn sim; họ bộ đổi nhìn thấy trên người + Xem trang bị.
+   - UI: 2 tab Nâng Bậc / Mảnh Boss trong Thợ Rèn (epModal), chỉ nhãn
+     + số. Save cũ: trường mới vắng = 0, không migration.
+   ===================================================================== */
+(function () {
+  'use strict';
+
+  var TIERS = [120, 130, 140, 150, 160, 170, 180];
+  var FAMS = ['Huyền Viên', 'Tử Mãng', 'Kim Ô', 'Bạch Hổ', 'Xích Lân', 'Minh Phượng', 'Đằng Long'];
+  var FAM_COL = ['#a7f3d0', '#c4b5fd', '#fbbf24', '#e2e8f0', '#f87171', '#f0abfc', '#ffd24a'];
+  var SEAL_N = ['Huyền Viên Ấn', 'Tử Mãng Ấn', 'Kim Ô Ấn', 'Bạch Hổ Ấn', 'Xích Lân Ấn', 'Minh Phượng Ấn', 'Đằng Long Ấn'];
+  /* kinh tế MOD (design §4): mỗi món mỗi bậc; HK vàng = 60% BK */
+  var COST = [
+    { seal: 3,  shard: 3,  gold: 100000,  ht: 7,  mys: 1, mysHk: 0, disasm: 2 },
+    { seal: 3,  shard: 4,  gold: 150000,  ht: 7,  mys: 1, mysHk: 0, disasm: 2 },
+    { seal: 4,  shard: 5,  gold: 220000,  ht: 8,  mys: 2, mysHk: 0, disasm: 2 },
+    { seal: 5,  shard: 6,  gold: 320000,  ht: 8,  mys: 2, mysHk: 1, disasm: 3 },
+    { seal: 6,  shard: 8,  gold: 450000,  ht: 9,  mys: 3, mysHk: 1, disasm: 3 },
+    { seal: 8,  shard: 10, gold: 650000,  ht: 9,  mys: 4, mysHk: 2, disasm: 3 },
+    { seal: 10, shard: 12, gold: 1000000, ht: 10, mys: 5, mysHk: 3, disasm: 4 }
+  ];
+  var DL_PER = 0.008, DL_MAX = 7;
+  var SLOT_OF_D = { 0: 'weapon', 1: 'weapon', 2: 'armor', 3: 'ring', 4: 'amulet', 5: 'boot', 6: 'belt', 7: 'helm', 8: 'cuff', 9: 'pendant' };
+  var SHARD_SLOTS = ['weapon', 'armor', 'helm', 'belt', 'boot', 'cuff', 'amulet', 'ring1', 'ring2', 'pendant'];
+  var SHARD_SLOT_N = { weapon: 'Vũ Khí', armor: 'Y Phục', helm: 'Quán', belt: 'Yêu Đái', boot: 'Hài', cuff: 'Hộ Uyển', amulet: 'Hạng Liên', ring1: 'Nhẫn Trên', ring2: 'Nhẫn Dưới', pendant: 'Hương Nang' };
+
+  function gameS() { try { if (typeof S !== 'undefined' && S) return S; } catch (e) {} try { return window.S || null; } catch (e) { return null; } }
+  function gameR() { try { if (typeof R !== 'undefined' && R) return R; } catch (e) {} try { return window.R || null; } catch (e) { return null; } }
+  function gameFn(n) { try { if (typeof window[n] === 'function') return window[n]; } catch (e) {} try { var v = eval(n); if (typeof v === 'function') return v; } catch (e) {} return null; }
+  function toast(m) { var t = gameFn('toast'); if (t) { try { t(m); } catch (e) {} } }
+  function saveNow() { var sv = gameFn('save'); if (sv) { try { sv(); } catch (e) {} } }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function fmt(n) { return (Math.floor(Math.abs(n || 0)) + '').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function inWorld() {
+    var S = gameS(); if (!S || !S.name) return false;
+    if (!document.body || !document.body.classList.contains('u20')) return false;
+    function vis(e) { return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0; }
+    return !vis(document.getElementById('csel')) && !vis(document.getElementById('createCharScreen'));
+  }
+  function entries() { var f = gameFn('getAiBotsState'); if (!f) return []; try { return f() || []; } catch (e) { return []; } }
+  function heroFacId() {
+    var S = gameS(); if (!S || !window.JX || !JX.factions) return null;
+    for (var i = 0; i < JX.factions.length; i++) if (JX.factions[i] && JX.factions[i].key === S.fac) return JX.factions[i].id;
+    return null;
+  }
+  function facIdOfKey(key) {
+    if (!window.JX || !JX.factions) return null;
+    for (var i = 0; i < JX.factions.length; i++) if (JX.factions[i] && JX.factions[i].key === key) return JX.factions[i].id;
+    return null;
+  }
+
+  /* ---------- materials (S.mats.misc, save-safe: absent = 0) ---------- */
+  /* S.mats trực tiếp (không qua matHave/matAdd của game): store mats()
+     của game đồng bộ từ S.mats khi save, đọc/ghi thẳng S.mats là
+     nguồn bền duy nhất cho khóa mới + chi phí trục; saveNow sau mỗi
+     giao dịch đồng bộ ngược cho UI gốc. */
+  function matsStore(sub) { var S = gameS(); if (!S) return null; if (!S.mats) S.mats = {}; if (!S.mats[sub]) S.mats[sub] = {}; return S.mats[sub]; }
+  function matHave(k) { var m = matsStore('misc'); return (m && m[k]) | 0; }
+  function matAdd(k, n) { var m = matsStore('misc'); if (m) m[k] = Math.max(0, (m[k] | 0) + n); }
+  function htHave(lv) { var m = matsStore('ht'); return (m && m[lv]) | 0; }
+  function htAdd(lv, n) { var m = matsStore('ht'); if (m) m[lv] = Math.max(0, (m[lv] | 0) + n); }
+  function sealKey(i) { return 'an_' + TIERS[i]; }
+  function shardKey(i, slot) { return 'sh_' + TIERS[i] + '_' + slot; }
+  function registerMiscNames() {
+    try {
+      var m = eval('MISC_N'); if (!m || typeof m !== 'object') return;
+      for (var i = 0; i < 7; i++) {
+        m[sealKey(i)] = SEAL_N[i] + ' ' + TIERS[i];
+        for (var j = 0; j < SHARD_SLOTS.length; j++) m[shardKey(i, SHARD_SLOTS[j])] = 'Mảnh ' + FAMS[i] + ' · ' + SHARD_SLOT_N[SHARD_SLOTS[j]];
+      }
+    } catch (e) {}
+  }
+
+  /* ---------- chain table generated from data ---------- */
+  var CHAIN = null; /* {grpInfo:{grp:{fac,tier,branch}}, byFac:{fac:{branches:[[grp x7]..], entry:[grp..]}}, rowsByGrp:{grp:[rows dedup]}} */
+  function reqPair(r, id) { var q = r.req || []; for (var i = 0; i < q.length; i++) if (q[i] && q[i][0] === id) return q[i][1]; return null; }
+  function buildChain() {
+    if (CHAIN) return CHAIN;
+    if (!window.JX || !JX.sets || !JX.sets.gold || !JX.sets.gold.length) return null;
+    var gold = JX.sets.gold;
+    var byGrp = {};
+    gold.forEach(function (r) { if (r && typeof r.grp === 'number') (byGrp[r.grp] = byGrp[r.grp] || []).push(r); });
+    var grpInfo = {}, byFac = {};
+    function facRec(fid) { if (!byFac[fid]) byFac[fid] = { famGrps: [[], [], [], [], [], [], []], entry: [] }; return byFac[fid]; }
+    Object.keys(byGrp).forEach(function (gk) {
+      var grp = +gk, rows = byGrp[grp];
+      var fid = reqPair(rows[0], 39), rlvl = reqPair(rows[0], 36) || 0;
+      if (fid === null || fid === undefined || fid < 0) return;
+      var name0 = String(rows[0].n || '').replace(/^(\[[^\]]*\]\s*)+/, '');
+      var famIdx = -1;
+      for (var i = 0; i < FAMS.length; i++) if (name0.indexOf(FAMS[i]) === 0) { famIdx = i; break; }
+      if (name0.indexOf('Tinh Sương') === 0) return; /* ngoài chuỗi */
+      if (famIdx >= 0) {
+        /* Hoa Sơn (fac 10) ghi req đúng bậc; phái khác ghi 120 cho mọi họ
+           (Đằng Long 180). Nhóm họ lạ (Minh Phượng 378/379 req120 của
+           Hoa Sơn) bị loại bởi luật req của fac 10. */
+        var ok = (fid === 10) ? (rlvl === TIERS[famIdx] || (famIdx === 6 && rlvl === 170)) : (rlvl === 120 || (famIdx === 6 && rlvl === 180));
+        if (!ok) return;
+        facRec(fid).famGrps[famIdx].push(grp);
+      } else if (rlvl >= 90 && rlvl <= 120) {
+        /* bộ Hoàng Kim gốc của phái (Đồng Cừu/Địch Khái, Thương Lang…) */
+        var ds = {}; rows.forEach(function (r) { ds[r.d] = 1; });
+        if (Object.keys(ds).length >= 5) facRec(fid).entry.push(grp);
+      }
+    });
+    Object.keys(byFac).forEach(function (fk) {
+      var fid = +fk, rec = byFac[fid];
+      rec.famGrps.forEach(function (a) { a.sort(function (x, y) { return x - y; }); });
+      rec.entry.sort(function (x, y) { return x - y; });
+      var nb = 0;
+      rec.famGrps.forEach(function (a) { if (a.length > nb) nb = a.length; });
+      rec.branches = [];
+      for (var b = 0; b < nb; b++) {
+        var br = [];
+        for (var t = 0; t < 7; t++) br.push(rec.famGrps[t][Math.min(b, rec.famGrps[t].length - 1)] || null);
+        rec.branches.push(br);
+        br.forEach(function (grp, t) { if (grp !== null && !grpInfo[grp]) grpInfo[grp] = { fac: fid, tier: t, branch: b }; });
+      }
+      rec.entry.forEach(function (grp, i) {
+        if (!grpInfo[grp] && nb > 0) grpInfo[grp] = { fac: fid, tier: -1, branch: i % nb, entry: true };
+      });
+    });
+    /* dedup rows per grp (Kim Ô–Minh Phượng 20 dòng = 2 bản trùng tên) */
+    var rowsByGrp = {};
+    Object.keys(byGrp).forEach(function (gk) {
+      var seen = {}, out = [];
+      byGrp[gk].slice().sort(function (a, b) { return (a.sid || 0) - (b.sid || 0); }).forEach(function (r) {
+        var k = r.d + '|' + r.n;
+        if (seen[k]) return; seen[k] = 1; out.push(r);
+      });
+      rowsByGrp[gk] = out;
+    });
+    CHAIN = { grpInfo: grpInfo, byFac: byFac, rowsByGrp: rowsByGrp };
+    return CHAIN;
+  }
+  function auditChain() {
+    var c = buildChain(); if (!c) return null;
+    var out = {};
+    Object.keys(c.byFac).forEach(function (fk) {
+      var rec = c.byFac[fk];
+      out[fk] = { branches: rec.branches, entry: rec.entry,
+        slotsOk: rec.branches.map(function (br) { return br.map(function (grp) {
+          if (grp === null) return 0;
+          var ds = {}; (c.rowsByGrp[grp] || []).forEach(function (r) { ds[SLOT_OF_D[r.d]] = 1; });
+          return Object.keys(ds).length;
+        }); }) };
+    });
+    return out;
+  }
+  function itemInfo(it) {
+    if (!it || !it.set || typeof it.set.grp !== 'number') return null;
+    var c = buildChain(); if (!c) return null;
+    return c.grpInfo[it.set.grp] || null;
+  }
+  function pieceSteps(it) { /* 0 gốc, 1..7 bậc chuỗi, 8..14 Đằng Long bậc */
+    var info = itemInfo(it); if (!info) return null;
+    if (info.tier < 0) return 0;
+    if (info.tier === 6) return 7 + Math.min(DL_MAX, Math.max(0, it.dlTier | 0));
+    return info.tier + 1;
+  }
+  function heroSteps() {
+    var S = gameS(); if (!S || !S.eq) return 0;
+    var sum = 0, n = 0;
+    for (var k in S.eq) { var st = pieceSteps(S.eq[k]); if (st !== null && k !== 'horse') { sum += st; n++; } }
+    return n ? sum / n : 0;
+  }
+  function heroDlAvg() {
+    /* bậc trung bình của bộ đang mặc (9 ô đồ bộ + ngựa/mặt nạ ngoài
+       trục; bộ đủ bậc 7 = +5,6% đúng trần thiết kế) */
+    var S = gameS(); if (!S || !S.eq) return 0;
+    var sum = 0, worn = 0;
+    for (var k in S.eq) {
+      var it = S.eq[k]; if (!it || k === 'horse' || k === 'mask') continue;
+      if (it.set) worn++;
+      var info = itemInfo(it);
+      if (info && info.tier === 6) sum += Math.min(DL_MAX, Math.max(0, it.dlTier | 0));
+    }
+    return worn ? sum / Math.min(10, worn) : 0;
+  }
+  function axisF(steps) { return 1 + DL_PER * Math.max(0, Math.min(DL_MAX, (steps || 0) - 7)); }
+  function heroAxisF() { return 1 + DL_PER * heroDlAvg(); }
+  function entryAxisF(e) { return axisF(e && typeof e.gearTier === 'number' ? e.gearTier : 0); }
+
+  /* ---------- row picking / item creation / inheritance ---------- */
+  function ringVariant(it) { return /Hạ Giới/.test(it && it.n || '') ? 'ring2' : 'ring1'; }
+  function shardSlotOf(it) { var s = SLOT_OF_D[it && it.d]; return s === 'ring' ? ringVariant(it) : s; }
+  function pickRow(grp, d, k, variant) {
+    var c = buildChain(); if (!c) return null;
+    var rows = (c.rowsByGrp[grp] || []).filter(function (r) { return SLOT_OF_D[r.d] === SLOT_OF_D[d]; });
+    if (!rows.length) return null;
+    if (SLOT_OF_D[d] === 'ring' && rows.length > 1) {
+      var want = variant === 'ring2' ? /Hạ Giới/ : /Thượng Giới/;
+      var m = rows.filter(function (r) { return want.test(r.n); });
+      if (m.length) return m[0];
+      return variant === 'ring2' ? rows[rows.length - 1] : rows[0];
+    }
+    if (SLOT_OF_D[d] === 'weapon') {
+      var exact = rows.filter(function (r) { return r.d === d && r.k === k; });
+      if (exact.length) return exact[0];
+      var samed = rows.filter(function (r) { return r.d === d; });
+      if (samed.length) return samed[0];
+    }
+    return rows[0];
+  }
+  var IDENTITY = { uid: 1, d: 1, k: 1, n: 1, ic: 1, lvl: 1, s: 1, price: 1, base: 1, req: 1, r: 1, set: 1, mag: 1, ext: 1, dlTier: 1 };
+  function inherit(newIt, oldIt) {
+    /* mọi trường đầu tư mang sang (enh/plv/pv/mf/khảm/Tinh Chùy/lock…) */
+    for (var k in oldIt) {
+      if (IDENTITY[k]) continue;
+      try { newIt[k] = JSON.parse(JSON.stringify(oldIt[k])); } catch (e) { newIt[k] = oldIt[k]; }
+    }
+    /* mf sàn theo món cũ (không tụt) */
+    if (Array.isArray(oldIt.mf) && Array.isArray(newIt.mf)) {
+      for (var i = 0; i < Math.min(oldIt.mf.length, newIt.mf.length); i++)
+        if (typeof oldIt.mf[i] === 'number' && typeof newIt.mf[i] === 'number') newIt.mf[i] = Math.max(newIt.mf[i], oldIt.mf[i] * 0.5);
+    }
+    /* dòng mag/ext: sàn giá trị cũ theo attr — nâng bậc không mất đầu tư */
+    ['mag', 'ext'].forEach(function (field) {
+      if (!Array.isArray(oldIt[field]) || !Array.isArray(newIt[field])) return;
+      oldIt[field].forEach(function (line) {
+        if (!line || !Array.isArray(line.p)) return;
+        for (var j = 0; j < newIt[field].length; j++) {
+          var nl = newIt[field][j];
+          if (nl && nl.a === line.a && Array.isArray(nl.p)) { nl.p[0] = Math.max(nl.p[0] || 0, line.p[0] || 0); return; }
+        }
+      });
+    });
+    return newIt;
+  }
+  function createItem(kind, goldRow, oldIt) {
+    var mk = gameFn('makeSetItem'); if (!mk || !goldRow) return null;
+    var row = goldRow;
+    if (kind === 'platina') {
+      var pres = gameFn('platResult'); if (!pres) return null;
+      row = pres(goldRow.n); if (!row) return null;
+    }
+    var it = null;
+    try { it = mk(kind, row, 10); } catch (e) { return null; }
+    if (!it) return null;
+    if (kind === 'platina') {
+      it.plv = (oldIt && oldIt.plv) || 0; it.pv3 = 1; it.pv4 = 1;
+      var pa = gameFn('platApply'); if (pa) { try { pa(it); } catch (e) {} }
+    }
+    if (oldIt) inherit(it, oldIt);
+    return it;
+  }
+
+  /* ---------- costs ---------- */
+  function costFor(tierIdx, kind) {
+    var c = COST[tierIdx], bk = kind === 'platina';
+    return { seal: c.seal, gold: bk ? c.gold : Math.round(c.gold * 0.6), ht: c.ht, mys: bk ? c.mys : c.mysHk, tier: tierIdx };
+  }
+  function canPay(cost) {
+    var S = gameS(); if (!S) return 'Chưa vào game.';
+    if (matHave(sealKey(cost.tier)) < cost.seal) return 'Thiếu ' + SEAL_N[cost.tier] + ' ' + TIERS[cost.tier] + ' (' + matHave(sealKey(cost.tier)) + '/' + cost.seal + ').';
+    if ((S.gold || 0) < cost.gold) return 'Thiếu vàng (' + fmt(S.gold || 0) + '/' + fmt(cost.gold) + ').';
+    if (htHave(cost.ht) < 1) return 'Thiếu Huyền Thiết cấp ' + cost.ht + '.';
+    if (cost.mys && matHave('mys') < cost.mys) return 'Thiếu Thần Bí Khoáng Thạch (' + matHave('mys') + '/' + cost.mys + ').';
+    return null;
+  }
+  function pay(cost) {
+    var S = gameS();
+    matAdd(sealKey(cost.tier), -cost.seal);
+    S.gold = (S.gold || 0) - cost.gold;
+    htAdd(cost.ht, -1);
+    if (cost.mys) matAdd('mys', -cost.mys);
+  }
+  function invFree() { var S = gameS(); var max = 60; try { if (typeof INV_MAX !== 'undefined') max = INV_MAX; } catch (e) {} return max - ((S && S.inv) || []).length; }
+
+  /* ---------- upgrade one piece (chain or Đằng Long bậc) ---------- */
+  function upgradeTarget(it) {
+    var info = itemInfo(it); if (!info) return null;
+    if (info.tier === 6) {
+      var dl = Math.min(DL_MAX, Math.max(0, it.dlTier | 0));
+      if (dl >= DL_MAX) return { max: true, info: info };
+      return { dl: true, from: dl, to: dl + 1, tier: dl, info: info, label: 'Đằng Long · Bậc ' + dl + ' → ' + (dl + 1) };
+    }
+    var toTier = info.tier + 1; /* entry (-1) → 0 */
+    var c = buildChain(), rec = c.byFac[info.fac];
+    var grp = rec && rec.branches[info.branch] ? rec.branches[info.branch][toTier] : null;
+    if (grp === null || grp === undefined) return null;
+    var row = pickRow(grp, it.d, it.k, ringVariant(it));
+    if (!row) return null;
+    return { dl: false, toTier: toTier, grp: grp, row: row, tier: toTier, info: info, label: row.n };
+  }
+  function upgradePiece(loc) { /* loc {eq:'weapon'} | {inv:idx} — returns null ok | error string */
+    var S = gameS(); if (!S) return 'Chưa vào game.';
+    var it = loc.eq ? (S.eq || {})[loc.eq] : (S.inv || [])[loc.inv];
+    if (!it) return 'Không thấy món đồ.';
+    var tgt = upgradeTarget(it);
+    if (!tgt) return 'Món này không thuộc chuỗi 120–180.';
+    if (tgt.max) return 'Đã bậc tối đa.';
+    var kind = it.set.kind === 'platina' ? 'platina' : 'gold';
+    if (!tgt.dl && kind === 'platina' && (it.plv || 0) < 10) return 'Bạch Kim cần thăng cấp +10 trước (hiện +' + (it.plv || 0) + ').';
+    var cost = costFor(tgt.tier, kind);
+    var err = canPay(cost); if (err) return err;
+    if (tgt.dl) {
+      pay(cost);
+      it.dlTier = tgt.to;
+      saveNow();
+      toast('🐉 ' + it.n + ' · Bậc ' + tgt.to + ' (+' + (DL_PER * heroDlAvg() * 100).toFixed(1).replace('.', ',') + '% cả bộ)');
+      return null;
+    }
+    /* tạo món đích TRƯỚC, trừ vật liệu SAU khi tạo thành công */
+    var newIt = createItem(kind, tgt.row, it);
+    if (!newIt) return 'Không tạo được món bậc ' + TIERS[tgt.toTier] + ' — chưa trừ vật liệu.';
+    var wearable = true;
+    if (loc.eq) {
+      var iw = gameFn('itemWearable');
+      wearable = (S.lvl || 1) >= TIERS[tgt.toTier] || (iw ? !!safeCall(iw, newIt) : false);
+      if (!wearable && invFree() < 1) return 'Hành trang đầy — món bậc ' + TIERS[tgt.toTier] + ' cần ô trống (chưa đủ cấp mặc). Chưa trừ vật liệu.';
+    }
+    pay(cost);
+    if (loc.eq) {
+      if (wearable) S.eq[loc.eq] = newIt;
+      else { delete S.eq[loc.eq]; S.inv.push(newIt); }
+    } else S.inv[loc.inv] = newIt;
+    saveNow();
+    toast('⬆️ ' + newIt.n + (loc.eq && !wearable ? ' (vào hành trang — cần cấp ' + TIERS[tgt.toTier] + ')' : ''));
+    return null;
+  }
+  function safeCall(f, a) { try { return f(a); } catch (e) { return null; } }
+
+  /* ---------- seal merge / shard craft / disasm / shop ---------- */
+  function mergeSeal(tierIdx, times) {
+    if (tierIdx < 0 || tierIdx >= 6) return 'Ấn bậc cao nhất không gộp tiếp được.';
+    var have = matHave(sealKey(tierIdx));
+    var n = Math.min(times || 1, Math.floor(have / 3));
+    if (n < 1) return 'Cần 3 ' + SEAL_N[tierIdx] + ' ' + TIERS[tierIdx] + ' (đang có ' + have + ').';
+    matAdd(sealKey(tierIdx), -3 * n);
+    matAdd(sealKey(tierIdx + 1), n);
+    saveNow();
+    toast('🔮 +' + n + ' ' + SEAL_N[tierIdx + 1] + ' ' + TIERS[tierIdx + 1]);
+    return null;
+  }
+  function findBase(slotKey) { /* phôi Hoàng Kim cùng ô trong túi */
+    var S = gameS(); if (!S || !S.inv) return -1;
+    for (var i = 0; i < S.inv.length; i++) {
+      var it = S.inv[i];
+      if (it && it.set && it.set.kind === 'gold' && shardSlotOf(it) === slotKey) return i;
+    }
+    return -1;
+  }
+  function craftShard(tierIdx, slotKey) {
+    var S = gameS(); if (!S) return 'Chưa vào game.';
+    var fid = heroFacId(), c = buildChain();
+    var rec = c && fid !== null ? c.byFac[fid] : null;
+    if (!rec || !rec.branches.length) return 'Phái này chưa có chuỗi trang bị 120–180 trong dữ liệu.';
+    var need = COST[tierIdx].shard, have = matHave(shardKey(tierIdx, slotKey));
+    if (have < need) return 'Thiếu mảnh (' + have + '/' + need + ').';
+    if ((S.gold || 0) < COST[tierIdx].gold) return 'Thiếu vàng (' + fmt(S.gold || 0) + '/' + fmt(COST[tierIdx].gold) + ').';
+    var baseIdx = findBase(slotKey);
+    if (baseIdx < 0) return 'Cần 1 món Hoàng Kim ' + SHARD_SLOT_N[slotKey] + ' trong hành trang làm phôi.';
+    var base = S.inv[baseIdx];
+    var bInfo = itemInfo(base);
+    var branch = bInfo && bInfo.fac === fid ? bInfo.branch : 0;
+    var grp = rec.branches[Math.min(branch, rec.branches.length - 1)][tierIdx];
+    if (grp === null || grp === undefined) return 'Không có bộ bậc ' + TIERS[tierIdx] + ' cho phái này.';
+    var dGuess = { weapon: 0, armor: 2, helm: 7, belt: 6, boot: 5, cuff: 8, amulet: 4, ring1: 3, ring2: 3, pendant: 9 }[slotKey];
+    var row = pickRow(grp, base.d, base.k, slotKey === 'ring2' ? 'ring2' : 'ring1');
+    if (!row || SLOT_OF_D[row.d] !== SLOT_OF_D[dGuess]) return 'Không tìm được món đích.';
+    var newIt = createItem('gold', row, base);
+    if (!newIt) return 'Không chế được — chưa trừ mảnh/vàng/phôi.';
+    matAdd(shardKey(tierIdx, slotKey), -need);
+    S.gold = (S.gold || 0) - COST[tierIdx].gold;
+    S.inv[baseIdx] = newIt;
+    saveNow();
+    toast('🧩 Chế thành ' + newIt.n);
+    return null;
+  }
+  function disasmShard(tierIdx, slotKey, times) {
+    var have = matHave(shardKey(tierIdx, slotKey));
+    var n = Math.min(times || 1, have);
+    if (n < 1) return 'Không có mảnh này.';
+    matAdd(shardKey(tierIdx, slotKey), -n);
+    matAdd(sealKey(tierIdx), COST[tierIdx].disasm * n);
+    saveNow();
+    toast('♻️ +' + (COST[tierIdx].disasm * n) + ' ' + SEAL_N[tierIdx] + ' ' + TIERS[tierIdx]);
+    return null;
+  }
+  function qcHave() { var S = gameS(); return (S && S.tk && S.tk.pts) | 0; }
+  function qcSpend(n) { var S = gameS(); if (!S) return false; if (!S.tk) S.tk = { pts: 0, totalPts: 0 }; if ((S.tk.pts | 0) < n) return false; S.tk.pts -= n; return true; }
+  function rollTierIdx() {
+    var S = gameS(), lvl = (S && S.lvl) || 120;
+    var cap = Math.max(0, Math.min(6, Math.floor(Math.min(lvl, 180) / 10) - 12));
+    var r = Math.random();
+    if (r < 0.55) return cap;
+    if (r < 0.85) return Math.max(0, cap - 1);
+    return Math.floor(Math.random() * (cap + 1));
+  }
+  function buySealQC() {
+    if (!qcSpend(240)) return 'Thiếu Quân Công (' + fmt(qcHave()) + '/240).';
+    var i = rollTierIdx();
+    matAdd(sealKey(i), 1); saveNow();
+    toast('🔮 +' + SEAL_N[i] + ' ' + TIERS[i] + ' (−240 Quân Công)');
+    return null;
+  }
+  function buyShardQC() {
+    if (!qcSpend(600)) return 'Thiếu Quân Công (' + fmt(qcHave()) + '/600).';
+    var i = rollTierIdx(), slot = SHARD_SLOTS[Math.floor(Math.random() * SHARD_SLOTS.length)];
+    matAdd(shardKey(i, slot), 1); saveNow();
+    toast('🧩 +Mảnh ' + FAMS[i] + ' · ' + SHARD_SLOT_N[slot] + ' (−600 Quân Công)');
+    return null;
+  }
+
+  /* ---------- drops: hero + guild pool split to present mates ---------- */
+  function presentMates() {
+    var R = gameR(), act = {};
+    if (R && R.aiBotsActive) R.aiBotsActive.forEach(function (b) { if (b && !b.removed && b.hp > 0) act[b.id] = 1; });
+    return entries().filter(function (e) { return e && e.hguild && act[e.id]; });
+  }
+  function botSimGrant(list, seals, shards) {
+    list.forEach(function (e) {
+      if (!e.gmats) e.gmats = { seal: 0, shard: 0 };
+      e.gmats.seal = (e.gmats.seal || 0) + seals;
+      e.gmats.shard = (e.gmats.shard || 0) + shards;
+    });
+  }
+  function grantDrop(source, nSeal, nShard, heroGets) {
+    var got = [];
+    if (heroGets !== false) {
+      for (var i = 0; i < nSeal; i++) { var ti = rollTierIdx(); matAdd(sealKey(ti), 1); got.push(SEAL_N[ti] + ' ' + TIERS[ti]); }
+      for (var j = 0; j < nShard; j++) {
+        var tj = rollTierIdx(), slot = SHARD_SLOTS[Math.floor(Math.random() * SHARD_SLOTS.length)];
+        matAdd(shardKey(tj, slot), 1); got.push('Mảnh ' + FAMS[tj] + ' · ' + SHARD_SLOT_N[slot]);
+      }
+      if (got.length) toast('🔮 ' + got.join(' · '));
+    }
+    botSimGrant(presentMates(), nSeal, nShard);
+    saveNow();
+    return got;
+  }
+  function killerGuildKey(ent) {
+    var kf = gameFn('bcKillerFor');
+    if (!kf || !ent) return null;
+    try {
+      var k = kf(ent);
+      if (!k) return null;
+      if (k.kind === 'bot' && k.entry) return k.entry.hguild ? 'hero' : ('g' + k.entry.guild);
+      return 'hero';
+    } catch (e) { return null; }
+  }
+  function bossDrop(ent, nSeal, nShard, source) {
+    var key = killerGuildKey(ent);
+    if (key && key !== 'hero') {
+      /* bang địch thắng: pool của họ, bot địch nhận sim; Thanh không nhận */
+      var mates = entries().filter(function (e) { return e && ('g' + e.guild) === key; });
+      botSimGrant(mates, nSeal, nShard);
+      saveNow();
+      return [];
+    }
+    return grantDrop(source, nSeal, nShard, true);
+  }
+
+  /* ---------- bot climbing ---------- */
+  function botTargetSteps(e) {
+    var hs = heroSteps();
+    var h = 0, nm = (e && e.name) || '';
+    for (var i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) >>> 0;
+    var off = (h % 4 === 0) ? -1 : ((h % 7 === 0) ? 1 : 0); /* ~1/4 thấp hơn, vài bot cao hơn */
+    return Math.max(0, Math.min(14, Math.round(hs) + off));
+  }
+  function stepCost(steps) { /* chi phí leo từ steps → steps+1 (vàng BK + ấn) */
+    var idx = steps < 7 ? steps : steps - 7;
+    if (idx < 0 || idx > 6) return null;
+    return { gold: COST[idx].gold, seal: COST[idx].seal };
+  }
+  function botClimbTick() {
+    if (!inWorld()) return;
+    var list = entries();
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i]; if (!e || !e.id) continue;
+      if (typeof e.gearTier !== 'number') { e.gearTier = botTargetSteps(e); stampEntryGear(e); continue; } /* seed quanh Thanh */
+      var target = botTargetSteps(e);
+      /* tụt quá xa cụm (seed lúc Thanh còn thấp / Thanh nhảy bậc):
+         kéo về sát cụm, bước cuối vẫn phải tự leo bằng purse+ấn */
+      if (target - e.gearTier > 2) { e.gearTier = target - 1; stampEntryGear(e); }
+      if (e.gearTier >= target || e.gearTier >= 14) continue;
+      var cost = stepCost(e.gearTier); if (!cost) continue;
+      if (!e.gmats) e.gmats = { seal: 0, shard: 0 };
+      /* bot đi boss/TK/CTC nhận ấn sim; thiếu thì mua bằng purse như người chơi đổi Quân Công */
+      if (e.gmats.seal < cost.seal && (e.purse || 0) > cost.gold * 3) { e.purse -= 240000; e.gmats.seal += cost.seal; }
+      if (e.gmats.seal >= cost.seal && (e.purse || 0) >= cost.gold) {
+        e.gmats.seal -= cost.seal;
+        e.purse -= cost.gold;
+        e.gearTier += 1;
+        stampEntryGear(e);
+        if (Math.random() < 0.3 && window.__social && window.__social.speak) {
+          try { window.__social.speak(e, 'loot', { ch: 'w', item: gearNameForSteps(e.gearTier), slots: { item: gearNameForSteps(e.gearTier) } }); } catch (err) {}
+        }
+      }
+    }
+  }
+  function gearNameForSteps(steps) {
+    if (steps <= 0) return 'Hoàng Kim';
+    if (steps <= 7) return FAMS[steps - 1] + ' ' + TIERS[steps - 1];
+    return 'Đằng Long · Bậc ' + (steps - 7);
+  }
+  function grpForEntryTier(e) {
+    var fid = facIdOfKey(e.fac), c = buildChain();
+    if (!c || fid === null || !c.byFac[fid] || !c.byFac[fid].branches.length) return null;
+    var steps = typeof e.gearTier === 'number' ? e.gearTier : 0;
+    var tier = Math.max(0, Math.min(6, steps - 1));
+    var br = c.byFac[fid].branches[0];
+    return br[tier];
+  }
+  function stampEntryGear(e) {
+    var steps = typeof e.gearTier === 'number' ? e.gearTier : 0;
+    var grp = grpForEntryTier(e);
+    e.gear = { t: 3, g: grp || (e.gear && e.gear.g) || 0, n: gearNameForSteps(steps), p: Math.max(0, steps - 7) };
+  }
+  function stampBotGear(bot) {
+    var ef = gameFn('botLifeEntry'); if (!ef) return;
+    var e = null; try { e = ef(bot); } catch (err) {}
+    if (!e) return;
+    if (typeof e.gearTier !== 'number') e.gearTier = botTargetSteps(e);
+    stampEntryGear(e);
+    bot.gear = e.gear;
+    /* ngoại trang theo họ bậc: vũ khí/áo/nón của nhóm bậc */
+    var grp = grpForEntryTier(e), c = buildChain();
+    if (grp && c) {
+      var rows = c.rowsByGrp[grp] || [];
+      function lookFor(d) {
+        var r = rows.filter(function (x) { return x.d === d; })[0];
+        if (!r) return null;
+        return { d: r.d, k: r.k, n: '[Bạch Kim] ' + r.n, lvl: r.lvl, s: r.s, set: { kind: 'platina', grp: grp, sid: r.sid } };
+      }
+      var w = lookFor(bot.weapon && bot.weapon.d === 1 ? 1 : 0) || lookFor(0) || lookFor(1);
+      var a = lookFor(2), hm = lookFor(7);
+      if (w || a || hm) {
+        bot.gearLook = bot.gearLook || {};
+        if (w) bot.gearLook.weapon = w;
+        if (a) bot.gearLook.armor = a;
+        if (hm) bot.gearLook.helm = hm;
+        bot._lookCache = null;
+      }
+    }
+  }
+
+  /* ---------- hooks ---------- */
+  var installed = false;
+  var hookDone = {};
+  var poll = { ctcAt: 0, tkWin: null, tkN: null, tower: null, gbEnt: null };
+  function installHooks() {
+    /* mỗi hook cài độc lập: calc (bundle 2) xuất hiện trước
+       syncBotStats/epModal/onGoldBossDefeated (bundle 4) — cài một
+       lần rồi thôi sẽ hụt các hook sau. */
+    var calcFn = gameFn('calc');
+    if (!calcFn) return;
+    if (!installed) { installed = true; registerMiscNames(); }
+    if (hookDone.calc) { installLateHooks(); return; }
+    hookDone.calc = 1;
+    /* hero Đằng Long bậc % — bỏ qua khi neo bot (__gsRawCalc) */
+    var origCalc = calcFn;
+    window.calc = function () {
+      var P = origCalc.apply(null, arguments);
+      try {
+        if (P && !window.__gsRawCalc) {
+          var f = heroAxisF();
+          if (f !== 1) {
+            if (P.life) P.life *= f;
+            if (P.wmin) P.wmin *= f;
+            if (P.wmax) P.wmax *= f;
+            var seen = [];
+            ['main', 'basic', 'bestAuto'].forEach(function (kk) {
+              var so = P[kk];
+              if (!so || !so.tot || seen.indexOf(so) >= 0) return;
+              seen.push(so);
+              var prevF = so.__gearF || 1;
+              so.tot = so.tot / prevF * f;
+              so.__gearF = f;
+            });
+          }
+          P.__gear = { f: f, dlAvg: heroDlAvg(), steps: heroSteps() };
+        }
+      } catch (e) {}
+      return P;
+    };
+    installLateHooks();
+  }
+  function installLateHooks() {
+    /* bot: bậc của chính nó sau neo + ngoại trang họ bậc */
+    var sbs = gameFn('syncBotStats');
+    if (sbs && !hookDone.sbs) { hookDone.sbs = 1;
+      var origSbs = sbs;
+      window.syncBotStats = function (bot) {
+        var r = origSbs.apply(null, arguments);
+        try {
+          stampBotGear(bot);
+          var ef = gameFn('botLifeEntry'), e = ef ? ef(bot) : null;
+          var f = entryAxisF(e);
+          if (f !== 1 && bot) {
+            bot.dmg = Math.max(1, Math.round(bot.dmg * f));
+            bot.maxHp = Math.max(1, Math.round(bot.maxHp * f));
+          }
+        } catch (err) {}
+        return r;
+      };
+    }
+    var tkA = gameFn('tkAnchorBot');
+    if (tkA && !hookDone.tkA) { hookDone.tkA = 1;
+      var origTkA = tkA;
+      window.tkAnchorBot = function (b, botId) {
+        var r = origTkA.apply(null, arguments);
+        try {
+          var e = entries().filter(function (x) { return x && String(x.id) === String(botId); })[0];
+          var f = entryAxisF(e);
+          if (f !== 1 && b) {
+            b.dmg = Math.max(1, Math.round(b.dmg * f));
+            b.max = Math.max(1, Math.round(b.max * f));
+            b.hp = b.max;
+          }
+        } catch (err) {}
+        return r;
+      };
+    }
+    /* drops */
+    var ogb = gameFn('onGoldBossDefeated');
+    if (ogb && !hookDone.ogb) { hookDone.ogb = 1;
+      var origOgb = ogb;
+      window.onGoldBossDefeated = function (ent) {
+        var r = origOgb.apply(null, arguments);
+        try {
+          if (ent && !ent.__gearPaid) {
+            ent.__gearPaid = 1;
+            bossDrop(ent, 1 + (Math.random() < 0.35 ? 1 : 0), Math.random() < 0.25 ? 1 : 0, 'goldboss');
+          }
+        } catch (e) {}
+        return r;
+      };
+    }
+    var wb = gameFn('wb16OnDefeated');
+    if (wb && !hookDone.wb) { hookDone.wb = 1;
+      var origWb = wb;
+      window.wb16OnDefeated = function (ent) {
+        var r = origWb.apply(null, arguments);
+        try {
+          if (ent && !ent.__gearPaid) { ent.__gearPaid = 1; bossDrop(ent, 2, 1, 'worldboss'); }
+        } catch (e) {}
+        return r;
+      };
+    }
+    var md = gameFn('moneyDrop');
+    if (md && !hookDone.md) { hookDone.md = 1;
+      var origMd = md;
+      window.moneyDrop = function (ent) {
+        var v = origMd.apply(null, arguments);
+        try {
+          var S = gameS(), R = gameR();
+          if (S && (S.lvl || 0) >= 110 && !(R && (R.tk || R.tkBattle)) && Math.random() < 0.0014) {
+            var ti = rollTierIdx();
+            matAdd(sealKey(ti), 1);
+            toast('🔮 +' + SEAL_N[ti] + ' ' + TIERS[ti]);
+          }
+        } catch (e) {}
+        return v;
+      };
+    }
+    /* epModal tabs */
+    var ep = gameFn('epModal');
+    if (ep && !hookDone.ep) { hookDone.ep = 1;
+      var origEp = ep;
+      window.epModal = function () {
+        var r = origEp.apply(null, arguments);
+        try { injectTabs(); } catch (e) {}
+        return r;
+      };
+    }
+  }
+  function pollDrops() {
+    if (!inWorld()) return;
+    var S = gameS(); if (!S) return;
+    /* CTC: lastResult mới */
+    try {
+      var lr = S.ctc && S.ctc.lastResult;
+      if (!poll.ctcInit) { poll.ctcInit = 1; poll.ctcAt = (lr && lr.at) || 0; }
+      else if (lr && lr.at && lr.at !== poll.ctcAt) {
+        grantDrop('ctc', lr.win ? 2 : 1, lr.win ? 1 : 0, true);
+        poll.ctcAt = lr.at;
+      }
+    } catch (e) {}
+    /* TK: win/n tăng */
+    try {
+      var tk = S.tk || {};
+      if (poll.tkWin === null) { poll.tkWin = tk.win || 0; poll.tkN = tk.n || 0; }
+      else {
+        if ((tk.win || 0) > poll.tkWin) grantDrop('tk', 1, 0, true);
+        else if ((tk.n || 0) > poll.tkN && Math.random() < 0.25) grantDrop('tk', 1, 0, true);
+        poll.tkWin = tk.win || 0; poll.tkN = tk.n || 0;
+      }
+    } catch (e) {}
+    /* tháp: mốc tầng %5 */
+    try {
+      var tw = S.towerBest || (S.tower && (S.tower.best || S.tower.floor)) || 0;
+      if (poll.tower === null) poll.tower = tw;
+      else if (tw > poll.tower) {
+        if (Math.floor(tw / 5) > Math.floor(poll.tower / 5)) grantDrop('tower', 1, Math.random() < 0.10 ? 1 : 0, true);
+        poll.tower = tw;
+      }
+    } catch (e) {}
+    /* boss bang: GB.ent chết */
+    try {
+      var gb = window.__guild && window.__guild.gb;
+      var ent = gb && gb.ent;
+      if (ent && ent !== poll.gbEnt) poll.gbEnt = ent;
+      if (poll.gbEnt && poll.gbEnt.hp <= 0 && !poll.gbEnt.__gearPaid) {
+        poll.gbEnt.__gearPaid = 1;
+        grantDrop('guildboss', 2, 1, true);
+      }
+    } catch (e) {}
+  }
+
+  /* ---------- UI: 2 tab trong Thợ Rèn ---------- */
+  var uiTab = null; /* null = tab gốc | 'nangbac' | 'manh' */
+  function injectTabs() {
+    var modal = document.getElementById('modal');
+    if (!modal) return;
+    var tabs = modal.querySelector('.dtabs');
+    if (!tabs) return;
+    if (!tabs.querySelector('[data-et="nangbac"]')) {
+      var b1 = document.createElement('button');
+      b1.setAttribute('data-et', 'nangbac'); b1.textContent = '⬆️ Nâng Bậc';
+      b1.addEventListener('click', function () { uiTab = 'nangbac'; renderGearTab(); });
+      var b2 = document.createElement('button');
+      b2.setAttribute('data-et', 'manh'); b2.textContent = '🧩 Mảnh Boss';
+      b2.addEventListener('click', function () { uiTab = 'manh'; renderGearTab(); });
+      tabs.appendChild(b1); tabs.appendChild(b2);
+      if (!modal.__gearDeleg) {
+        modal.__gearDeleg = 1;
+        modal.addEventListener('click', function (ev) {
+          var b = ev.target.closest ? ev.target.closest('.dtabs button') : null;
+          if (!b) return;
+          var et = b.getAttribute('data-et');
+          if (et !== 'nangbac' && et !== 'manh') {
+            uiTab = null;
+            var p = document.getElementById('gearPanel');
+            if (p) p.style.display = 'none';
+          }
+        }, true);
+      }
+    }
+    if (uiTab) renderGearTab();
+  }
+  function sealBarHtml() {
+    var h = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">';
+    for (var i = 0; i < 7; i++) {
+      var n = matHave(sealKey(i));
+      h += '<div style="text-align:center;min-width:64px;background:rgba(255,255,255,.05);border:1px solid ' + FAM_COL[i] + '55;border-radius:8px;padding:4px 2px">' +
+        '<img src="img/ep/nha.png" style="width:26px;height:26px;filter:drop-shadow(0 0 4px ' + FAM_COL[i] + ') hue-rotate(' + (i * 45) + 'deg)">' +
+        '<div style="font-size:11px;color:' + FAM_COL[i] + ';font-weight:700">' + TIERS[i] + ' · ' + n + '</div>' +
+        (i < 6 ? '<button class="gearBtn" data-gear="merge:' + i + ':1"' + (n >= 3 ? '' : ' disabled') + '>Gộp 3→1</button>' +
+                 '<button class="gearBtn" data-gear="merge:' + i + ':10"' + (n >= 30 ? '' : ' disabled') + '>×10</button>' : '<div style="font-size:11px;color:#ffd24a">MAX</div>') +
+        '</div>';
+    }
+    return h + '</div>';
+  }
+  function costChips(cost) {
+    var S = gameS();
+    function chip(ok, txt) { return '<span style="color:' + (ok ? '#a7f3d0' : '#f87171') + ';font-size:11.5px;margin-right:8px">' + txt + '</span>'; }
+    return chip(matHave(sealKey(cost.tier)) >= cost.seal, '🔮 ' + matHave(sealKey(cost.tier)) + '/' + cost.seal) +
+      chip(htHave(cost.ht) >= 1, '⛏️ HT' + cost.ht + ' ' + htHave(cost.ht) + '/1') +
+      (cost.mys ? chip(matHave('mys') >= cost.mys, '◆ Thần Bí ' + matHave('mys') + '/' + cost.mys) : '') +
+      chip((S && S.gold || 0) >= cost.gold, '💰 ' + fmt(cost.gold));
+  }
+  function pieceRowHtml(it, locKey, worn) {
+    var tgt = upgradeTarget(it);
+    var info = itemInfo(it);
+    var dl = info && info.tier === 6 ? Math.min(DL_MAX, Math.max(0, it.dlTier | 0)) : null;
+    var name = esc(it.n) + (dl !== null && dl > 0 ? ' <span style="color:#ffd24a">· Bậc ' + dl + '</span>' : '');
+    var h = '<div style="display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.04);border-radius:8px;padding:5px 8px;margin:4px 0">' +
+      '<img src="' + esc(it.ic || 'img/ep/nha.png') + '" style="width:34px;height:34px">' +
+      '<div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + name +
+      (worn ? ' <span style="color:#7dd3fc;font-size:10.5px">ĐANG MẶC</span>' : '') + '</div>';
+    if (!tgt) h += '<div style="font-size:11.5px;color:#94a3b8">—</div></div></div>';
+    else if (tgt.max) h += '<div style="font-size:11.5px;color:#ffd24a">★ MAX · +' + (DL_PER * heroDlAvg() * 100).toFixed(1).replace('.', ',') + '%</div></div></div>';
+    else {
+      var kind = it.set.kind === 'platina' ? 'platina' : 'gold';
+      var cost = costFor(tgt.tier, kind);
+      var plvBlock = !tgt.dl && kind === 'platina' && (it.plv || 0) < 10;
+      h += '<div style="font-size:11.5px;color:#cbd5e1">→ ' + esc(tgt.label) + (plvBlock ? ' <span style="color:#f87171">· Bạch Kim +' + (it.plv || 0) + '/10</span>' : '') + '</div>' +
+        '<div>' + costChips(cost) + '</div></div>' +
+        '<button class="gearBtn big" data-gear="up:' + locKey + '"' + (plvBlock || canPay(cost) ? ' disabled' : '') + '>Nâng</button></div>';
+    }
+    return h;
+  }
+  function nangBacHtml() {
+    var S = gameS();
+    var h = sealBarHtml();
+    h += '<div style="font-size:12px;color:#ffd24a;margin:4px 0">Đằng Long bậc +' +
+      (DL_PER * heroDlAvg() * 100).toFixed(1).replace('.', ',') + '% sát thương · +' +
+      (DL_PER * heroDlAvg() * 100).toFixed(1).replace('.', ',') + '% sinh lực</div>';
+    var rows = [];
+    if (S && S.eq) for (var k in S.eq) { if (k !== 'horse' && itemInfo(S.eq[k])) rows.push(pieceRowHtml(S.eq[k], 'eq:' + k, true)); }
+    if (S && S.inv) S.inv.forEach(function (it, i) { if (itemInfo(it)) rows.push(pieceRowHtml(it, 'inv:' + i, false)); });
+    if (!rows.length) h += '<p class="dim small">Chưa có món thuộc chuỗi 120–180.</p>';
+    return h + rows.join('');
+  }
+  function manhHtml() {
+    var h = sealBarHtml();
+    var any = false;
+    for (var i = 6; i >= 0; i--) {
+      var cells = '';
+      for (var j = 0; j < SHARD_SLOTS.length; j++) {
+        var slot = SHARD_SLOTS[j], n = matHave(shardKey(i, slot));
+        if (!n) continue;
+        any = true;
+        var need = COST[i].shard, baseOk = findBase(slot) >= 0;
+        cells += '<div style="display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.04);border-radius:8px;padding:5px 8px;margin:4px 0">' +
+          '<img src="img/ep/manh_danglong.png" style="width:32px;height:32px;filter:drop-shadow(0 0 4px ' + FAM_COL[i] + ') hue-rotate(' + (i * 45) + 'deg)">' +
+          '<div style="flex:1"><div style="font-size:12.5px;font-weight:700;color:' + FAM_COL[i] + '">Mảnh ' + FAMS[i] + ' ' + TIERS[i] + ' · ' + SHARD_SLOT_N[slot] + '</div>' +
+          '<div style="font-size:11.5px"><span style="color:' + (n >= need ? '#a7f3d0' : '#f87171') + '">' + n + '/' + need + ' mảnh</span>' +
+          ' <span style="color:' + (baseOk ? '#a7f3d0' : '#f87171') + '">· phôi HK ' + (baseOk ? '✓' : '✗') + '</span>' +
+          ' <span style="color:#cbd5e1">· 💰 ' + fmt(COST[i].gold) + '</span></div></div>' +
+          '<button class="gearBtn big" data-gear="craft:' + i + ':' + slot + '"' + (n >= need && baseOk ? '' : ' disabled') + '>Chế</button>' +
+          '<button class="gearBtn" data-gear="disasm:' + i + ':' + slot + ':1">Phân Giải</button>' +
+          '<button class="gearBtn" data-gear="disasm:' + i + ':' + slot + ':10"' + (n >= 10 ? '' : ' disabled') + '>×10</button></div>';
+      }
+      if (cells) h += cells;
+    }
+    if (!any) h += '<p class="dim small">Chưa có mảnh boss.</p>';
+    h += '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;background:rgba(255,210,74,.07);border-radius:8px;padding:7px 9px">' +
+      '<b style="color:#ffd24a;font-size:12.5px">🎖️ Quân Công: ' + fmt(qcHave()) + '</b>' +
+      '<button class="gearBtn big" data-gear="shopSeal"' + (qcHave() >= 240 ? '' : ' disabled') + '>Ấn · 240</button>' +
+      '<button class="gearBtn big" data-gear="shopShard"' + (qcHave() >= 600 ? '' : ' disabled') + '>Mảnh · 600</button></div>';
+    return h;
+  }
+  function renderGearTab() {
+    var modal = document.getElementById('modal');
+    if (!modal) return;
+    var body = modal.querySelector('#mBody');
+    if (!body) return;
+    var tabs = body.querySelector('.dtabs');
+    if (!tabs) return;
+    Array.prototype.forEach.call(tabs.querySelectorAll('button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-et') === uiTab);
+    });
+    /* ẩn nội dung tab gốc, hiện panel trục */
+    var h3Seen = 0;
+    Array.prototype.forEach.call(body.children, function (ch) {
+      if (ch === tabs || ch.id === 'gearPanel') return;
+      if (ch.tagName === 'H3' && ++h3Seen === 1) return; /* giữ tiêu đề Lò Ép Đồ */
+      ch.style.display = 'none';
+    });
+    var panel = body.querySelector('#gearPanel');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'gearPanel';
+      panel.style.cssText = 'max-height:62vh;overflow-y:auto;padding-right:2px';
+      body.appendChild(panel);
+      if (!document.getElementById('gearCss')) {
+        var st = document.createElement('style');
+        st.id = 'gearCss';
+        st.textContent = '.gearBtn{background:#3b2f16;color:#ffd24a;border:1px solid #8a6d2f;border-radius:6px;padding:3px 8px;font-size:11px;margin:2px 1px;cursor:pointer}' +
+          '.gearBtn.big{padding:7px 14px;font-size:12.5px;font-weight:800}' +
+          '.gearBtn:disabled{opacity:.38;cursor:default}';
+        document.head.appendChild(st);
+      }
+      panel.addEventListener('click', function (ev) {
+        var b = ev.target.closest ? ev.target.closest('[data-gear]') : null;
+        if (!b || b.disabled) return;
+        var p = b.getAttribute('data-gear').split(':');
+        var err = null;
+        if (p[0] === 'merge') err = mergeSeal(+p[1], +p[2]);
+        else if (p[0] === 'up') err = upgradePiece(p[1] === 'eq' ? { eq: p[2] } : { inv: +p[2] });
+        else if (p[0] === 'craft') err = craftShard(+p[1], p[2]);
+        else if (p[0] === 'disasm') err = disasmShard(+p[1], p[2], +p[3]);
+        else if (p[0] === 'shopSeal') err = buySealQC();
+        else if (p[0] === 'shopShard') err = buyShardQC();
+        if (err) toast('⚠️ ' + err);
+        renderGearTab();
+      });
+    }
+    panel.style.display = 'block';
+    panel.innerHTML = uiTab === 'manh' ? manhHtml() : nangBacHtml();
+  }
+  function openTab(tab) {
+    uiTab = tab || 'nangbac';
+    var ep = gameFn('epModal');
+    if (ep) { try { ep(); } catch (e) {} }
+    /* epModal gốc vẽ nội dung bất đồng bộ — thử lại vài nhịp */
+    [0, 250, 700, 1400].forEach(function (ms) {
+      setTimeout(function () { try { if (uiTab) { injectTabs(); renderGearTab(); } } catch (e) {} }, ms);
+    });
+  }
+
+  /* ---------- GM grants (lenhbai gọi qua window.__gear) ---------- */
+  function gmGrantSeals(n) { for (var i = 0; i < 7; i++) matAdd(sealKey(i), n); saveNow(); }
+  function gmGrantShards(n) { for (var i = 0; i < 7; i++) for (var j = 0; j < SHARD_SLOTS.length; j++) matAdd(shardKey(i, SHARD_SLOTS[j]), n); saveNow(); }
+
+  window.__gear = {
+    openTab: openTab,
+    upgradePiece: upgradePiece,
+    upgradeTarget: upgradeTarget,
+    mergeSeal: mergeSeal,
+    craftShard: craftShard,
+    disasmShard: disasmShard,
+    buySealQC: buySealQC,
+    buyShardQC: buyShardQC,
+    grantDrop: grantDrop,
+    bossDrop: bossDrop,
+    gmGrantSeals: gmGrantSeals,
+    gmGrantShards: gmGrantShards,
+    heroAxisF: heroAxisF,
+    heroSteps: heroSteps,
+    heroDlAvg: heroDlAvg,
+    entryAxisF: entryAxisF,
+    gearNameForSteps: gearNameForSteps,
+    audit: auditChain,
+    chain: buildChain,
+    botClimbTick: botClimbTick,
+    _poll: pollDrops,
+    COST: COST, TIERS: TIERS, FAMS: FAMS
+  };
+
+  var tickN = 0;
+  setInterval(function () {
+    try {
+      installHooks();
+      if (!installed) return;
+      tickN++;
+      pollDrops();
+      try {
+        var modal = document.getElementById('modal');
+        if (modal && modal.querySelector('.dtabs') && !modal.querySelector('[data-et="nangbac"]')) injectTabs();
+      } catch (e) {}
+      if (tickN % 20 === 0) botClimbTick(); /* ~10s */
+    } catch (e) {}
+  }, 500);
 })();

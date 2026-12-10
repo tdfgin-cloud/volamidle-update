@@ -1,4 +1,4 @@
-// MOD v34 Sims social layer — original Vietnamese chat pools (Phase 1).
+// MOD v34/v40 Sims social layer — original Vietnamese chat pools (Phase 1 + Phase 2 replies/grudges).
 // Entry: string, or {t,spicy:1}. Slots: {name} {guild} {rival} {sect} {item} {place} {boss} {hero} {lvl}
 window.__SOCIAL_POOLS = {
   ambient: {
@@ -804,6 +804,134 @@ window.__SOCIAL_POOLS = {
       "Một buổi tối yên bình ở {place}"
     ]
   },
+  replyDuel: {
+    any: [
+      "Solo thì solo, {hero} ra bãi ngoài thành đi",
+      "Ta nhận kèo này, thua đừng khóc nhé {hero}",
+      "Một mình một kiếm, ta chờ {hero} ở {place}",
+      "Tiếp chiêu đi {hero}, đừng chỉ giỏi miệng",
+      "Kèo này ta nhận, {guild} làm chứng",
+      "Ra bãi trống mà đánh, ở đây chật lắm {hero}",
+      "Tỷ thí một trận cho biết ai hơn ai",
+      "{hero} dám thách thì ta dám nhận",
+      "Đừng chạy giữa chừng là được, {hero}",
+      "Ta đang ngứa tay, {hero} tới đúng lúc lắm",
+      "Một trận phân cao thấp, không ai can thiệp",
+      "Kiếm của ta không biết nhường ai đâu {hero}",
+      "Hẹn ở {place}, ai tới muộn người đó thua",
+      "Solo với {sect} mà cũng dám, gan đấy {hero}",
+      "Đánh xong trận này mới biết ai là cao thủ",
+      "Ta chờ {hero} từ lâu, nay mới có dịp",
+      "Kèo thơm thế này, không nhận phí lắm",
+      "{hero} chuẩn bị thuốc men đi, trận này dài đấy",
+      "Ra tay đi, nói nhiều mất khí thế",
+      "Thua thì mời rượu, thắng thì ta mời, dám không {hero}",
+      "Một chọi một, công bằng sòng phẳng",
+      "Đừng mang bang hội vào, chỉ hai ta thôi {hero}",
+      "Chiêu đầu tiên nhường {hero} đó, ra tay đi",
+      "Bãi trống ngoài thành, ta tới trước chờ ngươi"
+    ]
+  },
+  replyInsult: {
+    any: [
+      "Miệng lưỡi sắc đấy {hero}, kiếm có sắc vậy không",
+      "Nói hay lắm, giờ chứng minh bằng thực lực đi {hero}",
+      "{hero} chê người khác, soi lại mình trước đã",
+      "Giang hồ không ai sợ lời nói đâu {hero}",
+      "Khẩu khí lớn, hy vọng võ công cũng vậy",
+      "Ta nghe rồi, {hero} còn gì nữa không",
+      "Chửi thì dễ, đánh thắng mới khó {hero}",
+      "{hero} nói vậy là muốn gây sự với {guild} à",
+      "Bình tĩnh nào {hero}, nóng vội là thua trước",
+      "Lời nói không làm ta ngã được đâu {hero}",
+      {t:"Gà mà còn gáy to, {hero} đúng là lạ",spicy:1},
+      {t:"Mày ngon thì ra bãi, đừng núp sau bàn phím",spicy:1},
+      {t:"Phế như {hero} cũng đòi lên tiếng ở đây à",spicy:1},
+      {t:"Non tay còn thích gây sự, {hero} chán sống rồi",spicy:1},
+      {t:"Cút ra chỗ khác, ở đây không chứa rác",spicy:1},
+      {t:"Tao nhịn mày lâu rồi đó {hero}",spicy:1},
+      {t:"Yếu mà còn hung hăng, {hero} buồn cười thật",spicy:1},
+      {t:"Đồ gà mờ, đánh không lại nên chửi à {hero}",spicy:1},
+      {t:"Mày tưởng mày là ai hả {hero}",spicy:1},
+      {t:"Rác rưởi như ngươi, ta khinh không thèm đánh",spicy:1},
+      {t:"Ngu thì im lặng mà học, đừng khoe ra {hero}",spicy:1},
+      {t:"{hero} chỉ giỏi cái miệng, tay chân thì phế",spicy:1},
+      {t:"Gặp ta ở {place} đi, xem ai mới là gà",spicy:1},
+      {t:"Cút về luyện thêm đi, non lắm {hero}",spicy:1}
+    ]
+  },
+  replyGuild: {
+    any: [
+      "{guild} mạnh nhất, khỏi cần bàn cãi",
+      "Bang ta đứng đầu giang hồ, {rival} còn xa",
+      "Muốn biết bang nào mạnh, nhìn {guild} là rõ",
+      "{guild} anh em một lòng, ai địch nổi",
+      "Bảng xếp hạng bang hội, {guild} ở trên cùng",
+      "{rival} gặp {guild} chỉ có đường lui",
+      "Sức mạnh của {guild} là cả tập thể",
+      "Bang chủ {guild} ra tay, thiên hạ phải nể",
+      "Đừng hỏi nữa, {guild} là đáp án",
+      "Anh em {guild} đông đủ, boss nào cũng cân",
+      "{guild} không khoe khoang, thực lực tự nói",
+      "Muốn gia nhập {guild} thì nộp đơn đi {hero}",
+      "Giang hồ này, {guild} nói một là một",
+      "{rival} mạnh miệng thôi, đánh thật thì biết",
+      "Cờ {guild} cắm ở đâu, ở đó là đất của ta",
+      "Một mình ta chưa đủ, cả {guild} mới đáng sợ",
+      "Bang hội mạnh là bang đoàn kết như {guild}",
+      "Hỏi bang nào mạnh nhất, cả {place} đều chỉ {guild}"
+    ]
+  },
+  replyAmbient: {
+    any: [
+      "{hero} hôm nay cũng rảnh ghê, đi dạo {place} à",
+      "Chào {hero}, giang hồ dạo này yên bình lạ",
+      "Ta đang luyện công ở {place}, {hero} qua chơi không",
+      "Nghe {hero} nói mà ta buồn ngủ luôn rồi",
+      "{hero} có kèo gì hay không, ta đang chán",
+      "Trời đẹp thế này, đánh quái hay uống rượu đây {hero}",
+      "Ta vừa qua {place}, đông vui như hội",
+      "{hero} cấp cao thế, chỉ ta vài chiêu đi",
+      "Giang hồ rộng lớn, gặp {hero} ở đây cũng là duyên",
+      "Nói chuyện với {hero} vui hơn đánh quái nhiều",
+      "Ta đang chờ boss, {hero} chờ cùng không",
+      "{sect} dạo này yên ắng, ta ra ngoài hóng gió",
+      "{hero} ăn uống gì chưa, ta mời chén rượu",
+      "Chuyện giang hồ kể cả ngày không hết đâu {hero}",
+      "Ta thấy {hero} là biết hôm nay có chuyện vui",
+      "Rảnh thì qua {place} luyện công cùng ta",
+      "{hero} nói tiếp đi, ta đang nghe đây",
+      "Một ngày bình yên, không đánh nhau cũng tốt {hero}"
+    ]
+  },
+  grudgeEngage: {
+    any: [
+      "{hero}! Món nợ lần trước, hôm nay ta đòi lại",
+      "Gặp lại rồi {hero}, đừng hòng chạy thoát",
+      "Ta chờ ngày này lâu rồi, {hero} nạp mạng đi",
+      "Máu của ta lần trước, hôm nay {hero} trả đủ",
+      "{hero} còn nhớ ta không, ta thì nhớ kỹ lắm",
+      "Thù này không trả, kiếm ta không vào vỏ",
+      "Đứng lại {hero}, chuyện cũ chưa xong đâu",
+      "Hôm nay ở {place}, một trong hai ta phải nằm xuống",
+      "{hero} giết ta một lần, ta ghi sổ cả đời",
+      "Đừng tưởng giết xong là yên, {hero} à",
+      "Ta trở lại rồi đây {hero}, tiếp chiêu đi",
+      "Nợ máu phải trả bằng máu, {hero} hiểu chứ"
+    ]
+  },
+  grudgeAlly: {
+    any: [
+      "Huynh đệ gặp nạn, ta tới đây!",
+      "Ai dám động vào người của {guild} hả",
+      "{hero} ỷ mạnh hiếp yếu, ta không để yên",
+      "Anh em {guild} có mặt, {hero} liệu hồn",
+      "Đánh người của bang ta là đánh cả bang",
+      "Ta tới phụ một tay, đừng hòng chạy {hero}",
+      "Huynh đệ yên tâm, có ta ở đây rồi",
+      "{guild} không bỏ rơi anh em bao giờ"
+    ]
+  },
   sectLines: {
     shaolin: [
       "Chuông chùa vang, lòng ta tĩnh lặng",
@@ -932,9 +1060,10 @@ window.__SOCIAL_POOLS = {
    Phase 1 scope: ambient world/guild chat, flame-war drama, PK
    banter (kill/death/flee/win), loot showcase, arena result posts,
    boss spawn/kill callouts, guild events, TK start/end feed posts.
-   Chat input + quick chips post hero lines; keyword replies and
-   grudges are Phase 2 (clean hooks left: onHeroChat stub, trait +
-   per-bot state fields already persisted).
+   Chat input + quick chips post hero lines. Phase 2 (v40): keyword
+   replies (duel/insult/boss-truthful/guild/ambient, staggered,
+   channel-correct speakers) + grudges with ally calls (see the
+   Phase 2 block below; exclusions town/TK/arena/party/boss zones).
 
    Rules honoured: one-board HUD untouched (no new play-screen
    buttons; ticker pill optional, default OFF, toggle in the feed);
@@ -1305,9 +1434,40 @@ window.__SOCIAL_POOLS = {
       // guild panel's Bang Chiến toggle; boss bang-chiến unaffected)
       var rivals = rivalGuilds();
       if (rivals.length >= 2) {
-        var a = pick(rivals);
-        var others = rivals.filter(function (g) { return g.gid !== a.gid; });
-        var bGuild = pick(others);
+        /* Phase B: flame-war prefers guilds actually at war, then
+           different-camp pairs (guild.js __guildWarInfo) */
+        var a = null, bGuild = null;
+        try {
+          var wi = window.__guildWarInfo && window.__guildWarInfo();
+          if (wi && wi.pairs && wi.pairs.length) {
+            var wp = wi.pairs.filter(function (pr) {
+              return pr[0] !== wi.heroKey && pr[1] !== wi.heroKey;
+            });
+            if (wp.length) {
+              var pr2 = pick(wp);
+              a = rivals.filter(function (g) { return 'g' + g.gid === pr2[0]; })[0];
+              bGuild = rivals.filter(function (g) { return 'g' + g.gid === pr2[1]; })[0];
+              if (!a || !bGuild) { a = null; bGuild = null; }
+            }
+          }
+          if (!a && wi && wi.camps) {
+            var diff = [];
+            rivals.forEach(function (g1) {
+              rivals.forEach(function (g2) {
+                if (g1.gid < g2.gid && wi.camps[g1.gid] && wi.camps[g2.gid] &&
+                    wi.camps[g1.gid] !== wi.camps[g2.gid]) diff.push([g1, g2]);
+              });
+            });
+            if (diff.length && Math.random() < 0.7) {
+              var dp = pick(diff); a = dp[0]; bGuild = dp[1];
+            }
+          }
+        } catch (e) { a = null; bGuild = null; }
+        if (!a) {
+          a = pick(rivals);
+          var others = rivals.filter(function (g) { return g.gid !== a.gid; });
+          bGuild = pick(others);
+        }
         var e2 = weightedEntry(a.members, { fierce: 3, proud: 2, loyal: 1.5 });
         said = speak(e2, 'flame', { ch: 'w', slots: { guild: a.name, rival: bGuild.name } });
       }
@@ -1341,6 +1501,7 @@ window.__SOCIAL_POOLS = {
     try {
       var e = entryOfBot(bot);
       if (!e) return;
+      if (grudgeActive(e)) { clearGrudge(e); releaseGrudgeHostile(bot); } // debt paid
       if (!banterReady('kill', 6000)) return;
       speak(e, 'banterKill', { ch: 'w' });
     } catch (err) {}
@@ -1568,6 +1729,7 @@ window.__SOCIAL_POOLS = {
           '<button class="socTab on" data-tab="w">Thế giới</button>' +
           '<button class="socTab" data-tab="g">Bang hội</button>' +
           '<span class="socTog">' +
+            '<button id="socDuel">⚔️ Thách Đấu</button>' +
             '<button id="socSpicy">Chat gắt</button>' +
             '<button id="socTickerTog">Dòng chat góc</button>' +
           '</span>' +
@@ -1596,6 +1758,10 @@ window.__SOCIAL_POOLS = {
         wrap.querySelectorAll('.socTab').forEach(function (x) { x.classList.toggle('on', x === b); });
         renderFeed();
       });
+    });
+    document.getElementById('socDuel').addEventListener('click', function () {
+      closeFeed();
+      try { if (window.__duel) window.__duel.openList(); } catch (e) {}
     });
     document.getElementById('socSpicy').addEventListener('click', function () {
       var st2 = socState(); if (!st2) return;
@@ -1643,10 +1809,440 @@ window.__SOCIAL_POOLS = {
     pushFeed(entry);
     onHeroChat(entry.text, entry.ch); // Phase 2 hook (replies/grudges)
   }
-  /* Phase 2 hook: keyword replies + grudges land here. Phase 1: record only. */
+  /* =====================================================================
+     PHASE 2 (v40 / payload 1.4.129): keyword replies + grudges + ally call.
+     Design DESIGN_SIMS_SOCIAL.md §5-6,8. Fair-game: a grudging bot fights
+     through the normal hostile/PK machinery (hostile + pkMode + hero
+     target, same stats/rules as the arena duelist); chat never grants
+     stats. No pkValue-style currency is added.
+     ===================================================================== */
+  var GRUDGE_MS = 15 * 60 * 1000;
   var lastHeroChat = null;
+  var lastReplyClass = null;
+  var pendingReplies = 0;
+
+  function normText(s) {
+    var t = String(s || '').toLowerCase().replace(/đ/g, 'd');
+    try { t = t.normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (e) {}
+    return ' ' + t.replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+  }
+  function hasPhrase(norm, phrases) {
+    for (var i = 0; i < phrases.length; i++)
+      if (norm.indexOf(' ' + phrases[i] + ' ') >= 0) return true;
+    return false;
+  }
+  function classifyChat(text) {
+    var n = normText(text);
+    if (hasPhrase(n, ['solo', '1v1', 'thach dau', 'thach', 'ra bai', 'ty thi',
+      'tiep chieu', 'keo', 'dau tay doi', 'mot choi mot', 'pk khong'])) return 'duel';
+    if (hasPhrase(n, ['ngu', 'ga', 'phe', 'rac', 'cut', 'non', 'yeu', 'may', 'tao',
+      'ga mo', 'phe vat', 'rac ruoi', 'non tay', 'yeu kem', 'cut di', 'do ngu'])) return 'insult';
+    if (hasPhrase(n, ['boss', 'hoang kim', 'the gioi', 'trum'])) return 'boss';
+    if (hasPhrase(n, ['bang', 'bang hoi', 'bang nao'])) return 'guild';
+    return 'ambient';
+  }
+
+  /* ---- truthful boss facts (real Gold/World boss state, never invented) ---- */
+  function minsLeft(ts) {
+    var ms = (ts || 0) - Date.now();
+    if (ms <= 0) return 0;
+    return Math.max(1, Math.ceil(ms / 60000));
+  }
+  function hpPct(hp, max) {
+    if (!max || max <= 0) return null;
+    return Math.max(0, Math.min(100, Math.round(hp / max * 100)));
+  }
+  function bossFacts() {
+    var R = gameR();
+    var facts = { townGold: null, fieldGold: null, world: null };
+    try {
+      var gf = gameFn('getGbState');
+      var gs = gf ? gf() : null;
+      if (gs && gs.active && gs.active.hp > 0) {
+        facts.townGold = { alive: true, name: gs.active.name || 'Boss Hoàng Kim',
+          place: 'Ba Lăng Huyện' + (gs.active.spawnName ? ' (' + gs.active.spawnName + ')' : ''),
+          pct: hpPct(gs.active.hp, gs.active.maxHp || gs.active.max),
+          leftMin: minsLeft(gs.active.expireT || gs.active.expireAt) };
+      } else if (gs) {
+        facts.townGold = { alive: false, name: 'Boss Hoàng Kim', place: 'Ba Lăng Huyện',
+          nextMin: minsLeft(gs.nextT) };
+      }
+    } catch (e) {}
+    try {
+      if (R && Array.isArray(R.enemies)) {
+        for (var i = 0; i < R.enemies.length; i++) {
+          var en = R.enemies[i];
+          if (en && en.goldBoss && !en.isWb16 && en.hp > 0 && !en.dead) {
+            facts.fieldGold = { alive: true, name: en.n || en.name || 'Boss Hoàng Kim',
+              place: placeName(), pct: hpPct(en.hp, en.max || en.maxHp) };
+            break;
+          }
+        }
+      }
+    } catch (e) {}
+    try {
+      var wf = gameFn('getWb16State');
+      var ws = wf ? wf() : null;
+      if (ws && ws.active && ws.active.hp > 0) {
+        facts.world = { alive: true, name: ws.active.name || 'Boss Thế Giới',
+          place: ws.active.zoneName || 'giang hồ',
+          pct: hpPct(ws.active.hp, ws.active.maxHp),
+          leftMin: minsLeft(ws.active.expireAt) };
+      } else if (ws) {
+        facts.world = { alive: false, name: 'Boss Thế Giới', nextMin: minsLeft(ws.nextSpawnAt) };
+      }
+    } catch (e) {}
+    return facts;
+  }
+  function bossFactLine(f, label) {
+    if (!f) return null;
+    var forms = [];
+    if (f.alive) {
+      var tail = '';
+      if (f.pct !== null && f.pct !== undefined) tail += ' · máu ' + f.pct + '%';
+      if (f.leftMin) tail += ' · còn ' + f.leftMin + ' phút';
+      forms = [
+        label + ' ' + f.name + ' đang ở ' + f.place + tail,
+        label + ' ' + f.name + ' ở ' + f.place + ' đó' + tail,
+        'Nghe nói ' + label + ' ' + f.name + ' đang quậy ở ' + f.place + tail
+      ];
+    } else if (f.nextMin === 0) {
+      forms = [
+        label + ' sắp xuất hiện ở ' + (f.place || 'giang hồ') + ', chuẩn bị đi',
+        label + ' sắp ra ở ' + (f.place || 'giang hồ') + ' rồi đó'
+      ];
+    } else if (f.nextMin) {
+      forms = [
+        label + ' chưa ra, khoảng ' + f.nextMin + ' phút nữa ở ' + (f.place || 'giang hồ'),
+        label + ' còn khoảng ' + f.nextMin + ' phút nữa mới ra ở ' + (f.place || 'giang hồ'),
+        'Chưa thấy ' + label + ' đâu, ' + f.nextMin + ' phút nữa ở ' + (f.place || 'giang hồ')
+      ];
+    }
+    if (!forms.length) return null;
+    var now = Date.now();
+    for (var i = 0; i < forms.length; i++)
+      if (!recentlySaid(forms[i], now)) return forms[i];
+    return forms[0];
+  }
+  /* ordered truthful lines for a boss question; first line answers the
+     asked boss, a second (if any) reports the other boss / field boss */
+  function bossAnswerLines(text) {
+    var n = normText(text);
+    var facts = bossFacts();
+    var town = bossFactLine(facts.townGold, 'Boss Hoàng Kim');
+    var world = bossFactLine(facts.world, 'Boss Thế Giới');
+    var field = facts.fieldGold ? bossFactLine(facts.fieldGold, 'Boss Hoàng Kim bãi này:') : null;
+    var lines = [];
+    if (hasPhrase(n, ['the gioi'])) {
+      if (world) lines.push(world);
+      if (field) lines.push(field); else if (town) lines.push(town);
+    } else if (hasPhrase(n, ['hoang kim'])) {
+      if (field) lines.push(field);
+      if (town) lines.push(town);
+      if (!lines.length && world) lines.push(world);
+    } else {
+      if (field) lines.push(field);
+      if (facts.world && facts.world.alive && world) lines.push(world);
+      if (facts.townGold && facts.townGold.alive && town) lines.push(town);
+      if (!lines.length) { if (town) lines.push(town); if (world) lines.push(world); }
+      else if (lines.length === 1) {
+        var other = (lines[0] === world) ? town : world;
+        if (other) lines.push(other);
+      }
+    }
+    return lines;
+  }
+
+  function weightedPick(list, weightFn, excludeIds) {
+    var cand = list.filter(function (e) { return e && !(excludeIds && excludeIds[e.id]); });
+    if (!cand.length) return null;
+    var R = gameR();
+    var present = {};
+    if (R && R.aiBotsActive) R.aiBotsActive.forEach(function (b) {
+      if (b && b.hp > 0 && !b.removed) present[b.id] = 1;
+    });
+    var total = 0, weights = cand.map(function (e) {
+      var w = weightFn(e) * (present[e.id] ? 2 : 1);
+      total += w; return w;
+    });
+    var r = Math.random() * total;
+    for (var i = 0; i < cand.length; i++) { r -= weights[i]; if (r <= 0) return cand[i]; }
+    return cand[cand.length - 1];
+  }
+  var REPLY_WEIGHTS = {
+    duel:    { fierce: 6, proud: 2, sly: 2, loyal: 1.5, joker: 1, calm: 0.5 },
+    insult:  { fierce: 6, proud: 2, sly: 2, loyal: 1.5, joker: 1, calm: 0.5 },
+    boss:    { calm: 3, loyal: 2, proud: 1.5, fierce: 1, joker: 0.8, sly: 0.8 },
+    guild:   { loyal: 3, proud: 2.5, fierce: 1.5, calm: 1, joker: 0.8, sly: 0.8 },
+    ambient: { joker: 2.5, calm: 2, sly: 1.5, proud: 1, loyal: 1.2, fierce: 0.7 }
+  };
+  var REPLY_CTX = { duel: 'replyDuel', insult: 'replyInsult', guild: 'replyGuild', ambient: 'replyAmbient' };
+
   function onHeroChat(text, ch) {
     lastHeroChat = { text: text, ch: ch, t: Date.now() };
+    try { scheduleReplies(text, ch || 'w'); } catch (e) {}
+  }
+  function scheduleReplies(text, ch) {
+    if (!inWorld()) return;
+    var cls = classifyChat(text);
+    lastReplyClass = cls;
+    var mates = heroGuildMates();
+    var mateIds = {};
+    mates.forEach(function (e) { mateIds[e.id] = 1; });
+    var pool;
+    if (ch === 'g') {
+      pool = mates; // guild channel: guildmates only, never outsiders
+    } else if (cls === 'duel' || cls === 'insult') {
+      pool = entries().filter(function (e) { return !mateIds[e.id]; });
+    } else if (cls === 'guild') {
+      pool = entries().filter(function (e) { return !!guildNameOfEntry(e); });
+      if (!pool.length) pool = entries();
+    } else {
+      pool = entries();
+    }
+    if (!pool.length) return;
+    var weights = REPLY_WEIGHTS[cls];
+    var weightFn = function (e) { return weights[traitOf(e)] || 1; };
+    var count;
+    if (cls === 'duel' || cls === 'insult') count = 2;
+    else if (cls === 'boss') count = 2; // second line dropped if no second fact
+    else count = Math.random() < 0.6 ? 2 : 1;
+    count = Math.min(count, pool.length);
+    var speakers = [], used = {};
+    for (var i = 0; i < count; i++) {
+      var sp = weightedPick(pool, weightFn, used);
+      if (!sp) break;
+      used[sp.id] = 1;
+      speakers.push(sp);
+    }
+    var bossLines = cls === 'boss' ? bossAnswerLines(text) : null;
+    speakers.forEach(function (speaker, idx) {
+      pendingReplies++;
+      setTimeout(function () {
+        pendingReplies--;
+        try {
+          if (cls === 'boss') {
+            var line = bossLines && bossLines[idx];
+            if (!line) return; // no second truthful fact: stay silent
+            speak(speaker, 'replyBoss', { ch: ch, text: line, kind: 'reply' });
+          } else {
+            speak(speaker, REPLY_CTX[cls], {
+              ch: ch, kind: 'reply',
+              slots: {
+                guild: ch === 'g' ? heroGuildName() : guildNameOfEntry(speaker),
+                rival: ch === 'g'
+                  ? ((rivalGuilds()[0] || {}).name || 'bang đối thủ')
+                  : (heroGuildName() || 'bang đối thủ')
+              }
+            });
+          }
+        } catch (e) {}
+      }, idx === 0 ? 900 : 2300);
+    });
+    if (cls === 'duel' && ch === 'w' && speakers.length) {
+      var challenger = speakers[0];
+      setTimeout(function () {
+        try { if (window.__duel) window.__duel.chatInvite(challenger); } catch (e) {}
+      }, 3400);
+    }
+  }
+
+  /* ---------------- grudges ---------------- */
+  function isHeroGuildmate(e) {
+    if (!e) return false;
+    if (e.hguild) return true;
+    var S = gameS();
+    return !!(S && S.guild && !S.guild.own && e.guild !== null &&
+      e.guild !== undefined && e.guild === S.guild.gid);
+  }
+  function bossZoneBot(bot) {
+    var R = gameR();
+    if (!R || !bot) return false;
+    var bosses = [];
+    if (R.goldBoss && R.goldBoss.hp > 0) bosses.push(R.goldBoss);
+    if (Array.isArray(R.enemies)) R.enemies.forEach(function (en) {
+      if (en && (en.goldBoss || en.isWb16 || en.guildBoss) && en.hp > 0 && !en.dead) bosses.push(en);
+    });
+    var H = gameH();
+    for (var i = 0; i < bosses.length; i++) {
+      if (Math.hypot(bot.x - bosses[i].x, bot.y - bosses[i].y) <= 700) return true;
+      if (H && Math.hypot(H.x - bosses[i].x, H.y - bosses[i].y) <= 700) return true;
+    }
+    return false;
+  }
+  /* absolute exclusions: town, TK, arena, party modes, CTC, boss zones */
+  function grudgeExcluded(bot) {
+    var R = gameR();
+    if (!R) return true;
+    if (R.town) return true;
+    if (R.tkBattle || R.tk) return true;
+    if (R.arenaMatch || R.tyvo || R.dautruong) return true;
+    if (R.dg || R.tower || R.tower2 || R.phBattle || R.ctcBattle || R.guildBase) return true;
+    if (window.__duelActiveId) return true;    // clean 1v1: grudgers stand down
+    if (bot && bot._party) return true;
+    if (R._partyFor) return true;
+    if (bot && R._partyIds && R._partyIds.indexOf(bot.id) >= 0) return true;
+    if (bossZoneBot(bot)) return true;
+    return false;
+  }
+  function grudgeActive(e) {
+    return !!(e && e.grudgeUntil && e.grudgeUntil > Date.now());
+  }
+  function saveSoon() {
+    var f = gameFn('save');
+    if (f) { try { f(); } catch (e) {} }
+  }
+  function setGrudge(bot) {
+    var e = entryOfBot(bot);
+    if (!e) return false;
+    if (isHeroGuildmate(e)) return false;      // guildmates never grudge
+    if (bot._party) return false;              // party bots never grudge
+    if (bot._duel) return false;               // sanctioned duel never grudges
+    if (grudgeExcluded(bot)) return false;     // sanctioned fights never grudge
+    e.grudgeUntil = Date.now() + GRUDGE_MS;
+    e.grudgeKills = Math.min(99, (e.grudgeKills || 0) + 1);
+    saveSoon();
+    return true;
+  }
+  function clearGrudge(e) {
+    if (!e || !e.grudgeUntil) return;
+    e.grudgeUntil = 0;
+    saveSoon();
+  }
+  function releaseGrudgeHostile(bot) {
+    if (!bot || !bot._grudgeHostile) return;
+    bot._grudgeHostile = 0;
+    bot.hostile = false;
+    bot.pkMode = 0;
+    if (bot.target && bot.target.type === 'hero') bot.target = null;
+  }
+  var allyCallLast = {}; // entry id -> last ally-call stamp (one per episode)
+  function callAlly(bot, e) {
+    var R = gameR();
+    if (!R || !R.aiBotsActive || !e || e.guild === null || e.guild === undefined) return null;
+    var now = Date.now();
+    if (allyCallLast[e.id] && now - allyCallLast[e.id] < 60000) return null;
+    var best = null, bd = 450;
+    R.aiBotsActive.forEach(function (o) {
+      if (!o || o === bot || o.hp <= 0 || o.removed || o._party || o.hostile) return;
+      if (o.maxHp > 0 && o.hp <= o.maxHp * 0.25) return;
+      var oe = entryOfBot(o);
+      if (!oe || oe.guild !== e.guild || isHeroGuildmate(oe)) return;
+      var d = Math.hypot(o.x - bot.x, o.y - bot.y);
+      if (d <= bd) { bd = d; best = o; }
+    });
+    if (!best) return null;
+    allyCallLast[e.id] = now;
+    var H = gameH();
+    best.hostile = true;
+    best.pkMode = 1;
+    best._grudgeHostile = 1;
+    best._grudgeAllyFor = e.id;
+    if (H) best.target = { type: 'hero', ent: H, x: H.x, y: H.y };
+    var ae = entryOfBot(best);
+    if (ae) {
+      var text = pickLine('grudgeAlly', ae, baseSlots(ae, { guild: guildNameOfEntry(ae) }));
+      if (text) {
+        best.bubbleText = text.length > 46 ? text.slice(0, 45) + '…' : text;
+        best._socCh = 'w';
+        best.bubbleT = 2.6;
+        speak(ae, 'grudgeAlly', { ch: 'w', text: text, bubble: false, kind: 'grudge' });
+      }
+    }
+    return best;
+  }
+  function engageGrudge(bot, e) {
+    var H = gameH();
+    bot.hostile = true;
+    bot.pkMode = 1;
+    bot._grudgeHostile = 1;
+    if (H) bot.target = { type: 'hero', ent: H, x: H.x, y: H.y };
+    var text = pickLine('grudgeEngage', e, baseSlots(e, {}));
+    if (text) {
+      bot.bubbleText = text.length > 46 ? text.slice(0, 45) + '…' : text;
+      bot._socCh = 'w';
+      bot.bubbleT = 3.2;
+      speak(e, 'grudgeEngage', { ch: 'w', text: text, bubble: false, kind: 'grudge' });
+    }
+    callAlly(bot, e);
+  }
+  /* hostile-on-sight scan: cheap, runs on the 1s social tick */
+  function grudgeTick() {
+    if (!inWorld()) return;
+    var R = gameR(), H = gameH();
+    if (!R || !R.aiBotsActive || !H) return;
+    R.aiBotsActive.forEach(function (bot) {
+      if (!bot || bot.removed || bot.hp <= 0) return;
+      var e = entryOfBot(bot);
+      if (!e) return;
+      var active = grudgeActive(e) || (bot._grudgeAllyFor &&
+        grudgeActive(entryById(bot._grudgeAllyFor)));
+      if (!active) { releaseGrudgeHostile(bot); return; }
+      if (grudgeExcluded(bot) || isHeroGuildmate(e) || bot._party) {
+        releaseGrudgeHostile(bot); // bang-chiến/TK/arena/party targeting stays authoritative
+        return;
+      }
+      if (R.life <= 0) { releaseGrudgeHostile(bot); return; }
+      if (bot._grudgeHostile) {
+        // keep the normal PK machinery pointed at the hero
+        if (!bot.hostile) bot.hostile = true;
+        if (bot.pkMode !== 1) bot.pkMode = 1;
+        return;
+      }
+      if (grudgeActive(e) && Math.hypot(H.x - bot.x, H.y - bot.y) < 550 && !bot.fleeing) {
+        engageGrudge(bot, e);
+      }
+    });
+  }
+  /* hero-kill detection: pkExecuteAttack wrap (direct) + pkTarget poll
+     (the pkBotTick -> handleHeroAttackBot path). Deaths from rival bots,
+     bosses or monsters never match the hero's pkTarget. */
+  var lastPkTarget = { id: null, t: 0 };
+  var prevBotHp = {};
+  var myPkExec = null, myHeroAtkBot = null;
+  function wrapHeroAtkBot() {
+    var f = gameFn('handleHeroAttackBot');
+    if (!f || f === myHeroAtkBot) return;
+    var orig = f;
+    myHeroAtkBot = function (dt) {
+      var R = gameR();
+      var target = R && R.pkTarget;
+      var wasAlive = !!(target && target.hp > 0);
+      var r = orig.apply(null, arguments);
+      try { if (wasAlive && target && target.hp <= 0) setGrudge(target); } catch (e) {}
+      return r;
+    };
+    window.handleHeroAttackBot = myHeroAtkBot;
+  }
+  function wrapPkExec() {
+    var f = gameFn('pkExecuteAttack');
+    if (!f || f === myPkExec) return;
+    var orig = f;
+    myPkExec = function (target) {
+      var wasAlive = !!(target && target.hp > 0);
+      var r = orig.apply(null, arguments);
+      try { if (wasAlive && target && target.hp <= 0) setGrudge(target); } catch (e) {}
+      return r;
+    };
+    window.pkExecuteAttack = myPkExec;
+  }
+  function grudgePoll() {
+    wrapPkExec();
+    wrapHeroAtkBot();
+    var R = gameR();
+    if (!R || !R.aiBotsActive) return;
+    var now = Date.now();
+    if (R.pkTarget && R.pkTarget.hp > 0) lastPkTarget = { id: R.pkTarget.id, t: now };
+    R.aiBotsActive.forEach(function (bot) {
+      if (!bot || !bot.id) return;
+      var prev = prevBotHp[bot.id];
+      if (bot.hp <= 0 && prev !== undefined && prev > 0) {
+        if (lastPkTarget.id === bot.id && now - lastPkTarget.t < 4000 && R.life > 0) {
+          setGrudge(bot);
+        }
+      }
+      prevBotHp[bot.id] = bot.hp;
+    });
   }
   function lineHTML(en) {
     var chLabel = en.ch === 'g' ? 'Bang' : (en.kind === 'arena' ? 'Đấu trường' : 'Thế giới');
@@ -1721,7 +2317,9 @@ window.__SOCIAL_POOLS = {
     try { ensureEntryButton(); } catch (e) {}
     try { ambientTick(); } catch (e) {}
     try { pollEvents(); } catch (e) {}
+    try { grudgeTick(); } catch (e) {}
   }, 1000);
+  setInterval(function () { try { grudgePoll(); } catch (e) {} }, 200);
 
   window.__social = {
     state: function () {
@@ -1734,7 +2332,13 @@ window.__SOCIAL_POOLS = {
         traits: es.reduce(function (acc, e) { var t = traitOf(e); acc[t] = (acc[t] || 0) + 1; return acc; }, {}),
         silence: silenceAmbient(),
         inTk: inTk(),
-        lastHeroChat: lastHeroChat
+        lastHeroChat: lastHeroChat,
+        lastReplyClass: lastReplyClass,
+        pendingReplies: pendingReplies,
+        grudges: es.filter(function (e) { return grudgeActive(e); }).map(function (e) {
+          return { id: e.id, name: e.name, kills: e.grudgeKills || 0,
+                   leftMin: Math.ceil((e.grudgeUntil - Date.now()) / 60000) };
+        })
       };
     },
     feed: function () { var st = socState(); return st ? st.feed.slice() : []; },
@@ -1750,6 +2354,17 @@ window.__SOCIAL_POOLS = {
     onArena: onArena,
     onArenaSim: onArenaSim,
     traitOf: traitOf,
+    onHeroChat: onHeroChat,
+    classify: classifyChat,
+    bossFacts: bossFacts,
+    bossAnswerLines: bossAnswerLines,
+    grudgeOf: function (id) {
+      var e = entryById(id);
+      return e ? { until: e.grudgeUntil || 0, kills: e.grudgeKills || 0, active: grudgeActive(e) } : null;
+    },
+    _grudgeTick: grudgeTick,
+    _grudgePoll: grudgePoll,
+    _grudgeExcluded: grudgeExcluded,
     _poll: pollEvents,
     _ambient: ambientTick
   };

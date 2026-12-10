@@ -912,6 +912,12 @@
       '<div class="lbRow"><label>Tinh Chùy</label><input type="number" id="lbAmtTc" min="1" value="100">' +
       '<button class="lbGrantBtn" id="lbGrantTc">Thêm</button></div>' +
       '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntTc">0</span> · dùng Thức Tỉnh trang bị (tẩy luyện dòng 7)</div>' +
+      '<div class="lbRow"><label>Ấn 120–180 (mỗi bậc)</label><input type="number" id="lbAmtAn" min="1" value="50">' +
+      '<button class="lbGrantBtn" id="lbGrantAn">Thêm</button></div>' +
+      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntAn">0</span> · nâng bậc trang bị 120–180 / Đằng Long bậc</div>' +
+      '<div class="lbRow"><label>Mảnh Boss (mỗi loại)</label><input type="number" id="lbAmtSh" min="1" value="20">' +
+      '<button class="lbGrantBtn" id="lbGrantSh">Thêm</button></div>' +
+      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntSh">0</span> · chế nhảy cóc / phân giải thành ấn</div>' +
       '</div></div>' +
       '<div class="lbSec"><button class="lbSecH" data-sec="plat"><span>⚜ Đồ Bạch Kim nguyên bộ</span><span class="lbChev">▾</span></button>' +
       '<div class="lbSecBody" id="lbSec-plat">' +
@@ -952,6 +958,8 @@
     document.getElementById('lbGrantCkh').addEventListener('click', function () { onGrantMat('ckh', 'lbAmtCkh', 'Chân Khí Hoàn'); });
     document.getElementById('lbGrantMys').addEventListener('click', function () { onGrantMat('mys', 'lbAmtMys', 'Thần Bí Khoáng Thạch'); });
     document.getElementById('lbGrantTc').addEventListener('click', function () { onGrantMat('tinhchuy', 'lbAmtTc', 'Tinh Chùy'); });
+    document.getElementById('lbGrantAn').addEventListener('click', function () { onGrantGear('an', 'lbAmtAn'); });
+    document.getElementById('lbGrantSh').addEventListener('click', function () { onGrantGear('sh', 'lbAmtSh'); });
     wrap.querySelectorAll('.lbSecH').forEach(function (h) {
       h.addEventListener('click', function () { toggleSec(h.getAttribute('data-sec')); });
     });
@@ -1151,6 +1159,28 @@
       setTimeout(function () { commitState(s); }, 350);
     } catch (e) { msg('Lỗi: ' + e.message); }
   }
+  /* Part 5: cấp ấn/mảnh trục 120–180 — cộng vào s.mats.misc rồi commit
+     như mọi grant khác. 'an' = mỗi bậc an_120..an_180; 'sh' = mỗi loại
+     mảnh sh_<bậc>_<ô> (70 loại). */
+  function onGrantGear(kind, inputId) {
+    if (!gameReady()) { msg('Game chưa sẵn sàng.'); return; }
+    var n = num(inputId);
+    if (n === null || n <= 0) { msg('Nhập số lượng lớn hơn 0.'); return; }
+    try {
+      var s = liveState();
+      if (!s.mats || typeof s.mats !== 'object') s.mats = {};
+      if (!s.mats.misc || typeof s.mats.misc !== 'object') s.mats.misc = {};
+      var tiers = [120, 130, 140, 150, 160, 170, 180];
+      var slots = ['weapon', 'armor', 'helm', 'belt', 'boot', 'cuff', 'amulet', 'ring1', 'ring2', 'pendant'];
+      tiers.forEach(function (t) {
+        if (kind === 'an') s.mats.misc['an_' + t] = (s.mats.misc['an_' + t] || 0) + n;
+        else slots.forEach(function (sl) { var k = 'sh_' + t + '_' + sl; s.mats.misc[k] = (s.mats.misc[k] || 0) + n; });
+      });
+      backupNow();
+      msg('Đã thêm ' + fmt(n) + (kind === 'an' ? ' ấn mỗi bậc 120–180' : ' mảnh boss mỗi loại') + '. Game sẽ tải lại.');
+      setTimeout(function () { commitState(s); }, 350);
+    } catch (e) { msg('Lỗi: ' + e.message); }
+  }
   function num(id) { var v = parseInt((document.getElementById(id).value || '').replace(/[^\d-]/g, ''), 10); return isNaN(v) ? null : v; }
 
   function openPanel() {
@@ -1169,6 +1199,8 @@
       document.getElementById('lbCntCkh').textContent = fmt(matCount(s, 'ckh'));
       document.getElementById('lbCntMys').textContent = fmt(matCount(s, 'mys'));
       document.getElementById('lbCntTc').textContent = fmt(matCount(s, 'tinhchuy'));
+      document.getElementById('lbCntAn').textContent = fmt(matCount(s, 'an_180'));
+      document.getElementById('lbCntSh').textContent = fmt(matCount(s, 'sh_180_weapon'));
       document.getElementById('lbLvl').value = s.lvl || 1;
       document.getElementById('lbReb').value = rebCountOf(s);
       refreshRebNote(s);
