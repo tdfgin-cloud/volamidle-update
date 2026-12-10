@@ -520,7 +520,7 @@ function arenaAnchorApply(opp, rank) {
     // stand-and-trade — steepen the low end only. Accuracy
     // is anchored to the hero's own ar so swings land at a
     // fair rate against his def instead of whiffing ~78%.
-    const offK = 1.7 + 0.9 * Math.max(0, Math.min(1, (r - 10) / 40));
+    const offK = 2.38 + 1.26 * Math.max(0, Math.min(1, (r - 10) / 40));
     opp.dmg = Math.max(1, Math.round(pkg.dmg * af * offK));
     if (pkg.arRef > 0) opp.ar = Math.max(opp.ar || 0, Math.round(pkg.arRef * af * 0.8));
     opp.max = Math.max(1, Math.round((pkg.castDps || pkg.hp * ARENA_BOT_HP_K) * ARENA_BOT_TTK * af * af));
@@ -592,10 +592,10 @@ function botHeroPackage() {
 // retune build. See patch_modes_v25.py for the measurements.
 // ============================================================
 const BOT_HERO_FRAC = 0.082;   // world / party / guild / boss-event bots
-const TK_HERO_FRAC = 0.06;    // TK battlefield bots (flat intake branch)
-const TK_OFF_DMG_K = 13.0;      // TK bot dmg-stat multiplier (see tkAnchorBot)
-const TK_OFF_FRAC = 0.03;      // TK officers (Pho/Dai Tuong)
-const TK_SOAI_FRAC = 0.04;     // TK Nguyen Soai
+const TK_HERO_FRAC = 0.084;    // TK battlefield bots (flat intake branch)
+const TK_OFF_DMG_K = 18.2;      // TK bot dmg-stat multiplier (see tkAnchorBot)
+const TK_OFF_FRAC = 0.042;      // TK officers (Pho/Dai Tuong)
+const TK_SOAI_FRAC = 0.056;     // TK Nguyen Soai
 function botHeroBarHp(pkg) {
   try { if (typeof R !== 'undefined' && R && R.P && R.P.life > 0) return R.P.life; } catch (e) {}
   return (pkg && pkg.hp) || 0;
@@ -611,7 +611,11 @@ function botHeroHitScale() {
     const bar = botHeroBarHp(pkg); if (!(bar > 0)) return 1;
     const def = (typeof R !== 'undefined' && R && R.P && R.P.def) || pkg.def || 100;
     const f40 = 100 / (100 + def * 0.4);
-    const k = (BOT_HERO_FRAC * bar) / (pkg.dmg * f40 * 0.975);
+    let k = (BOT_HERO_FRAC * bar) / (pkg.dmg * f40 * 0.975);
+    // v31: party bots fighting the hero inside the dau truong
+    // (arena) scene hit 40% harder; world/party/guild contexts
+    // outside the arena keep the plain BOT_HERO_FRAC pricing.
+    try { if (typeof R !== 'undefined' && R && R.dautruong) k *= 1.4; } catch (e) {}
     return Math.min(3, Math.max(0.05, k));
   } catch (e) { return 1; }
 }
@@ -641,7 +645,7 @@ function tkHeroHitScale(attacker) {
       frac = TK_HERO_FRAC * (1 + off / 40);
     } else {
       const pv = attacker.pointVal || 0;
-      frac = pv >= 50 ? 0.092 : pv >= 8 ? 0.08 : pv >= 3 ? 0.067 : 0.047;
+      frac = pv >= 50 ? 0.129 : pv >= 8 ? 0.112 : pv >= 3 ? 0.094 : 0.066;
     }
     const k = (frac * bar) / attacker.dmg;
     return Math.min(1000, Math.max(0.001, k));
@@ -4228,8 +4232,8 @@ if (typeof playerNameLabel !== 'function') window.playerNameLabel = function (x,
 function tk27HeroStrike(atk, heroUnit, stockDmg) {
   try {
     if (!atk || !heroUnit || !(heroUnit.max > 0)) return stockDmg;
-    const F = { bot: 0.073, player: 0.073, gen: 0.073, boss: 0.092, guard: 0.053, npc: 0.047 };
-    const f = (atk.kind && F[atk.kind] !== undefined) ? F[atk.kind] : 0.047;
+    const F = { bot: 0.102, player: 0.102, gen: 0.102, boss: 0.129, guard: 0.074, npc: 0.066 };
+    const f = (atk.kind && F[atk.kind] !== undefined) ? F[atk.kind] : 0.066;
     return Math.max(1, Math.round(heroUnit.max * f * (0.9 + Math.random() * 0.2)));
   } catch (e) { return stockDmg; }
 }
@@ -4441,6 +4445,7 @@ try {
 // boss instead. Scale each fresh wb16 spawn: x6 HP, x1.8 def,
 // resists floored at 80 — applied to the persisted state and to
 // the live field entity in the same pass (fraction-preserving).
+const WB16_HP_K31 = 15;   // v31 wb16 HP multiplier (tuned by measurement)
 function wb16Scale29() {
   try {
     if (typeof getWb16State !== 'function') return;
@@ -4448,16 +4453,16 @@ function wb16Scale29() {
     if (!st || !st.active || st.active.__v29s) return;
     const A = st.active;
     A.__v29s = true;
-    if (A.maxHp > 0) { A.maxHp = Math.round(A.maxHp * 6); A.hp = Math.round((A.hp || A.maxHp) * 6); }
-    if (A.def > 0) A.def = Math.round(A.def * 1.8);
-    if (A.res) for (const k in A.res) A.res[k] = Math.max(A.res[k] || 0, 80);
+    if (A.maxHp > 0) { A.maxHp = Math.round(A.maxHp * WB16_HP_K31); A.hp = Math.round((A.hp || A.maxHp) * WB16_HP_K31); }
+    if (A.def > 0) A.def = Math.round(A.def * 2.5);
+    if (A.res) for (const k in A.res) A.res[k] = Math.max(A.res[k] || 0, 90);
     if (typeof R !== 'undefined' && R && Array.isArray(R.enemies)) {
       const ent = R.enemies.find(e => e && e.isWb16);
       if (ent) {
-        if (ent.maxHp > 0) { ent.maxHp = Math.round(ent.maxHp * 6); ent.hp = Math.round((ent.hp || ent.maxHp) * 6); }
-        else if (ent.max > 0) { ent.max = Math.round(ent.max * 6); ent.hp = Math.round((ent.hp || ent.max) * 6); }
-        if (ent.def > 0) ent.def = Math.round(ent.def * 1.8);
-        if (ent.res) for (const k in ent.res) ent.res[k] = Math.max(ent.res[k] || 0, 80);
+        if (ent.maxHp > 0) { ent.maxHp = Math.round(ent.maxHp * WB16_HP_K31); ent.hp = Math.round((ent.hp || ent.maxHp) * WB16_HP_K31); }
+        else if (ent.max > 0) { ent.max = Math.round(ent.max * WB16_HP_K31); ent.hp = Math.round((ent.hp || ent.max) * WB16_HP_K31); }
+        if (ent.def > 0) ent.def = Math.round(ent.def * 2.5);
+        if (ent.res) for (const k in ent.res) ent.res[k] = Math.max(ent.res[k] || 0, 90);
       }
     }
   } catch (e) {}
@@ -4526,5 +4531,17 @@ try {
   window.__v30 = {
     roster: function () { try { return (typeof AI_BOT_DEFS !== 'undefined') ? AI_BOT_DEFS.length : -1; } catch (e) { return -2; } },
     tkPerSide: 30
+  };
+} catch (e) {}
+
+/* ================= MOD v31 (payload 1.4.120) =================
+   wb16 (hourly World Boss): HP x15, def x2.5, resists floored 90.
+   Arena + Tong Kim bot offence x1.40 across the board (Thanh:
+   "Cang manh danh cang hung"). */
+try {
+  window.__v31 = {
+    wb16HpK: (typeof WB16_HP_K31 !== 'undefined') ? WB16_HP_K31 : null,
+    tkHeroFrac: (typeof TK_HERO_FRAC !== 'undefined') ? TK_HERO_FRAC : null,
+    tkOffDmgK: (typeof TK_OFF_DMG_K !== 'undefined') ? TK_OFF_DMG_K : null
   };
 } catch (e) {}
