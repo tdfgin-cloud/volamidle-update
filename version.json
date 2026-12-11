@@ -1,11 +1,11 @@
 {
- "changelog": "Bản mới: giảm máu boss (Boss Hoàng Kim, Boss Thế Giới, Boss Bang) để đánh thấm, thanh máu nhúc nhích rõ — giáp và kháng giữ nguyên. Thêm ngọc Văn Cương (8 loại) và Kim Cương đục lỗ vào Lệnh Bài GM. Đổi phái giữ nguyên bộ Bạch Kim +16 và ngọc Văn Cương đã khảm: bộ đồ tự chuyển sang phái mới, không mất đồ.",
+ "changelog": "Bản mới: Boss Thế Giới giảm máu (trần thấp hơn 1/3), Boss tuần giảm máu và sát thương để đánh thắng được. Bán Bí Kíp 180 (4.000 KNB) và Đại Thành Bí Kíp 180 (20.000 KNB) trong Kỳ Trân Các. Bot biết dùng chiêu trấn phái 90 lên boss và nhân vật, ngoại trang bot nhiều màu sặc sỡ mỗi con một bộ. Ngựa lên cấp tối đa 20. Điểm cống hiến bang nhân 3 mọi nguồn.",
  "manifestUrl": "",
  "mobile": {
   "apkUrl": "",
   "minApkVersion": "1.0.6"
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
- "releaseDate": "2026-12-11",
- "version": "1.4.134"
+ "releaseDate": "2026-12-12",
+ "version": "1.4.135"
 }
