@@ -466,9 +466,20 @@ function botFashionFor(bot) {
     let hh = 0; for (let i = 0; i < nm.length; i++) hh = (hh * 31 + nm.charCodeAt(i)) >>> 0;
     const L = botFashionSets();
     if (!L.length) return null;
-    const f = L[hh % L.length];
-    const mk = r => ({ d: r.d, k: r.k, s: r.s, lvl: 10, set: { kind: f.kind, grp: f.grp, sid: r.sid } });
-    return { a: mk(f.a), h: mk(f.h), grp: f.grp };
+    // v46 (Thanh: "ngoai trang cua bot tang nhieu mau sac voi ngoai
+    // trang khac nhau cho sac so"): stride assignment by roster
+    // number over the full 612-set pool (platina+gold) so all 60
+    // bots wear DISTINCT outfits and neighbours land far apart in
+    // the pool (different set/colour family); odd-numbered bots mix
+    // a helm from the opposite half of the pool for two-tone colour.
+    // Deterministic by id/name = stable per bot, no save state.
+    const m46 = /bot_(\d+)/.exec(bot.id || bot.botId || '');
+    const num46 = m46 ? (+m46[1]) : 0;
+    const idx46 = num46 ? ((num46 * 53) % L.length) : (hh % L.length);
+    const f = L[idx46];
+    const fh = (num46 % 2 === 1) ? L[(idx46 + (L.length >> 1)) % L.length] : f;
+    const mk = (r, ff) => ({ d: r.d, k: r.k, s: r.s, lvl: 10, set: { kind: ff.kind, grp: ff.grp, sid: r.sid } });
+    return { a: mk(f.a, f), h: mk(fh.h, fh), grp: f.grp, grpH: fh.grp };
   } catch (e) { return null; }
 }
 // The hero's CURRENT horse as a look spec: a copy of his
@@ -495,8 +506,11 @@ function botGearLookSpec(bot, defWpn, horseP) {
     if (rb == null) { const e = (typeof botLifeEntry === 'function') ? botLifeEntry(bot) : null; if (e && typeof e.reborn === 'number') rb = e.reborn; }
     if (rb == null && typeof rebornN === 'function') rb = rebornN();
     if (rb != null) spec.reborn = rb;
-    const hasSet = lk && lk.armor && lk.armor.set;
-    if (!hasSet) { const fs = botFashionFor(bot); if (fs) { spec.armor = fs.a; spec.helm = fs.h; } }
+    // v46: fashion ALWAYS wins the armor/helm look (appearance
+    // only; stats stay anchored) — before, the sect Bạch Kim set
+    // look suppressed fashion for most bots, so crowds looked
+    // uniform per sect. Now every bot shows its own colourful set.
+    const fs = botFashionFor(bot); if (fs) { spec.armor = fs.a; spec.helm = fs.h; }
     const hs = botHeroHorseSpec();
     if (hs) spec.horse = hs;
   } catch (e) {}
