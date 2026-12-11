@@ -372,17 +372,15 @@
     }
     var grps = grpsForFac(fe.id);
     if (!grps.length) return { ok: false, msg: 'Phái ' + fe.n + ' chưa có bộ Hoàng Kim/Bạch Kim nào trong dữ liệu game.' };
-    var hw = heroWeapon(st), grp = grps[0];
-    if (hw) {
-      var gold = (window.JX && window.JX.sets && window.JX.sets.gold) || [];
-      var exact = null, samed = null;
-      grps.forEach(function (g) {
-        var wr = gold.filter(function (r) { return r && r.grp === g && (r.d === 0 || r.d === 1); });
-        if (exact === null && wr.some(function (r) { return r.d === hw.d && r.k === hw.k; })) exact = g;
-        if (samed === null && wr.some(function (r) { return r.d === hw.d; })) samed = g;
-      });
-      grp = (exact !== null) ? exact : (samed !== null ? samed : grps[0]);
-    }
+    /* v47 (Thanh 04:12: "Trong phan lay do chi de lay do Dang Long
+       thoi. Con lai bo di"): chi cap bo Dang Long dung phai. */
+    var grp = null;
+    grps.forEach(function (g) {
+      if (grp !== null) return;
+      var rowsG = pickSetRows(g, st);
+      if (rowsG.length && /Đằng Long/.test(setNameOf(rowsG))) grp = g;
+    });
+    if (grp === null) return { ok: false, msg: 'Phái ' + fe.n + ' chưa có bộ Đằng Long trong dữ liệu game.' };
     var rows = pickSetRows(grp, st);
     if (!rows.length) return { ok: false, msg: 'Không đọc được dữ liệu bộ của phái ' + fe.n + '.' };
     return { ok: true, fac: fe, grp: grp, rows: rows, setName: setNameOf(rows) };
@@ -393,7 +391,7 @@
     if (!btn || !note) return;
     LB_PLAN = null;
     if (!st) {
-      btn.textContent = 'Lấy bộ Bạch Kim';
+      btn.textContent = 'Lấy bộ Đằng Long';
       note.textContent = 'Hãy vào nhân vật trước đã.';
       btn.disabled = true; btn.style.opacity = '.55';
       try { renderPickList(null); } catch (e) {}
@@ -403,17 +401,17 @@
       var plan = platPlan(st);
       if (plan.ok) {
         LB_PLAN = plan;
-        btn.textContent = 'Lấy bộ Bạch Kim — ' + plan.fac.n;
+        btn.textContent = 'Lấy bộ Đằng Long — ' + plan.fac.n;
         var free = gameConst('INV_MAX', 60) - ((st.inv || []).length);
         note.textContent = 'Bộ ' + plan.setName + ' · ' + plan.rows.length + ' món · túi còn ' + free + ' ô trống';
         btn.disabled = false; btn.style.opacity = '';
       } else {
-        btn.textContent = 'Lấy bộ Bạch Kim';
+        btn.textContent = 'Lấy bộ Đằng Long';
         note.textContent = plan.msg;
         btn.disabled = true; btn.style.opacity = '.55';
       }
     } catch (e) {
-      btn.textContent = 'Lấy bộ Bạch Kim';
+      btn.textContent = 'Lấy bộ Đằng Long';
       note.textContent = 'Chưa đọc được dữ liệu phái/bộ.';
       btn.disabled = true; btn.style.opacity = '.55';
     }
@@ -927,13 +925,8 @@
       '</div></div>' +
       '<div class="lbSec"><button class="lbSecH" data-sec="plat"><span>⚜ Đồ Bạch Kim nguyên bộ</span><span class="lbChev">▾</span></button>' +
       '<div class="lbSecBody" id="lbSec-plat">' +
-      '<button class="lbBig" id="lbPlat">Lấy bộ Bạch Kim</button>' +
+      '<button class="lbBig" id="lbPlat">Lấy bộ Đằng Long</button>' +
       '<div class="sub" id="lbPlatNote" style="margin:2px 0 0"></div>' +
-      '<button class="lbBtn2" id="lbPickToggle" style="width:100%;margin-top:8px">Chọn bộ Bạch Kim ▾</button>' +
-      '<div id="lbPickWrap" style="display:none">' +
-      '<div id="lbPickList"></div>' +
-      '<div class="sub" id="lbPickInfo" style="margin:6px 0 0;text-align:left;white-space:pre-line"></div>' +
-      '<button class="lbBig" id="lbPickGrant" disabled style="opacity:.55">Lấy bộ đã chọn (Bạch Kim)</button>' +
       '</div>' +
       '</div></div>' +
       '<div class="lbSec"><button class="lbSecH" data-sec="misc"><span>⚙ Công tắc &amp; Save</span><span class="lbChev">▾</span></button>' +
@@ -973,14 +966,14 @@
     });
     applySecStates();
     document.getElementById('lbPlat').addEventListener('click', onPlat);
-    document.getElementById('lbPickToggle').addEventListener('click', function () {
+    var _lbT=document.getElementById('lbPickToggle'); if(_lbT)_lbT.addEventListener('click', function () {
       var w = document.getElementById('lbPickWrap');
       var open = w.style.display !== 'none';
       w.style.display = open ? 'none' : 'block';
       var t = document.getElementById('lbPickToggle');
       t.textContent = t.textContent.replace(open ? '▴' : '▾', open ? '▾' : '▴');
     });
-    document.getElementById('lbPickGrant').addEventListener('click', onPickGrant);
+    var _lbG=document.getElementById('lbPickGrant'); if(_lbG)_lbG.addEventListener('click', onPickGrant);
     document.getElementById('lbExport').addEventListener('click', onExport);
     document.getElementById('lbImport').addEventListener('click', onImport);
     document.getElementById('lbBackup').addEventListener('click', function () { msg(backupNow() ? 'Đã sao lưu save hiện tại.' : 'Chưa có save để sao lưu.'); });
