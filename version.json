@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: sửa đấu trường (máu về 0 là kết thúc ngay, không còn thua hết thời gian) + cân bằng sát thương boss (bot ngang lực chiến giờ đánh boss ngang tầm mình, bảng sát thương không còn 90% với 2%; boss tăng giáp và kháng thay vì tăng máu) + bot thông minh hơn: biết combo chiêu (khống chế rồi dồn sát thương), biết tiến biết lùi khi PK, tập trung đánh cùng mục tiêu, rút lui khi thua thế.",
+ "changelog": "Bản mới: giảm máu boss (Boss Hoàng Kim, Boss Thế Giới, Boss Bang) để đánh thấm, thanh máu nhúc nhích rõ — giáp và kháng giữ nguyên. Thêm ngọc Văn Cương (8 loại) và Kim Cương đục lỗ vào Lệnh Bài GM. Đổi phái giữ nguyên bộ Bạch Kim +16 và ngọc Văn Cương đã khảm: bộ đồ tự chuyển sang phái mới, không mất đồ.",
  "manifestUrl": "",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-11",
- "version": "1.4.133"
+ "version": "1.4.134"
 }
