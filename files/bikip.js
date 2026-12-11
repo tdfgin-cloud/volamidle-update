@@ -64,6 +64,14 @@
     {
       key: 'dtbk150', kind: 'bkd150', price: 10000, name: 'Đại Thành Bí Kíp 150', tiers: [90, 150],
       d: 'Bấm Dùng: toàn bộ võ công 150 (và 90) của môn phái đạt đại thành (cấp tối đa), mọi võ công đã học lên cấp tối đa'
+    },
+    {
+      key: 'mt180', kind: 'bk180', price: 4000, name: 'Bí Kíp 180', tiers: [180], regular: true,
+      d: 'Bấm Dùng: lĩnh ngộ võ công 180 của môn phái (cấp 1), tự luyện lên khi diệt quái'
+    },
+    {
+      key: 'dtbk180', kind: 'bkd180', price: 20000, name: 'Đại Thành Bí Kíp 180', tiers: [90, 150, 180],
+      d: 'Bấm Dùng: toàn bộ võ công 180 (và 150, 90) của môn phái đạt đại thành (cấp tối đa), mọi võ công đã học lên cấp tối đa'
     }
   ];
   var ICON = 'img/ep/mt90.png'; /* game dùng chung icon này cho Bí Kíp 90 lẫn 150 */
@@ -154,7 +162,7 @@
       var mx = def.max | 0;
       if (!mx) return;
       if ((S.sk[id] | 0) < mx) { S.sk[id] = mx; maxed.push(def.n); }
-      if ((def.tier === 90 || def.tier === 150) && !isBranch(id)) {
+      if ((def.tier === 90 || def.tier === 150 || def.tier === 180) && !isBranch(id)) {
         var e = S.skL[id] || (S.skL[id] = { lv: 0, xp: 0 });
         if ((e.lv | 0) !== mx || (e.xp | 0) !== 0) { e.lv = mx; e.xp = 0; }
       }
@@ -180,18 +188,37 @@
     return { maxed: maxed, unlocked: unlocked };
   }
 
+  /* v46 Bí Kíp 180 thường: lĩnh ngộ chiêu 180 của phái ở cấp 1
+     (như sách gốc 90/150 dạy chiêu rồi tự luyện); đã học rồi thì
+     không trừ sách. Không đặt cổng cấp 180 — như hai cuốn Đại
+     Thành, đây là vật phẩm tiện ích Thanh đặt bán. */
+  function applyRegular(book) {
+    if (typeof S === 'undefined' || !S || typeof SK === 'undefined' || !S.fac) return null;
+    S.sk = S.sk || {}; S.skL = S.skL || {}; S.bkOk = S.bkOk || {};
+    var learned = [];
+    Object.keys(SK).forEach(function (id) {
+      var def = SK[id];
+      if (!def || def.tier !== 180 || def.f !== S.fac) return;
+      if ((S.sk[id] | 0) > 0 || S.bkOk[id]) return;
+      S.bkOk[id] = 1; S.sk[id] = 1;
+      S.skL[id] = { lv: 1, xp: 0 };
+      learned.push(def.n);
+    });
+    return learned.length ? { maxed: [], unlocked: learned } : null;
+  }
+
   function onUse(book) {
     if (have(book.kind) <= 0) return;
-    var r = applyBook(book);
+    var r = book.regular ? applyRegular(book) : applyBook(book);
     if (!r) {
-      if (typeof toast === 'function') toast('⚠️ Võ công đã đạt tối đa, không cần dùng thêm');
+      if (typeof toast === 'function') toast(book.regular ? '⚠️ Đã lĩnh ngộ võ công 180 rồi, không cần dùng thêm' : '⚠️ Võ công đã đạt tối đa, không cần dùng thêm');
       return;
     }
     addKind(book.kind, -1);
     try { if (typeof recalc === 'function') recalc(); } catch (e) {}
     try { if (typeof save === 'function') save(); } catch (e) {}
     if (typeof toast === 'function') {
-      toast('📖 ' + book.name + ': ' + (r.unlocked.length ? 'lĩnh ngộ ' + r.unlocked.join(', ') + ' — ' : '') + 'toàn bộ võ công đạt đại thành!');
+      toast('📖 ' + book.name + ': ' + (r.unlocked.length ? 'lĩnh ngộ ' + r.unlocked.join(', ') + (book.regular ? '!' : ' — ') : '') + (book.regular ? '' : 'toàn bộ võ công đạt đại thành!'));
     }
     try { if (typeof ktcModal === 'function') ktcModal(); } catch (e) {}
   }

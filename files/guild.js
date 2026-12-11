@@ -1084,7 +1084,7 @@
   ];
   var GS_COST = [200, 350, 550, 800, 1150, 1600, 2150, 2800, 3600, 4600];
   var GS_THRESH = [0, 0, 5000, 12000, 25000, 45000, 75000, 115000, 170000, 240000, 330000];
-  var GS_DAY_CAP = 300, GS_ARENA_DAY_CAP = 30, GS_DONATE_DAY_CAP = 50;
+  var GS_DAY_CAP = 900, GS_ARENA_DAY_CAP = 90, GS_DONATE_DAY_CAP = 150; /* v46: Thanh 'nang diem cong hien bang' x3 */
   var GS_PREF = {
     ta:    ['dmg', 'boss', 'hp', 'speed', 'def', 'res', 'regen', 'luck', 'exp', 'gold'],
     chanh: ['hp', 'def', 'res', 'regen', 'dmg', 'boss', 'exp', 'luck', 'gold', 'speed'],
@@ -1167,6 +1167,7 @@
   /* one earning table, hero and bots; soft caps per member/day */
   function gsEarnInto(key, personal, pts, src) {
     if (key === null || !(pts > 0) || !personal) return 0;
+    pts = pts * 3; /* v46: moi nguon cong hien x3 (hero + bot, mot bang) */
     var today = gsDayKey();
     if (personal.day !== today) { personal.day = today; personal.amt = 0; personal.arena = 0; personal.donate = 0; }
     var got = pts;
@@ -1271,7 +1272,7 @@
     var today = gsDayKey();
     if (personal.day !== today) { personal.day = today; personal.amt = 0; personal.arena = 0; personal.donate = 0; }
     if ((personal.donate || 0) >= GS_DONATE_DAY_CAP) return 'Hôm nay đã đóng đủ ' + GS_DONATE_DAY_CAP + ' điểm.';
-    if ((S.gold || 0) < 100000) return 'Cần 100.000 lượng để đóng 10 điểm cống hiến.';
+    if ((S.gold || 0) < 100000) return 'Cần 100.000 lượng để đóng 30 điểm cống hiến.';
     S.gold -= 100000;
     var got = gsEarnHero(10, 'donate');
     saveNow();
@@ -1975,7 +1976,7 @@
     saveNow();
     var myName = nameOfKey(heroGuildKey()) || (S && S.guild && S.guild.name) || '';
     rvMarquee('🏆 ' + myName + ' đánh tan đội báo thù của ' + guildName(act.gid) + '!');
-    toast('🏆 Báo thù thắng! +' + fmt(gold) + ' vàng · +' + knb + ' KNB · +75 cống hiến bang.');
+    toast('🏆 Báo thù thắng! +' + fmt(gold) + ' vàng · +' + knb + ' KNB · +225 cống hiến bang.');
     var mates = guildMates();
     if (mates.length) rvSpeak(mates[Math.floor(Math.random() * mates.length)], 'winMate',
       { rival: guildName(act.gid) });
@@ -4858,4 +4859,60 @@
       if (tickN % 20 === 0) botClimbTick(); /* ~10s */
     } catch (e) {}
   }, 500);
+})();
+
+/* ===== v46 FULL NGỰA (Thanh 2026-12-12: "Chỉnh cho mình full ngựa
+   với full cấp ngựa luôn") — ngựa đang cưỡi lên cấp tối đa 20
+   (HORSE_MAX/THAN_MA_MAX đều 20) bằng chính hàm cộng EXP của game,
+   idempotent mỗi lần load; chưa có ngựa thì mở rương ngựa, mặc con
+   tốt nhất trong túi rồi max cấp. Bot tự mirror ngựa của hero qua
+   botHeroHorseSpec (đọc live S.eq.horse) nên đi theo bản max. */
+(function () {
+  'use strict';
+  var done = false, boxTried = false;
+  function horseLvOf(it) {
+    try { if (typeof horseLv === 'function') return horseLv(it) | 0; } catch (e) {}
+    try { if (typeof horseLevel === 'function') return horseLevel(it) | 0; } catch (e) {}
+    return 0;
+  }
+  function tick() {
+    try {
+      if (typeof S === 'undefined' || !S || !S.eq) return;
+      if (!S.eq.horse) {
+        /* chưa có ngựa: mở rương một lần, mặc con ngựa trong túi;
+           chưa được thì chờ tiếp (Thanh mặc ngựa sau vẫn max) */
+        try {
+          if (!boxTried && typeof horseBoxGive === 'function' && typeof horseBoxUse === 'function') {
+            boxTried = true;
+            horseBoxGive(1); horseBoxUse(1);
+          }
+        } catch (e) {}
+        var inv = S.inv || [];
+        var best = null;
+        for (var i = 0; i < inv.length; i++) {
+          var it = inv[i];
+          if (it && it.d === 10 && (!best || (it.lvl || 0) > (best.lvl || 0))) best = it;
+        }
+        if (best) {
+          S.eq.horse = best;
+          S.inv = inv.filter(function (x) { return x !== best; });
+        } else { return; }
+      }
+      if (horseLvOf(S.eq.horse) >= 20) { done = true; return; }
+      if (typeof horseGainXp === 'function') horseGainXp(100000000);
+      else if (typeof tmGainXp === 'function') tmGainXp(100000000);
+      if (horseLvOf(S.eq.horse) >= 20) {
+        done = true;
+        try { if (typeof recalc === 'function') recalc(); } catch (e) {}
+        try { if (typeof save === 'function') save(); } catch (e) {}
+        try { if (typeof toast === 'function') toast('🐎 Ngựa đã đạt cấp tối đa 20!'); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  var iv = setInterval(function () { tick(); if (done) clearInterval(iv); }, 1000);
+  setTimeout(function () { clearInterval(iv); }, 600000);
+  window.__v46Horse = function () {
+    try { return { horse: S && S.eq && S.eq.horse ? S.eq.horse.n : null, lv: S && S.eq && S.eq.horse ? horseLvOf(S.eq.horse) : null, done: done }; }
+    catch (e) { return null; }
+  };
 })();
