@@ -2018,6 +2018,16 @@ function botAiPref(bot) {
   if (bot.type === 'melee') pref = 78;
   // DoT sects back off while their poison is working on the current target
   if (prof.arch === 'dot' && bot.target && bot.target.ent && botAiDotOn(bot, bot.target.ent)) pref += 45;
+  // v44 IQ (Thanh: "biet tien biet lui"): after the combo is dumped
+  // (control + nuke both on cooldown) vs a player target, fight from
+  // a wider band while cooldowns recover instead of face-tanking.
+  try {
+    const kit44 = botAiKit(bot);
+    if (bot.target && (bot.target.type === 'hero' || bot.target.type === 'bot') &&
+        kit44.control && kit44.nuke &&
+        !botAiReady(bot, kit44.control) && !botAiReady(bot, kit44.nuke)) pref += 50;
+    if (bot.type !== 'melee' && pref < 190) pref = 190; // ranged never face-tank
+  } catch (e) {}
   return pref;
 }
 
@@ -2246,6 +2256,35 @@ function botAiDecide(bot, targetObj) {
     if (mx > 0) hpPct = ent.hp / mx;
   }
   const pick = function (id, kind) { return { skill: SK[id], kind: kind }; };
+  // ---- v44 IQ COMBO (Thanh: "bot biet tan dung combo chieu thuc"):
+  // sequence-aware casting vs player targets: opener control ->
+  // burst inside the control window -> finisher at kill threshold.
+  // Metrics on window.__iq44 for harness before/after.
+  const iq44 = (typeof window !== 'undefined') ? (window.__iq44 = window.__iq44 || { control: 0, comboBurst: 0, ult: 0, ultWindow: 0, ultKill: 0, retreats: 0, pots: 0 }) : null;
+  const isPlayerTgt44 = (targetObj.type === 'hero' || targetObj.type === 'bot');
+  if (bot._comboTgt !== ent) { bot._comboTgt = ent; bot._comboUntil = 0; bot._comboPhase = 'setup'; }
+  if (isPlayerTgt44 && bot._comboUntil > _gt26) {
+    // BURST phase: spend the window on the biggest ready hit
+    if (kit.nuke && botAiReady(bot, kit.nuke) && (hpPct === null || hpPct <= 1.01)) {
+      bot._comboUntil = 0; bot._comboPhase = 'recover'; bot._lastNukeT = _gt26;
+      if (iq44) { iq44.comboBurst++; iq44.ult++; iq44.ultWindow++; if (hpPct !== null && hpPct <= 0.4) iq44.ultKill++; }
+      return pick(kit.nuke, 'nuke');
+    }
+    if (kit.aoe && kit.aoe !== kit.nuke && botAiReady(bot, kit.aoe)) {
+      bot._comboUntil = 0; bot._comboPhase = 'recover';
+      if (iq44) iq44.comboBurst++;
+      return pick(kit.aoe, 'aoe');
+    }
+    // no burst ready: fall through to rotation inside the window
+  }
+  if (isPlayerTgt44 && kit.control && kit.control !== kit.nuke && botAiReady(bot, kit.control) &&
+      (botAiReady(bot, kit.nuke) || botAiReady(bot, kit.aoe) || fightAge < 1.2) &&
+      (hpPct === null || hpPct > 0.25)) {
+    // SETUP phase: control opener only when a burst can follow it
+    bot._comboUntil = _gt26 + 2.6; bot._comboPhase = 'burst';
+    if (iq44) iq44.control++;
+    return pick(kit.control, 'control');
+  }
   // 1) DoT opener — poison first, then let it work
   if (kit.dot && botAiReady(bot, kit.dot) && !botAiDotOn(bot, ent)) return pick(kit.dot, 'dot');
   // 2) curse opener vs a fresh/strong target (resist shred)
@@ -2262,7 +2301,7 @@ function botAiDecide(bot, targetObj) {
   // actually in range. Execute (rule 3) still finishes low
   // targets first.
   if (kit.nuke && botAiReady(bot, kit.nuke) && hpPct !== null &&
-    hpPct > execAt && hpPct <= 0.8 && fightAge > 3.5 &&
+    hpPct > execAt && hpPct <= 0.65 && fightAge > 6 &&
     (targetObj.type === 'hero' || targetObj.type === 'bot') &&
     dist <= ((SK[kit.nuke] && SK[kit.nuke].radius) || 90) + 60) return pick(kit.nuke, 'nuke');
   // 4) control (v26): deterministic opener on a fresh fight
@@ -2501,6 +2540,12 @@ function bossBangScaleField() {
         m.max = Math.round((m.max || m.hp) * BOSSBANG_FIELD_HP);
         m.hp = m.max;
         m.dmg = Math.round((m.dmg || 0) * BOSSBANG_FIELD_DMG);
+        // v44 (Thanh: "khong tang mau thi tang giap voi khang"):
+        // armour/resists up, HP multiplier unchanged. The taken-mul
+        // wrappers below make the giap/khang real on both paths.
+        m.def = Math.round((m.def || 50) * 40);
+        if (m.res) for (const k44 in m.res) m.res[k44] = Math.max(m.res[k44] || 0, 92);
+        m._v44Armor = 1;
       }
     }
   } catch (e) {}
@@ -2518,6 +2563,9 @@ function bossBangScaleTown() {
       if (a.max !== undefined) a.max = a.maxHp;
       a.hp = a.maxHp;
       a.dmg = Math.round((a.dmg || 0) * BOSSBANG_TOWN_DMG);
+      a.def = Math.round((a.def || 50) * 40);
+      if (a.res) for (const k44 in a.res) a.res[k44] = Math.max(a.res[k44] || 0, 92);
+      a._v44Armor = 1;
       a._v16BossMax = a.maxHp;
       a._v16BossDmg = a.dmg;
     } else {
@@ -3051,7 +3099,15 @@ function bcTargetFor(bot, bossEnt, kind) {
         if (dBoss > 520) continue;
         const dMe = Math.hypot(o.x - bot.x, o.y - bot.y);
         if (dMe > 760) continue;
-        const score = dMe + Math.random() * 220;
+        // v44 IQ: focus-fire the guildmates' target and finish
+        // low-HP rivals instead of spreading damage.
+        let focus44 = 0;
+        for (const a44 of R.aiBotsActive) {
+          if (!a44 || a44 === bot || a44.hp <= 0 || a44.removed) continue;
+          if (bcKeyOfBot(a44) === myKey && a44.target && a44.target.ent === o) focus44++;
+        }
+        const hpF44 = o.maxHp > 0 ? o.hp / o.maxHp : 1;
+        const score = dMe + hpF44 * 300 - focus44 * 200 + Math.random() * 80;
         if (score < bestScore) { bestScore = score; best = o; bestType = 'bot'; }
       }
       if (endPh && typeof H !== 'undefined' && H && typeof R !== 'undefined' && R && R.life > 0) {
@@ -3638,11 +3694,33 @@ function pkBotTick(dt) {
     botLifeApplyBand(bot, true);
     // ---- DEPARTURE (walk out, then despawn) ----
     if (botLifeDepartTick(bot, dt)) { botAiSyncOut(bot); continue; }
-    // ---- POTION (v16): a player drinks before deciding to run ----
-    if (bot.maxHp > 0 && bot.hp / bot.maxHp < 0.42) botAiPotion(bot);
-    // ---- FLEE & RECOVER ----
+    // ---- POTION (v16 + v44 predictive): drink earlier when a
+    // player target is in burst range, not only at the threshold ----
+    const hpFrac0 = bot.maxHp > 0 ? bot.hp / bot.maxHp : 1;
+    const tgtPlayer44 = bot.target && (bot.target.type === 'hero' || bot.target.type === 'bot');
+    if (bot.maxHp > 0 && (hpFrac0 < 0.42 || (tgtPlayer44 && hpFrac0 < 0.58 && distToHero < 200))) {
+      if (botAiPotion(bot) && typeof window !== 'undefined' && window.__iq44) window.__iq44.pots++;
+    }
+    // ---- FLEE & RECOVER (v44: retreat sooner when outnumbered) ----
     const hpFrac = bot.maxHp > 0 ? bot.hp / bot.maxHp : 1;
-    if (!bot.fleeing && hpFrac < 0.30 && (bot.target || bot.hostile)) {
+    let fleeAt44 = 0.30;
+    try {
+      if ((bot.target || bot.hostile) && R.aiBotsActive) {
+        let foes44 = (bot.hostile && R.life > 0 && distToHero < 420) ? 1 : 0, allies44 = 0;
+        const myK44 = bcKeyOfBot(bot);
+        for (const o44 of R.aiBotsActive) {
+          if (!o44 || o44 === bot || o44.hp <= 0 || o44.removed) continue;
+          if (Math.hypot(o44.x - bot.x, o44.y - bot.y) > 420) continue;
+          const k44 = bcKeyOfBot(o44);
+          if (myK44 && k44 === myK44) allies44++;
+          else if (o44.target && o44.target.ent === bot) foes44++;
+        }
+        if (foes44 >= allies44 + 2) fleeAt44 = 0.45;
+        else if (foes44 >= allies44 + 1) fleeAt44 = 0.38;
+      }
+    } catch (e) {}
+    if (!bot.fleeing && hpFrac < fleeAt44 && (bot.target || bot.hostile)) {
+      if (typeof window !== 'undefined' && window.__iq44) window.__iq44.retreats++;
       bot.fleeing = true;
       try { if (window.__social) window.__social.onBotFlee(bot); } catch (e) {} // v34 social banter
       if (bot.target && bot.target.ent) { bot.fleeX = bot.target.ent.x; bot.fleeY = bot.target.ent.y; }
@@ -3884,9 +3962,9 @@ function pkBotTick(dt) {
           }
         }
       } else {
-        if (dist < botAiPref(bot) - 55) {
+        if (dist < botAiPref(bot) - 35) {
           bot.kiting = true;
-          const step = bot.spd * 1.35 * dt;
+          const step = bot.spd * 1.5 * dt;
           // v26: retreat diagonally (radial + orbit tangent),
           // not a straight back-pedal into the scenery.
           const _sd = bot._strDir || 1;
@@ -4030,6 +4108,36 @@ function botExecuteAttack(bot, targetObj) {
   const buffF = (bot._buffUntil && bot._buffUntil > gt) ? 1.12 : 1;
   const curseF = (bot._curseEnt === ent && (bot._curseT || 0) > gt) ? 1.1 : 1;
   let roll = bot.dmg * (0.85 + Math.random() * 0.3) * hurtF * buffF * curseF;
+  // ---- v44 BOSS DPS (Thanh: bots at equal luc chien dealt <2% of
+  // boss HP vs his 90%): bot.dmg is priced from the RAW package
+  // (H/12-based) while the hero delivers cast-multiplied DPS, so
+  // bot boss damage was ~30-50x under his. Price bot boss swings
+  // off the same castDps anchor as arena/TK durability: final
+  // delivered DPS = K x castDps x band(af), K per boss kind
+  // (hero delivered/castDps differs by boss resists: gold ~0.58,
+  // wb16 ~0.17, guild in between). Mitigation (giap/khang mul
+  // below) is divided out so K is the FINAL delivered rate.
+  const bossKind44 = (targetObj.type === 'goldBoss' || (ent && ent.goldBoss)) ? 'gold'
+    : (ent && ent.isWb16) ? 'wb16'
+    : (ent && ent.guildBoss) ? 'guild' : null;
+  let bossDesired44 = 0;
+  if (bossKind44) {
+    try {
+      const pkg44 = (typeof botHeroPackage === 'function') ? botHeroPackage() : null;
+      if (pkg44 && pkg44.castDps > 0) {
+        let aoff44 = (typeof bot.off === 'number') ? bot.off : 0;
+        const af44 = 1 + ((Math.max(-3, Math.min(3, aoff44)) + 3) / 6) * 0.3;
+        const K44 = bossKind44 === 'wb16' ? 0.10 : bossKind44 === 'guild' ? 0.07 : 0.015;
+        const mul44 = bossKind44 === 'wb16' ? WB16_TAKEN_MUL : bossKind44 === 'guild' ? 0.2 : 0.004;
+        const interval44 = bot.type === 'melee' ? 0.45 : 0.75;
+        bossDesired44 = pkg44.castDps * K44 * af44 * interval44;
+        const pre44 = bossDesired44 / mul44;
+        if (targetObj.type === 'goldBoss') roll = pre44 + ((R.goldBoss && R.goldBoss.def) || 100) * 0.15;
+        else roll = (pre44 + (ent.def || 10) * 0.3) / 1.5;
+        roll *= (0.9 + Math.random() * 0.2) * hurtF * buffF * curseF;
+      }
+    } catch (e) {}
+  }
   if (dec.kind === 'dot') roll *= 0.6;      // poison pays part now, part over time
   if (dec.kind === 'curse') roll *= 0.5;    // the shred cast itself hits softly
   if (dec.kind === 'curse') { bot._curseEnt = ent; bot._curseT = gt + 8; }
@@ -4051,6 +4159,7 @@ function botExecuteAttack(bot, targetObj) {
       dotPs = Math.max(2, roll / 0.6 * 1.5 - (ent.def || 10) * 0.3) * 0.22;
     }
   }
+  if (bossKind44 && bossDesired44 > 0 && dotPs > bossDesired44 * 0.3) dotPs = bossDesired44 * 0.3;
   const registerDot = function () {
     if (dec.kind !== 'dot' || dotPs <= 0) return;
     if (!bot._dots) bot._dots = [];
@@ -4672,9 +4781,9 @@ function wb16Scale29() {
       A.maxHp = newMax;
       A.hp = Math.max(1, Math.round(newMax * frac));
     } else if (newMax > 0) { A.maxHp = newMax; A.hp = newMax; }
-    if (raw && raw.def > 0) A.def = Math.round(raw.def * 2.5);
-    else if (A.def > 0) A.def = Math.round(A.def * (applied === 6 ? (2.5 / 1.8) : 2.5));
-    if (A.res) for (const k in A.res) A.res[k] = Math.max(A.res[k] || 0, 95);
+    if (raw && raw.def > 0) A.def = Math.round(raw.def * 6);
+    else if (A.def > 0) A.def = Math.round(A.def * (applied === 6 ? (6 / 1.8) : 6));
+    if (A.res) for (const k in A.res) A.res[k] = Math.max(A.res[k] || 0, 98);
     A.__v29s = true;
     A.__wbK = WB16_HP_K31;
     A.__wb33 = 1;
@@ -4688,7 +4797,7 @@ function wb16Scale29() {
           ent.hp = Math.max(1, Math.round(newMax * efrac));
         }
         if (A.def > 0) ent.def = A.def;
-        if (ent.res) for (const k in ent.res) ent.res[k] = Math.max(ent.res[k] || 0, 95);
+        if (ent.res) for (const k in ent.res) ent.res[k] = Math.max(ent.res[k] || 0, 98);
       }
     }
   } catch (e) {}
@@ -4708,8 +4817,8 @@ try {
 // "mau nhieu ma it khang danh cung nhanh chet"). Floor goes to 95
 // AND the boss takes WB16_TAKEN_MUL of incoming damage on the two
 // paths that hurt it (hero casts, bot swings), ~doubling TTK.
-const WB16_RES_FLOOR33 = 95;
-const WB16_TAKEN_MUL = 0.5;
+const WB16_RES_FLOOR33 = 98;
+const WB16_TAKEN_MUL = 0.12; // v44: bots now deal hero-league boss DPS; giap/khang up (def x6, res 98), HP x15 unchanged
 function wb33ResistTopUp(A) {
   try {
     if (!A || A.__wb33) return;
@@ -4882,4 +4991,108 @@ try {
     lvlBand: [BOTLIFE_LVL_OFF_LO, BOTLIFE_LVL_OFF_HI],
     strBand: [1.0, 1.3]
   };
+} catch (e) {}
+
+/* ================= MOD v44 (payload 1.4.133) =================
+   (1) ARENA hero death: stock arenaCheckCombat only settles the
+   timer; opponent death settles via the kill path, but NOTHING
+   checked R.life<=0 in a ranked duel — regen lifted HP off 0 and
+   the fight ran to timeout (Thanh 2026-12-11: "Mau ve 0 khong
+   thua ma thua het thoi gian"). Same class as v29 battle-TK.
+   heroDeath() already settles an arena loss correctly (verified:
+   match cleared, teleport to Ba Lang, rank unchanged), so the
+   check just has to fire it. Wrapped on both arenaCheckCombat
+   (per-frame combat check) and dautruongTick (scene tick).
+   (2) Gold/guild boss giap/khang mitigation: bot boss DPS is now
+   priced in the hero's league (botExecuteAttack v44), so boss
+   armour/resists carry the TTK instead of HP (Thanh: "Khong
+   tang mau thi tang giap voi khang len"). Taken-mul wrappers on
+   heroHit + botExecuteAttack, same pattern as wb16 v33. */
+function arena44DeathCheck() {
+  try {
+    if (typeof R === 'undefined' || !R || !R.dautruong || !R.arenaMatch) return;
+    const m = R.arenaMatch;
+    if (m.won || m.failed) return;
+    if (!(R.life <= 0) && !R._v44DeadFlag) return;
+    R._v44DeadFlag = 0;
+    m.failed = true;
+    if (typeof heroDeath === 'function') heroDeath();
+  } catch (e) {}
+}
+// Regen lifts R.life off 0 inside the same tick, before any
+// per-frame check runs — trap the setter so death fires at the
+// damage moment, not after the heal.
+function arena44ArmLifeTrap() {
+  try {
+    if (typeof R === 'undefined' || !R || R._v44Trap) return;
+    let val44 = R.life;
+    Object.defineProperty(R, 'life', {
+      configurable: true, enumerable: true,
+      get: function () { return val44; },
+      set: function (v) {
+        val44 = v;
+        if (v <= 0 && R.arenaMatch && R.dautruong) { R._v44DeadFlag = 1; setTimeout(arena44DeathCheck, 0); }
+      }
+    });
+    R._v44Trap = 1;
+  } catch (e) {}
+}
+setInterval(arena44ArmLifeTrap, 500);
+try {
+  const _oasf44 = arenaStartFight;
+  if (typeof _oasf44 === 'function') arenaStartFight = function () {
+    try { if (typeof R !== 'undefined' && R) R._v44DeadFlag = 0; } catch (e) {}
+    arena44ArmLifeTrap();
+    return _oasf44.apply(null, arguments);
+  };
+} catch (e) {}
+try {
+  const _oacc44 = arenaCheckCombat;
+  if (typeof _oacc44 === 'function') arenaCheckCombat = function () {
+    arena44DeathCheck();
+    return _oacc44.apply(null, arguments);
+  };
+} catch (e) {}
+try {
+  const _odt44 = dautruongTick;
+  if (typeof _odt44 === 'function') dautruongTick = function () {
+    arena44ArmLifeTrap();
+    const r = _odt44.apply(null, arguments);
+    arena44DeathCheck();
+    return r;
+  };
+} catch (e) {}
+const GOLD_TAKEN_MUL44 = 0.004;
+const GUILD_TAKEN_MUL44 = 0.2;
+function boss44TakenMul(ent) {
+  if (!ent) return 1;
+  if (ent.guildBoss) return GUILD_TAKEN_MUL44;
+  if (ent.goldBoss) return GOLD_TAKEN_MUL44;
+  try { if (typeof R !== 'undefined' && R && R.goldBoss && ent === R.goldBoss) return GOLD_TAKEN_MUL44; } catch (e) {}
+  return 1;
+}
+function boss44Wrap(fnName) {
+  try {
+    const orig = eval(fnName);
+    if (typeof orig !== 'function') return;
+    const wrapped = function () {
+      const target = (fnName === 'heroHit') ? arguments[1]
+        : (arguments[1] && arguments[1].ent);
+      const mul = boss44TakenMul(target);
+      if (mul >= 1 || !target || !(target.hp > 0)) return orig.apply(null, arguments);
+      const before = target.hp;
+      const r = orig.apply(null, arguments);
+      const dealt = before - target.hp;
+      if (dealt > 0 && target.hp > 0) target.hp += dealt * (1 - mul);
+      else if (dealt > 0 && target.hp <= 0 && dealt * mul < before) { target.hp = before - dealt * mul; target.dead = false; }
+      return r;
+    };
+    eval(fnName + ' = wrapped');
+  } catch (e) {}
+}
+boss44Wrap('heroHit');
+boss44Wrap('botExecuteAttack');
+try {
+  window.__v44 = { goldTakenMul: GOLD_TAKEN_MUL44, guildTakenMul: GUILD_TAKEN_MUL44,
+    wb16TakenMul: (typeof WB16_TAKEN_MUL !== 'undefined') ? WB16_TAKEN_MUL : null };
 } catch (e) {}

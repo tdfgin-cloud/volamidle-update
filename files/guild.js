@@ -654,6 +654,11 @@
     if (!ent) return 'Tạo boss thất bại.';
     ent.hp = ent.max = Math.floor((ent.max || ent.hp || 1000) * GB_HP_MUL);
     ent.dmg = Math.floor((ent.dmg || 10) * GB_DMG_MUL);
+    /* v44 giap/khang (Thanh: raise armour/resists, not HP): bots now
+       deal hero-league boss DPS, so the guild boss carries TTK in
+       def/res + taken-mul (features boss44Wrap), HP mul unchanged. */
+    ent.def = Math.round((ent.def || 50) * 20);
+    if (ent.res) for (var k44 in ent.res) ent.res[k44] = Math.max(ent.res[k44] || 0, 90);
     ent.guildBoss = 1;
     ent.n = '👑 Boss Bang Hội · ' + String(ent.n || 'Boss').replace(/^👑\s*/, '');
     if (!R.enemies) R.enemies = [];
