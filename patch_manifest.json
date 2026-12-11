@@ -1,5 +1,5 @@
 {
- "version": "1.4.133",
+ "version": "1.4.134",
  "baseUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/files",
  "generatedAt": "2026-12-10T18:41:55.922047Z",
  "fileCount": 23,
@@ -13,8 +13,8 @@
    "size": 731303
   },
   "assets/4.features.9b20688a.bundle.js": {
-   "sha256": "01b473e6adbf51ca77e6f8c53ec796cd89f3e9fc4461280fc1b6d2ce37651688",
-   "size": 2581214
+   "sha256": "2b458f345e6836f22e1878b392b612b4ceb89171443cff40c9011dc1d787e508",
+   "size": 2584791
   },
   "bikip.js": {
    "sha256": "1c1579b1db82c36a24fdb785a353ece71e48c38f8ba8d166d652755fe3a3b20b",
@@ -29,8 +29,8 @@
    "size": 2021327
   },
   "guild.js": {
-   "sha256": "10ec2011b4007917c02cae4999dec2cea199c8bc5c445bedeacfd32cd39a2c58",
-   "size": 225056
+   "sha256": "e2fd2c8e665e28005647b9712de236e8366c4cde9da8da21286768e3b5f32c11",
+   "size": 228864
   },
   "icons180.js": {
    "sha256": "4cd9d9945fa08a290338ea276af55e0282de3d6f8ed7747c6b338e77e1bed850",
@@ -41,8 +41,8 @@
    "size": 13676
   },
   "lenhbai.js": {
-   "sha256": "b912c6804924877d95e40b1f266e6f40950175513faa06297249b72627e4e48a",
-   "size": 73073
+   "sha256": "51b0251506352423da36d336bdc3ed1de80e5853b71a39f07c9e99b6023fa4fa",
+   "size": 75098
   },
   "small.js": {
    "sha256": "218eaa8d6c8566033ff0e5801efe72de9b4fe92b0776c1b0429ca6db50815ff2",
@@ -93,7 +93,7 @@
    "size": 469
   },
   "ver.json": {
-   "sha256": "147fd656f106cf5b8b5c0e11e9eeeff67a58969dad2699c02580e7481b423227",
+   "sha256": "555d471743c926bfb6d79a5007a7736edf3a602ff5331947b49d9cbeae7c6538",
    "size": 27
   }
  }

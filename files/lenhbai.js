@@ -915,6 +915,12 @@
       '<div class="lbRow"><label>Ấn 120–180 (mỗi bậc)</label><input type="number" id="lbAmtAn" min="1" value="50">' +
       '<button class="lbGrantBtn" id="lbGrantAn">Thêm</button></div>' +
       '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntAn">0</span> · nâng bậc trang bị 120–180 / Đằng Long bậc</div>' +
+      '<div class="lbRow"><label>Ngọc Văn Cương (mỗi loại)</label><input type="number" id="lbAmtVc" min="1" value="30">' +
+      '<button class="lbGrantBtn" id="lbGrantVc">Thêm</button></div>' +
+      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntVc">0</span> · ngọc khảm trang bị (8 loại Văn Cương)</div>' +
+      '<div class="lbRow"><label>Kim Cương (đục lỗ)</label><input type="number" id="lbAmtKc" min="1" value="100">' +
+      '<button class="lbGrantBtn" id="lbGrantKc">Thêm</button></div>' +
+      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntKc">0</span> · đục lỗ Khảm Ngọc + Thức Tỉnh dòng 7</div>' +
       '<div class="lbRow"><label>Mảnh Boss (mỗi loại)</label><input type="number" id="lbAmtSh" min="1" value="20">' +
       '<button class="lbGrantBtn" id="lbGrantSh">Thêm</button></div>' +
       '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntSh">0</span> · chế nhảy cóc / phân giải thành ấn</div>' +
@@ -960,6 +966,8 @@
     document.getElementById('lbGrantTc').addEventListener('click', function () { onGrantMat('tinhchuy', 'lbAmtTc', 'Tinh Chùy'); });
     document.getElementById('lbGrantAn').addEventListener('click', function () { onGrantGear('an', 'lbAmtAn'); });
     document.getElementById('lbGrantSh').addEventListener('click', function () { onGrantGear('sh', 'lbAmtSh'); });
+    document.getElementById('lbGrantVc').addEventListener('click', function () { onGrantVc('lbAmtVc'); });
+    document.getElementById('lbGrantKc').addEventListener('click', function () { onGrantMat('kc', 'lbAmtKc', 'Kim Cương'); });
     wrap.querySelectorAll('.lbSecH').forEach(function (h) {
       h.addEventListener('click', function () { toggleSec(h.getAttribute('data-sec')); });
     });
@@ -1162,6 +1170,24 @@
   /* Part 5: cấp ấn/mảnh trục 120–180 — cộng vào s.mats.misc rồi commit
      như mọi grant khác. 'an' = mỗi bậc an_120..an_180; 'sh' = mỗi loại
      mảnh sh_<bậc>_<ô> (70 loại). */
+  /* v45: ngọc Văn Cương — 8 loại vc_* trong mats.misc, cộng mỗi loại
+     n viên rồi commit như mọi grant khác. */
+  function onGrantVc(inputId) {
+    if (!gameReady()) { msg('Game chưa sẵn sàng.'); return; }
+    var n = num(inputId);
+    if (n === null || n <= 0) { msg('Nhập số lượng lớn hơn 0.'); return; }
+    try {
+      var s = liveState();
+      if (!s.mats || typeof s.mats !== 'object') s.mats = {};
+      if (!s.mats.misc || typeof s.mats.misc !== 'object') s.mats.misc = {};
+      ['vc_crit','vc_hit','vc_aspd','vc_leech_hp','vc_leech_mp','vc_res','vc_fastrec','vc_allsk'].forEach(function (k) {
+        s.mats.misc[k] = (s.mats.misc[k] || 0) + n;
+      });
+      backupNow();
+      msg('Đã thêm ' + fmt(n) + ' ngọc Văn Cương mỗi loại (8 loại). Game sẽ tải lại.');
+      setTimeout(function () { commitState(s); }, 350);
+    } catch (e) { msg('Lỗi: ' + e.message); }
+  }
   function onGrantGear(kind, inputId) {
     if (!gameReady()) { msg('Game chưa sẵn sàng.'); return; }
     var n = num(inputId);
@@ -1201,6 +1227,8 @@
       document.getElementById('lbCntTc').textContent = fmt(matCount(s, 'tinhchuy'));
       document.getElementById('lbCntAn').textContent = fmt(matCount(s, 'an_180'));
       document.getElementById('lbCntSh').textContent = fmt(matCount(s, 'sh_180_weapon'));
+      document.getElementById('lbCntVc').textContent = fmt(matCount(s, 'vc_crit'));
+      document.getElementById('lbCntKc').textContent = fmt(matCount(s, 'kc'));
       document.getElementById('lbLvl').value = s.lvl || 1;
       document.getElementById('lbReb').value = rebCountOf(s);
       refreshRebNote(s);

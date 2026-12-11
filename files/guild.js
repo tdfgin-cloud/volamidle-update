@@ -73,7 +73,7 @@
   var PARTY_MAX = 14;           // guild-boss party: mates drafted (hero + 14 = 15)
   var MAX_GUILDS = 8;           // bot guilds total (5 starting + up to 3 founded)
   var FOUND_NAMES = ['Hắc Phong Hội', 'Thanh Long Bang', 'Bạch Hổ Đường', 'Huyền Vũ Môn', 'Thiên Ưng Giáo', 'Cự Kình Bang', 'Phi Ưng Hội', 'Thiết Chưởng Bang', 'Kim Tiền Hội', 'Lạc Dương Bang'];
-  var GB_HP_MUL = 75;           // guild boss HP = boss template max x 60 (calibrated in the v19 harness)
+  var GB_HP_MUL = 15;           // v45: HP /5 (Thanh: giam mau; def x20/res 90/taken 0.2 giu nguyen v44)
   var GB_DMG_MUL = 1.6;
   var GB_LIMIT_MS = 8 * 60 * 1000;
   var GB_KNB = 225;
@@ -4728,6 +4728,95 @@
   function gmGrantSeals(n) { for (var i = 0; i < 7; i++) matAdd(sealKey(i), n); saveNow(); }
   function gmGrantShards(n) { for (var i = 0; i < 7; i++) for (var j = 0; j < SHARD_SLOTS.length; j++) matAdd(shardKey(i, SHARD_SLOTS[j]), n); saveNow(); }
 
+
+  /* ---------- v45: đổi phái giữ Văn Cương + Bạch Kim +16 ----------
+     Stock changeFaction không chuyển/tháo đồ: bộ BK phái cũ nằm
+     nguyên trên người nhưng reqOk=false (calc bỏ qua), vũ khí BK bị
+     đẩy xuống túi. Wrapper: snapshot món set đang mặc, gọi gốc, nếu
+     phái đổi thật thì chuyển từng món sang bộ tương ứng của phái mới
+     (cùng nhánh/bậc qua chain v43) qua createItem+inherit — giữ
+     enh/vc/vcSockets/plv/bậc dlTier. Không tìm được món đích thì
+     giữ nguyên món cũ (không mất đồ). */
+  function convertPieceForFaction(it, newFid) {
+    var c = buildChain(); if (!c || !it || !it.set) return null;
+    var info = c.grpInfo[it.set.grp];
+    var rec = c.byFac[newFid];
+    if (!info || !rec) return null;
+    var grp = null;
+    if (rec.branches && rec.branches.length) {
+      var br = rec.branches[Math.min(info.branch, rec.branches.length - 1)];
+      grp = br[Math.max(0, Math.min(6, info.tier))];
+    } else if (rec.entry && rec.entry.length) {
+      grp = rec.entry[Math.min(info.branch, rec.entry.length - 1)];
+    }
+    if (grp === null || grp === undefined) return null;
+    var row = pickRow(grp, it.d, it.k, ringVariant(it));
+    if (!row) return null;
+    var newIt = createItem(it.set.kind || 'platina', row, it);
+    if (!newIt) return null;
+    newIt.dlTier = it.dlTier | 0;
+    var reqOkFn = gameFn('reqOk');
+    if (reqOkFn) { try { if (!reqOkFn(newIt)) return null; } catch (e) {} }
+    return newIt;
+  }
+  function convertEquippedForFaction(oldFacKey, newFacKey, snapshot) {
+    var S = gameS(); if (!S || !S.eq) return 0;
+    var newFid = facIdOfKey(newFacKey);
+    if (newFid === null || newFid === undefined) return 0;
+    var converted = 0;
+    Object.keys(S.eq).forEach(function (slot) {
+      var it = S.eq[slot];
+      if (!it || !it.set || slot === 'horse' || slot === 'mask') return;
+      var newIt = convertPieceForFaction(it, newFid);
+      if (newIt) { S.eq[slot] = newIt; converted++; }
+    });
+    /* vũ khí BK cũ bị stock đẩy vào túi, vũ khí khởi đầu đang mặc */
+    if (snapshot && snapshot.weaponUid && Array.isArray(S.inv)) {
+      var idx = -1;
+      for (var i = 0; i < S.inv.length; i++) if (S.inv[i] && S.inv[i].uid === snapshot.weaponUid) { idx = i; break; }
+      if (idx >= 0) {
+        var conv = convertPieceForFaction(S.inv[idx], newFid);
+        if (conv) {
+          var starter = S.eq.weapon;
+          S.inv.splice(idx, 1);
+          S.eq.weapon = conv;
+          if (starter) S.inv.unshift(starter);
+          converted++;
+        }
+      }
+    }
+    if (converted) {
+      var rc = gameFn('recalc'); if (rc) { try { rc(); } catch (e) {} }
+      var rf = gameFn('refresh'); if (rf) { try { rf(); } catch (e) {} }
+      saveNow();
+      toast('⚜ Đã chuyển bộ trang bị sang phái mới — giữ nguyên +16 và Văn Cương.');
+    }
+    return converted;
+  }
+  var doiPhaiHookDone = false;
+  function installDoiPhaiHook() {
+    if (doiPhaiHookDone) return;
+    var orig = gameFn('changeFaction');
+    if (!orig || !window.__gear) return;
+    doiPhaiHookDone = true;
+    window.changeFaction = function (newFacKey) {
+      var S = gameS();
+      var oldFacKey = S && S.fac;
+      var snapshot = null;
+      try {
+        if (S && S.eq && S.eq.weapon && S.eq.weapon.set) snapshot = { weaponUid: S.eq.weapon.uid };
+      } catch (e) {}
+      var r = orig.apply(null, arguments);
+      try {
+        var S2 = gameS();
+        if (S2 && oldFacKey && S2.fac && S2.fac !== oldFacKey) {
+          convertEquippedForFaction(oldFacKey, S2.fac, snapshot);
+        }
+      } catch (e) {}
+      return r;
+    };
+  }
+
   window.__gear = {
     openTab: openTab,
     upgradePiece: upgradePiece,
@@ -4749,6 +4838,7 @@
     audit: auditChain,
     chain: buildChain,
     botClimbTick: botClimbTick,
+    convertEquippedForFaction: convertEquippedForFaction,
     _poll: pollDrops,
     COST: COST, TIERS: TIERS, FAMS: FAMS
   };
@@ -4757,6 +4847,7 @@
   setInterval(function () {
     try {
       installHooks();
+      installDoiPhaiHook();
       if (!installed) return;
       tickN++;
       pollDrops();

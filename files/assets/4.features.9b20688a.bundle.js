@@ -2528,16 +2528,38 @@ function botAiDotTick(bot, dt) {
 // The town wrapper re-checks every tick: if the stock code re-derives
 // the ent's maxHp (its own _scaledV2/_scaledV3 passes), the x2 ratio is
 // re-applied to the new base instead of being lost or doubled.
-const BOSSBANG_FIELD_HP = 2900, BOSSBANG_FIELD_DMG = 26;
-const BOSSBANG_TOWN_HP = 48, BOSSBANG_TOWN_DMG = 4;
+const BOSSBANG_FIELD_HP = 363, BOSSBANG_FIELD_DMG = 26; // v45: HP /8 (Thanh: danh boss khong tham, giam mau; giap/khang giu nguyen v44)
+const BOSSBANG_TOWN_HP = 6, BOSSBANG_TOWN_DMG = 4; // v45: HP /8
 
+function boss45HpCap(mul) {
+  // v45: field/town template HP scales astronomically with stage
+  // level (measured 4.6B at stage 20 even after the /8 cut) — cap
+  // boss HP off the hero castDps anchor so a cast visibly chunks
+  // the bar at any stage. Giap/khang untouched (v44 values).
+  try {
+    const pkg = (typeof botHeroPackage === 'function') ? botHeroPackage() : null;
+    if (pkg && pkg.castDps > 0) return Math.round(pkg.castDps * mul);
+  } catch (e) {}
+  return 0;
+}
 function bossBangScaleField() {
   try {
     if (typeof R === 'undefined' || !R || !R.enemies) return;
     for (const m of R.enemies) {
+      if (m && m.goldBoss && m._v16BossBuff && !m._v45Hp) {
+        // v45: boss spawned under v44 HP mul — cut HP /8, fraction kept
+        m._v45Hp = 1;
+        const f45 = m.max > 0 ? Math.min(1, m.hp / m.max) : 1;
+        m.max = Math.max(1, Math.round(m.max / 8));
+        const cap45 = boss45HpCap(6);
+        if (cap45 > 0 && m.max > cap45) m.max = cap45;
+        m.hp = Math.max(1, Math.round(m.max * f45));
+      }
       if (m && m.goldBoss && !m._v16BossBuff) {
         m._v16BossBuff = true;
         m.max = Math.round((m.max || m.hp) * BOSSBANG_FIELD_HP);
+        const cap45f = boss45HpCap(6);
+        if (cap45f > 0 && m.max > cap45f) m.max = cap45f;
         m.hp = m.max;
         m.dmg = Math.round((m.dmg || 0) * BOSSBANG_FIELD_DMG);
         // v44 (Thanh: "khong tang mau thi tang giap voi khang"):
@@ -2546,6 +2568,7 @@ function bossBangScaleField() {
         m.def = Math.round((m.def || 50) * 40);
         if (m.res) for (const k44 in m.res) m.res[k44] = Math.max(m.res[k44] || 0, 92);
         m._v44Armor = 1;
+        m._v45Hp = 1;
       }
     }
   } catch (e) {}
@@ -2557,9 +2580,23 @@ function bossBangScaleTown() {
     const st = getGbState();
     const a = st && st.active;
     if (!a) return;
+    if (a._v16BossBuff && !a._v45Hp) {
+      // v45: persisted town boss scaled under v44 HP mul — cut /8
+      a._v45Hp = 1;
+      const f45 = a.maxHp > 0 ? Math.min(1, a.hp / a.maxHp) : 1;
+      a.maxHp = Math.max(1, Math.round(a.maxHp / 8));
+      const cap45t = boss45HpCap(6);
+      if (cap45t > 0 && a.maxHp > cap45t) a.maxHp = cap45t;
+      if (a.max !== undefined) a.max = a.maxHp;
+      a.hp = Math.max(1, Math.round(a.maxHp * f45));
+      a._v16BossMax = a.maxHp;
+    }
     if (!a._v16BossBuff) {
       a._v16BossBuff = true;
+      a._v45Hp = 1;
       a.maxHp = Math.round((a.maxHp || a.hp) * BOSSBANG_TOWN_HP);
+      const cap45n = boss45HpCap(6);
+      if (cap45n > 0 && a.maxHp > cap45n) a.maxHp = cap45n;
       if (a.max !== undefined) a.max = a.maxHp;
       a.hp = a.maxHp;
       a.dmg = Math.round((a.dmg || 0) * BOSSBANG_TOWN_DMG);
@@ -4744,7 +4781,7 @@ try {
 // boss instead. Scale each fresh wb16 spawn: x6 HP, x1.8 def,
 // resists floored at 80 — applied to the persisted state and to
 // the live field entity in the same pass (fraction-preserving).
-const WB16_HP_K31 = 15;   // v31 wb16 HP multiplier (tuned by measurement)
+const WB16_HP_K31 = 3;    // v45: HP x15 -> x3 (Thanh: giam mau; def x6/res 98/taken 0.12 giu nguyen v44)
 // v32: the scale stamp is VERSIONED (A.__wbK = HP multiplier
 // already applied). A boss scaled by <=1.4.119 code carries
 // __v29s with NO __wbK and x6 stats — the v31 guard skipped it
@@ -4762,19 +4799,53 @@ function wb16Scale29() {
     const st = getWb16State();
     if (!st || !st.active) return;
     const A = st.active;
-    if (A.__wbK === WB16_HP_K31) { wb33ResistTopUp(A); return; }
+    if (A.__wbK === WB16_HP_K31) {
+      const cap45w = boss45HpCap(60);
+      if (cap45w > 0 && A.maxHp > cap45w) {
+        const f45w = Math.min(1, (A.hp || A.maxHp) / A.maxHp);
+        A.maxHp = cap45w; A.hp = Math.max(1, Math.round(cap45w * f45w));
+        if (typeof R !== 'undefined' && R && Array.isArray(R.enemies)) {
+          const ent45w = R.enemies.find(e => e && e.isWb16);
+          if (ent45w) { if (ent45w.maxHp > 0) ent45w.maxHp = cap45w; else ent45w.max = cap45w; ent45w.hp = Math.max(1, Math.round(cap45w * f45w)); }
+        }
+      }
+      wb33ResistTopUp(A); return;
+    }
+    // v45 downgrade: boss scaled under a HIGHER K (v44 x15) is cut
+    // to current K, hp fraction preserved, def/res untouched.
+    if (typeof A.__wbK === 'number' && A.__wbK > WB16_HP_K31 && A.maxHp > 0) {
+      const f45 = Math.min(1, (A.hp || A.maxHp) / A.maxHp);
+      A.maxHp = Math.max(1, Math.round(A.maxHp * WB16_HP_K31 / A.__wbK));
+      const cap45d = boss45HpCap(60);
+      if (cap45d > 0 && A.maxHp > cap45d) A.maxHp = cap45d;
+      A.hp = Math.max(1, Math.round(A.maxHp * f45));
+      A.__wbK = WB16_HP_K31;
+      if (typeof R !== 'undefined' && R && Array.isArray(R.enemies)) {
+        const ent45 = R.enemies.find(e => e && e.isWb16);
+        if (ent45) {
+          const eMax45 = ent45.maxHp > 0 ? ent45.maxHp : ent45.max;
+          const ef45 = eMax45 > 0 ? Math.min(1, (ent45.hp || eMax45) / eMax45) : 1;
+          if (ent45.maxHp > 0) ent45.maxHp = A.maxHp; else ent45.max = A.maxHp;
+          ent45.hp = Math.max(1, Math.round(A.maxHp * ef45));
+        }
+      }
+      wb33ResistTopUp(A);
+      return;
+    }
     let raw = null;
     try { if (typeof computeGoldBossStats === 'function' && typeof WB16_DEFS !== 'undefined' && WB16_DEFS[A.idx]) raw = computeGoldBossStats((typeof S !== 'undefined' && S && S.lvl) || 60, WB16_DEFS[A.idx]); } catch (e) {}
     let applied = (typeof A.__wbK === 'number') ? A.__wbK : 0;
     if (!applied && A.__v29s && raw && raw.maxHp > 0 && A.maxHp > 0) {
       const r = A.maxHp / raw.maxHp;
-      if (r > 11 && r < 19) applied = WB16_HP_K31; else if (r > 4.5 && r < 7.6) applied = 6; else if (r > 0.8 && r < 1.25) applied = 1;
+      if (r > 11 && r < 19) applied = 15; else if (r > 4.5 && r < 7.6) applied = 6; else if (r > 2.2 && r < 3.9) applied = WB16_HP_K31; else if (r > 0.8 && r < 1.25) applied = 1;
     }
     if (applied === WB16_HP_K31) { A.__wbK = WB16_HP_K31; A.__v29s = true; wb33ResistTopUp(A); return; }
     if (A.__v29s && !applied) return; // scaled by something unidentifiable: leave it alone
     const oldMax = A.maxHp || 0;
     let newMax = 0;
     if (raw && raw.maxHp > 0) newMax = Math.round(raw.maxHp * WB16_HP_K31);
+    const cap45s = boss45HpCap(60);
+    if (cap45s > 0 && newMax > cap45s) newMax = cap45s;
     else if (oldMax > 0) newMax = Math.round(oldMax * (WB16_HP_K31 / (applied || 1)));
     if (newMax > 0 && oldMax > 0) {
       const frac = Math.min(1, (A.hp || oldMax) / oldMax);
@@ -4782,7 +4853,7 @@ function wb16Scale29() {
       A.hp = Math.max(1, Math.round(newMax * frac));
     } else if (newMax > 0) { A.maxHp = newMax; A.hp = newMax; }
     if (raw && raw.def > 0) A.def = Math.round(raw.def * 6);
-    else if (A.def > 0) A.def = Math.round(A.def * (applied === 6 ? (6 / 1.8) : 6));
+    else if (A.def > 0) A.def = Math.round(A.def * (applied === 6 ? (6 / 1.8) : applied >= 15 ? 1 : 6));
     if (A.res) for (const k in A.res) A.res[k] = Math.max(A.res[k] || 0, 98);
     A.__v29s = true;
     A.__wbK = WB16_HP_K31;
@@ -5093,6 +5164,7 @@ function boss44Wrap(fnName) {
 boss44Wrap('heroHit');
 boss44Wrap('botExecuteAttack');
 try {
+  window.__v45 = { goldFieldHpMul: BOSSBANG_FIELD_HP, goldTownHpMul: BOSSBANG_TOWN_HP, wb16HpK: WB16_HP_K31 };
   window.__v44 = { goldTakenMul: GOLD_TAKEN_MUL44, guildTakenMul: GUILD_TAKEN_MUL44,
     wb16TakenMul: (typeof WB16_TAKEN_MUL !== 'undefined') ? WB16_TAKEN_MUL : null };
 } catch (e) {}
