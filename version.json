@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: Boss Thế Giới giảm máu (trần thấp hơn 1/3), Boss tuần giảm máu và sát thương để đánh thắng được. Bán Bí Kíp 180 (4.000 KNB) và Đại Thành Bí Kíp 180 (20.000 KNB) trong Kỳ Trân Các. Bot biết dùng chiêu trấn phái 90 lên boss và nhân vật, ngoại trang bot nhiều màu sặc sỡ mỗi con một bộ. Ngựa lên cấp tối đa 20. Điểm cống hiến bang nhân 3 mọi nguồn.",
+ "changelog": "Bản mới: Ngoại Trang trong Kỳ Trân Các — 24 mẫu thú cưỡi và 24 bộ trang phục, mua bằng KNB rồi bấm Dùng. Bot mỗi con cưỡi một mẫu khác nhau. Mã trường full ngựa cấp 20. Boss Hoàng Kim bớt máu, hết nổ dame chết luôn. Buff Nga My cho toàn đội. GM chỉ lấy bộ Đằng Long. Cài đè APK mới để có đủ hình thú cưỡi.",
  "manifestUrl": "",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-12",
- "version": "1.4.135"
+ "version": "1.4.136"
 }
