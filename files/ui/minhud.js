@@ -972,7 +972,10 @@
     } catch (e) {}
     var cur = +(S.slots || [])[0] || 0;
     if (!want) want = (cur === pair.noi || cur === pair.ngoai) ? cur : pair.noi;
-    if (!learned(want)) want = learned(pair.noi) ? pair.noi : (learned(pair.ngoai) ? pair.ngoai : 0);
+    /* v52b (Thanh 20:37: "Luôn là chiêu 150 nhe bạn"): main slot
+       is ALWAYS the tier-150 (nội/ngoại by gear) — never falls
+       back to 90 or any other tier, learned or not. */
+    if (!want) want = pair.noi;
     lastEqSig = sig;
     try { window.__mhMain = { pair: pair, want: want, cur: cur }; } catch (e) {}
     if (want && cur !== want) {
