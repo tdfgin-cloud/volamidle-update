@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: giang hồ gọn lại 41 cao thủ, 3 bang mỗi bang 14 người mỗi phái đủ mặt. Lính bãi giảm thêm, kinh nghiệm mỗi con gấp đôi. Tối ưu giật lag.",
+ "changelog": "Bản mới: phái thứ 15 Vũ Hồn Đường ra mắt — hệ Hỏa, đao pháp 2 nhánh Đao/Thuẫn, thanh Nộ Khí. Tạo nhân vật hệ Hỏa hoặc đổi phái để gia nhập.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-12",
- "version": "1.4.145"
+ "version": "1.4.146"
 }
