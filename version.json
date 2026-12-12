@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: Lệnh Bài GM lấy được bộ Tinh Sương đúng phái (Hoàng Kim). Tinh Sương ép lên Bạch Kim được như Đằng Long, nâng Bậc 0→7, khảm Văn Cương, đổi phái giữ đồ, Sổ Sưu Tầm tính đủ bộ.",
+ "changelog": "Bản mới: bộ Tinh Sương đang mặc tự ép lên Bạch Kim (giữ +16, Văn Cương, Bậc). Lệnh Bài GM gọn lại — món đã full tự ẩn. Chống giật lag: bỏ chụp-lại-save mỗi 1,5 giây, cache trạng thái bot, minimap vẽ 5 lần/giây, gộp lưu game, cắt log dài.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-12",
- "version": "1.4.137"
+ "version": "1.4.138"
 }
