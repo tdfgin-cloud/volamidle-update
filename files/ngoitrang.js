@@ -177,7 +177,7 @@
         S.eq.horse.skinRow = S.horseSkin | 0;
       }
     } catch (e) {}
-  }, 1000);
+  }, 2000); /* v56 perf */
 
   /* Bơm thẻ Ngoại Trang vào KTC. */
   var injected = false;
@@ -281,7 +281,7 @@
       body.appendChild(div);
     } catch (e) {}
   }
-  setInterval(paintStable, 1500); /* v50 perf */
+  setInterval(paintStable, 3000); /* v50 perf */
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;

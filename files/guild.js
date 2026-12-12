@@ -67,11 +67,11 @@
   'use strict';
 
   var BOT_GUILDS = ['Thiên Hạ Hội', 'Phong Vân Minh', 'Thiết Huyết Đường', 'Nghĩa Khí Bang', 'Long Hổ Môn'];
-  var GUILD_CAP = 15;           // people per guild, hero included (v30: Thanh 10 -> 15)
+  var GUILD_CAP = 14; /* v56: 3 bang x 14 */           // people per guild, hero included (v30: Thanh 10 -> 15)
   var GUILD_MIN = 10;           // below this a guild is dissolved (v30: Thanh 5 -> 10)
-  var HERO_BOT_CAP = 14;        // bot members in the hero's guild (hero = the 15th)
-  var PARTY_MAX = 14;           // guild-boss party: mates drafted (hero + 14 = 15)
-  var MAX_GUILDS = 8;           // bot guilds total (5 starting + up to 3 founded)
+  var HERO_BOT_CAP = 13; /* v56 */        // bot members in the hero's guild (hero = the 15th)
+  var PARTY_MAX = 13; /* v56: hero + 13 = 14 */           // guild-boss party: mates drafted (hero + 14 = 15)
+  var MAX_GUILDS = 2; /* v56 */           // bot guilds total (5 starting + up to 3 founded)
   var FOUND_NAMES = ['Hắc Phong Hội', 'Thanh Long Bang', 'Bạch Hổ Đường', 'Huyền Vũ Môn', 'Thiên Ưng Giáo', 'Cự Kình Bang', 'Phi Ưng Hội', 'Thiết Chưởng Bang', 'Kim Tiền Hội', 'Lạc Dương Bang'];
   var GB_HP_MUL = 15;           // v45: HP /5 (Thanh: giam mau; def x20/res 90/taken 0.2 giu nguyen v44)
   var GB_DMG_MUL = 1.6;
@@ -178,7 +178,7 @@
     return reg.list.some(function (d) { return d.gid === gid; });
   }
   function allGuildIds() {
-    var ids = [0, 1, 2, 3, 4].filter(function (g) { return guildExists(g); });
+    var ids = [0, 1].filter(function (g) { return guildExists(g); }); /* v56 */
     var reg = dynReg();
     if (reg) reg.list.forEach(function (d) { ids.push(d.gid); });
     return ids;
@@ -225,6 +225,7 @@
   function checkDissolutions() {
     var S = gameS();
     if (!S) return 0;
+    if (S.guildV56) return 0; /* v56: khong giai tan, 3 bang co dinh */
     var n = 0;
     allGuildIds().slice().forEach(function (gid) {
       var people = guildPeople(gid);
@@ -463,6 +464,7 @@
   function ecoStepInner() {
     var S = gameS();
     if (!S) return 'no-save';
+    if (S.guildV56) return 'fixed41'; /* v56: cau truc 3 bang x14 co dinh */
     try { checkDissolutions(); } catch (e) {}
     var pool = poolBots();
     var gcount = allGuildIds().length;
@@ -4883,6 +4885,94 @@
     return converted;
   }
 
+
+  /* ---------- v56: 41 bot / 3 bang x 14 (Thanh 22:24) ----------
+     "Bot con 41 con. Moi phai 3 bot chia deu 3 bang. Minh nua 42.
+     Thanh ra moi bang 14 nguoi." 14 phai x3 = 42 nguoi gom hero;
+     phai cua hero giu 2 bot, 13 phai kia 3 bot = 41 bot. Bang
+     hero 14 (hero + 13 bot, moi phai khac 1), 2 bang bot 14 moi
+     bang (moi phai 1). Giu bot manh/da gan bo nhat moi phai.
+     Cau truc co dinh: eco/dissolve tat khi S.guildV56. */
+  function v56Roster() {
+    var S = gameS(); if (!S || !Array.isArray(S.aiBots) || !S.fac) return 0;
+    var defs = null; try { defs = eval('AI_BOT_DEFS'); } catch (e) { defs = window.AI_BOT_DEFS || null; }
+    if (S.guildV56 && Array.isArray(S.guildV56keep)) {
+      var keepSet = {};
+      S.guildV56keep.forEach(function (id) { keepSet[id] = 1; });
+      if (Array.isArray(defs) && defs.length > 41)
+        for (var di = defs.length - 1; di >= 0; di--) if (!keepSet[defs[di].id]) defs.splice(di, 1);
+      if (S.aiBots.length > 41)
+        S.aiBots = S.aiBots.filter(function (e) { return e && keepSet[e.id]; });
+      /* tu sua neu cau truc lech (save cu/ecology chen ngang) */
+      var cH = 0, c0 = 0, c1 = 0;
+      S.aiBots.forEach(function (e) { if (e.hguild) cH++; else if (e.guild === 0) c0++; else if (e.guild === 1) c1++; });
+      if (S.aiBots.length === 41 && (cH !== 13 || c0 !== 14 || c1 !== 14)) {
+        var sc = function (e) { return (e.lvl || 0) + (e.reborn || 0) * 20; };
+        var facMap = {};
+        S.aiBots.forEach(function (e) { e.guild = null; e.hguild = 0; e.glead = 0; (facMap[e.fac] = facMap[e.fac] || []).push(e); });
+        Object.keys(facMap).forEach(function (fac) {
+          var list = facMap[fac].sort(function (a, b) { return sc(b) - sc(a); });
+          if (fac === S.fac) { if (list[0]) list[0].guild = 0; if (list[1]) list[1].guild = 1; }
+          else { if (list[0]) list[0].hguild = 1; if (list[1]) list[1].guild = 0; if (list[2]) list[2].guild = 1; }
+        });
+        [0, 1].forEach(function (gid) {
+          var ms = S.aiBots.filter(function (e) { return e.guild === gid; }).sort(function (a, b) { return sc(b) - sc(a); });
+          if (ms[0]) ms[0].glead = 1;
+        });
+        saveNow();
+      }
+      return 0;
+    }
+    if (S.aiBots.length < 42) return 0; /* cho roster nap du */
+    var byFac = {};
+    S.aiBots.forEach(function (e) { if (e && e.fac) (byFac[e.fac] = byFac[e.fac] || []).push(e); });
+    var facs = Object.keys(byFac);
+    if (facs.length < 14) return 0;
+    function score(e) { return (e.lvl || 0) + (e.reborn || 0) * 20 + (e.gearTier || 0) * 5 + (e.hguild ? 3 : 0); }
+    var keep = [];
+    facs.forEach(function (fac) {
+      var list = byFac[fac].slice().sort(function (a, b) { return score(b) - score(a); });
+      var n = (fac === S.fac) ? 2 : 3;
+      list.slice(0, n).forEach(function (e) { keep.push(e); });
+    });
+    if (keep.length !== 41) return 0;
+    /* hero guild: giu bang rieng neu co */
+    if (!S.guild || !S.guild.own) {
+      var gname = (S.guild && S.guild.gid !== undefined && guildName(S.guild.gid)) || 'Vô Danh Bang';
+      S.guild = { own: true, gid: -1, name: gname, role: 'leader', since: Date.now(), formed: 1 };
+    }
+    S.guild.formed = 1;
+    var leaders = { 0: null, 1: null };
+    keep.forEach(function (e) { e.guild = null; e.hguild = 0; e.glead = 0; e.gdraft = 1; });
+    facs.forEach(function (fac) {
+      var list = keep.filter(function (e) { return e.fac === fac; })
+                     .sort(function (a, b) { return score(b) - score(a); });
+      if (fac === S.fac) {
+        list[0].guild = 0; list[1].guild = 1;
+      } else {
+        list[0].hguild = 1;
+        list[1].guild = 0; list[2].guild = 1;
+      }
+    });
+    [0, 1].forEach(function (gid) {
+      var ms = keep.filter(function (e) { return e.guild === gid; })
+                   .sort(function (a, b) { return score(b) - score(a); });
+      if (ms[0]) { ms[0].glead = 1; leaders[gid] = ms[0].id; }
+    });
+    S.aiBots = keep;
+    S.guildV56keep = keep.map(function (e) { return e.id; });
+    S.guildV56 = 1;
+    S.guildDyn = { next: 5, list: [] };
+    S.guildGone = [2, 3, 4];
+    if (Array.isArray(defs)) {
+      var ks = {}; S.guildV56keep.forEach(function (id) { ks[id] = 1; });
+      for (var i = defs.length - 1; i >= 0; i--) if (!ks[defs[i].id]) defs.splice(i, 1);
+    }
+    saveNow();
+    toast('⚜ Giang hồ gọn lại: 41 cao thủ, 3 bang mỗi bang 14 người, mỗi phái đủ mặt.');
+    return 41;
+  }
+
   window.__gear = {
     openTab: openTab,
     upgradePiece: upgradePiece,
@@ -4906,6 +4996,7 @@
     botClimbTick: botClimbTick,
     convertEquippedForFaction: convertEquippedForFaction,
     autoPlatTinhSuong: autoPlatTinhSuong,
+    v56Roster: v56Roster,
     _poll: pollDrops,
     COST: COST, TIERS: TIERS, FAMS: FAMS
   };
@@ -4916,6 +5007,7 @@
       installHooks();
       installDoiPhaiHook();
       if (!installed) return;
+      try { v56Roster(); } catch (e) {}
       try { autoPlatTinhSuong(); } catch (e) {}
       tickN++;
       pollDrops();
@@ -4925,7 +5017,7 @@
       } catch (e) {}
       if (tickN % 20 === 0) botClimbTick(); /* ~10s */
     } catch (e) {}
-  }, 500);
+  }, 1000); /* v56 perf */
 })();
 
 /* ===== v46 FULL NGỰA (Thanh 2026-12-12: "Chỉnh cho mình full ngựa

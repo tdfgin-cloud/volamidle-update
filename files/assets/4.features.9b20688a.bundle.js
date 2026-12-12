@@ -127,7 +127,7 @@ function tkInitBots(playerSide, mapData) {
   }
   let pi = 0;
   const nextInfo = function () { return botLifeTkInfo(pool[pi++ % pool.length]); };
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 20; i++) /* v56 TK 20/side */ {
     const info = nextInfo();
     const pos = tkPickRandom(allyCfg.ra.toi) || allyCfg.soai;
     const sp = typeof obsSnap === 'function' ? obsSnap(pos[0], pos[1]) : pos;
@@ -138,7 +138,7 @@ function tkInitBots(playerSide, mapData) {
     B.allies.push(b);
     B.bots.push(b);
   }
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 20; i++) /* v56 TK 20/side */ {
     const info = nextInfo();
     const pos = tkPickRandom(enemyCfg.ra.toi) || enemyCfg.soai;
     const sp = typeof obsSnap === 'function' ? obsSnap(pos[0], pos[1]) : pos;
@@ -1111,7 +1111,7 @@ function botLifeNearDrop(bot, rad) {
 // e.guild (index) + e.glead; shown on the nameplate (drawAiBot) and in
 // the click toast (aiBotClick).
 const BOT_GUILDS = ['Thiên Hạ Hội', 'Phong Vân Minh', 'Thiết Huyết Đường', 'Nghĩa Khí Bang', 'Long Hổ Môn'];
-const BOTLIFE_RUSH_ACTIVE = 20; // active bots in the boss zone during a Gold Boss rush (v15: 20, sect-even)
+const BOTLIFE_RUSH_ACTIVE = 14; /* v56 */ // active bots in the boss zone during a Gold Boss rush (v15: 20, sect-even)
 
 function botGuildAssignAll(entries) {
   if (!entries || !entries.length) return;
@@ -1694,7 +1694,7 @@ function botLifeDepartTick(bot, dt) {
 //     m.arenaBot when picking monster targets).
 // ============================================================================
 
-const BOTLIFE_ACTIVE = 10; // active wild bots per map (non-rush)
+const BOTLIFE_ACTIVE = 7; /* v56: 41 bot, 7/map */ // active wild bots per map (non-rush)
 
 const BOTLIFE_SECTS = ['shaolin', 'tianwang', 'yangmen', 'tangmen', 'wudu',
   'xiaoyao', 'emei', 'cuiyan', 'huashan', 'gaibang', 'tianren', 'wudang',

@@ -756,7 +756,7 @@
          nhieu EXP hon han, tong EXP/phut cao hon cu.
        - Bot EXP x2 (botLifeEntryGainExp) giu nhip tien bo.
        - enemyAI quai xa: 1/3 -> 1/6 tick (dt x6, tong giu nguyen). */
-    window.__perf51 = window.__perf51 || { mobPtsBefore: 0, mobPtsAfter: 0, enBefore: 0, enAfter: 0, expMul: 3 };
+    window.__perf51 = window.__perf51 || { mobPtsBefore: 0, mobPtsAfter: 0, enBefore: 0, enAfter: 0, expMul: 6 };
     installOnce('fieldHalve', 'fieldBuild', function (orig) {
       window.fieldBuild = function () {
         var r = orig.apply(null, arguments);
@@ -769,7 +769,7 @@
             window.__perf51.enBefore = (R.enemies || []).filter(function (e) { return e && !e.dead; }).length;
             var keep = [], drop = {};
             F.pts.forEach(function (pt, i) {
-              if (pt.cls === 'boss' || i % 2 === 0) keep.push(pt);
+              if (pt.cls === 'boss' || i % 4 === 0) keep.push(pt); /* v56: giam linh tiep, con 1/4 goc */
               else drop[i] = pt;
             });
             var dropSet = new Set(Object.values(drop));
@@ -783,10 +783,10 @@
       };
     });
     installOnce('expMul51', 'expFor', function (orig) {
-      window.expFor = function () { return orig.apply(null, arguments) * 3; };
+      window.expFor = function () { return orig.apply(null, arguments) * 6; }; /* v56 EXP x6 */
     });
     installOnce('botExp51', 'botLifeEntryGainExp', function (orig) {
-      window.botLifeEntryGainExp = function (e, amt) { return orig.call(null, e, (amt || 0) * 2); };
+      window.botLifeEntryGainExp = function (e, amt) { return orig.call(null, e, (amt || 0) * 3); /* v56 bot EXP x3 */ };
     });
     installOnce('stashModal', 'stashModal', function (orig) {
       window.stashModal = function (tab) {
