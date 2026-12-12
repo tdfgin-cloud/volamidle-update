@@ -365,7 +365,7 @@
     }
     return out.length ? out.join(' ') : stripPre(rows[0].n).split(/\s+/).slice(0, 2).join(' ');
   }
-  function platPlan(st) {
+  function platPlan(st, forceGrp) {
     var fe = heroFacEntry(st);
     if (!fe || typeof fe.id !== 'number' || fe.id < 0 || /^vo\d/.test(fe.key || '')) {
       return { ok: false, sectless: true, msg: 'Nhân vật đang là Vô Môn Phái — vào một phái rồi mới có bộ Bạch Kim đúng phái để lấy.' };
@@ -377,6 +377,7 @@
     var grp = null;
     grps.forEach(function (g) {
       if (grp !== null) return;
+      if (typeof forceGrp === 'number' && g !== forceGrp) return;
       var rowsG = pickSetRows(g, st);
       if (rowsG.length && /Đằng Long/.test(setNameOf(rowsG))) grp = g;
     });
@@ -416,6 +417,7 @@
       btn.disabled = true; btn.style.opacity = '.55';
     }
     try { renderPickList(st); } catch (e) {}
+    try { renderDlUI(st); } catch (e) {}
     try { renderTsUI(st); } catch (e) {}
   }
   /* ---------- 3b2) Lấy bộ Tinh Sương (Hoàng Kim) đúng phái ----------
@@ -424,6 +426,36 @@
      đúng phái để tự ép Bạch Kim bằng đường chế của game (v48 mở đường
      chế cho Tinh Sương trong bundle dữ liệu). Phái không có bộ Tinh
      Sương (Tiêu Dao/Dương Môn/Toàn Chân) thì không hiện nút. */
+  /* v54 (Thanh: "Thêm đồ đằng long ngoại công vào GM"): moi bo
+     Dang Long dung phai (noi + ngoai) deu co nut lay rieng. */
+  function dlPlans(st) {
+    var fe = heroFacEntry(st);
+    if (!fe || typeof fe.id !== 'number' || fe.id < 0 || /^vo\d/.test(fe.key || '')) return [];
+    var out = [];
+    grpsForFac(fe.id).forEach(function (g) {
+      var rows = pickSetRows(g, st);
+      if (rows.length === 10 && /Đằng Long/.test(setNameOf(rows))) {
+        out.push({ grp: g, rows: rows, setName: setNameOf(rows), fac: fe });
+      }
+    });
+    return out;
+  }
+  function renderDlUI(st) {
+    var wrap = document.getElementById('lbDlWrap');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    if (!st) return;
+    var plans = [];
+    try { plans = dlPlans(st); } catch (e) {}
+    plans.slice(1).forEach(function (plan) {
+      var b = document.createElement('button');
+      b.className = 'lbBig';
+      b.style.marginTop = '6px';
+      b.textContent = 'Lấy bộ ' + plan.setName + ' (Bạch Kim)';
+      b.addEventListener('click', function () { onPlat(plan.grp); });
+      wrap.appendChild(b);
+    });
+  }
   function tsPlans(st) {
     var fe = heroFacEntry(st);
     if (!fe || typeof fe.id !== 'number' || fe.id < 0 || /^vo\d/.test(fe.key || '')) return [];
@@ -533,13 +565,13 @@
     }
     return made;
   }
-  function onPlat() {
+  function onPlat(forceGrp) {
     if (!gameReady()) { msg('Game chưa sẵn sàng.'); return; }
     var mk = gameFn('makeSetItem'), pres = gameFn('platResult');
     if (!mk || !pres) { msg('Game chưa nạp đủ dữ liệu chế đồ — đợi vài giây rồi thử lại.'); return; }
     try {
       var s = liveState();
-      var plan = platPlan(s);
+      var plan = platPlan(s, forceGrp);
       if (!plan.ok) { msg(plan.msg); return; }
       var need = plan.rows.length;
       var free = gameConst('INV_MAX', 60) - ((s.inv || []).length);
@@ -1034,6 +1066,7 @@
       '<div class="lbSecBody" id="lbSec-plat">' +
       '<button class="lbBig" id="lbPlat">Lấy bộ Đằng Long</button>' +
       '<div class="sub" id="lbPlatNote" style="margin:2px 0 0"></div>' +
+      '<div id="lbDlWrap"></div>' +
       '<div id="lbTsWrap"></div>' +
       '</div>' +
       '</div></div>' +

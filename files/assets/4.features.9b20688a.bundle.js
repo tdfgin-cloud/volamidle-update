@@ -2584,14 +2584,14 @@ function bossBangScaleField() {
         m._v45Hp = 1;
         const f45 = m.max > 0 ? Math.min(1, m.hp / m.max) : 1;
         m.max = Math.max(1, Math.round(m.max / 8));
-        const cap45 = boss45HpCap(5) /* v47: gold HP cap 6->5 (Thanh 04:00 ha mau boss xuong chut) */;
+        const cap45 = boss45HpCap(60) /* v54: gold HP cap 5->60 (Thanh: boss hoang kim de dot tu qua) */;
         if (cap45 > 0 && m.max > cap45) m.max = cap45;
         m.hp = Math.max(1, Math.round(m.max * f45));
       }
       if (m && m.goldBoss && !m._v16BossBuff) {
         m._v16BossBuff = true;
         m.max = Math.round((m.max || m.hp) * BOSSBANG_FIELD_HP);
-        const cap45f = boss45HpCap(5) /* v47: gold HP cap 6->5 (Thanh 04:00 ha mau boss xuong chut) */;
+        const cap45f = boss45HpCap(60) /* v54: gold HP cap 5->60 (Thanh: boss hoang kim de dot tu qua) */;
         if (cap45f > 0 && m.max > cap45f) m.max = cap45f;
         m.hp = m.max;
         m.dmg = Math.round((m.dmg || 0) * BOSSBANG_FIELD_DMG);
@@ -2602,6 +2602,15 @@ function bossBangScaleField() {
         if (m.res) for (const k44 in m.res) m.res[k44] = Math.max(m.res[k44] || 0, 92);
         m._v44Armor = 1;
         m._v45Hp = 1;
+      }
+      if (m && m.goldBoss && m._v45Hp && !m._v54Hp) {
+        // v54: live boss scaled under cap x5 — top UP to cap x60, fraction kept
+        m._v54Hp = 1;
+        const cap54 = boss45HpCap(60);
+        if (cap54 > 0 && m.max > 0 && m.max < cap54) {
+          const f54 = Math.min(1, m.hp / m.max);
+          m.max = cap54; m.hp = Math.max(1, Math.round(cap54 * f54));
+        }
       }
     }
   } catch (e) {}
@@ -2618,7 +2627,7 @@ function bossBangScaleTown() {
       a._v45Hp = 1;
       const f45 = a.maxHp > 0 ? Math.min(1, a.hp / a.maxHp) : 1;
       a.maxHp = Math.max(1, Math.round(a.maxHp / 8));
-      const cap45t = boss45HpCap(5) /* v47: gold HP cap 6->5 (Thanh 04:00 ha mau boss xuong chut) */;
+      const cap45t = boss45HpCap(60) /* v54: gold HP cap 5->60 (Thanh: boss hoang kim de dot tu qua) */;
       if (cap45t > 0 && a.maxHp > cap45t) a.maxHp = cap45t;
       if (a.max !== undefined) a.max = a.maxHp;
       a.hp = Math.max(1, Math.round(a.maxHp * f45));
@@ -2628,7 +2637,7 @@ function bossBangScaleTown() {
       a._v16BossBuff = true;
       a._v45Hp = 1;
       a.maxHp = Math.round((a.maxHp || a.hp) * BOSSBANG_TOWN_HP);
-      const cap45n = boss45HpCap(5) /* v47: gold HP cap 6->5 (Thanh 04:00 ha mau boss xuong chut) */;
+      const cap45n = boss45HpCap(60) /* v54: gold HP cap 5->60 (Thanh: boss hoang kim de dot tu qua) */;
       if (cap45n > 0 && a.maxHp > cap45n) a.maxHp = cap45n;
       if (a.max !== undefined) a.max = a.maxHp;
       a.hp = a.maxHp;
@@ -2639,6 +2648,16 @@ function bossBangScaleTown() {
       a._v16BossMax = a.maxHp;
       a._v16BossDmg = a.dmg;
     } else {
+      if (!a._v54Hp) {
+        // v54: live town boss topped UP to cap x60, fraction kept
+        a._v54Hp = 1;
+        const cap54t = boss45HpCap(60);
+        if (cap54t > 0 && a.maxHp > 0 && a.maxHp < cap54t) {
+          const f54t = Math.min(1, a.hp / a.maxHp);
+          a.maxHp = cap54t; if (a.max !== undefined) a.max = cap54t;
+          a.hp = Math.max(1, Math.round(cap54t * f54t)); a._v16BossMax = cap54t;
+        }
+      }
       // stock re-derived the stats from its own base: re-apply the
       // multipliers to the new base values (hp keeps its fraction)
       if (a._v16BossMax && a.maxHp !== a._v16BossMax) {
@@ -4838,7 +4857,7 @@ function wb16Scale29() {
     if (!st || !st.active) return;
     const A = st.active;
     if (A.__wbK === WB16_HP_K31) {
-      const cap45w = boss45HpCap(40) /* v46: wb16 HP cap 60->40 (Thanh: giam mau xuong) */;
+      const cap45w = boss45HpCap(20) /* v54: wb16 HP cap 40->20 (Thanh: 320M mau lan, ha xuong) */;
       if (cap45w > 0 && A.maxHp > cap45w) {
         const f45w = Math.min(1, (A.hp || A.maxHp) / A.maxHp);
         A.maxHp = cap45w; A.hp = Math.max(1, Math.round(cap45w * f45w));
@@ -4854,7 +4873,7 @@ function wb16Scale29() {
     if (typeof A.__wbK === 'number' && A.__wbK > WB16_HP_K31 && A.maxHp > 0) {
       const f45 = Math.min(1, (A.hp || A.maxHp) / A.maxHp);
       A.maxHp = Math.max(1, Math.round(A.maxHp * WB16_HP_K31 / A.__wbK));
-      const cap45d = boss45HpCap(40) /* v46: wb16 HP cap 60->40 (Thanh: giam mau xuong) */;
+      const cap45d = boss45HpCap(20) /* v54: wb16 HP cap 40->20 (Thanh: 320M mau lan, ha xuong) */;
       if (cap45d > 0 && A.maxHp > cap45d) A.maxHp = cap45d;
       A.hp = Math.max(1, Math.round(A.maxHp * f45));
       A.__wbK = WB16_HP_K31;
@@ -4882,7 +4901,7 @@ function wb16Scale29() {
     const oldMax = A.maxHp || 0;
     let newMax = 0;
     if (raw && raw.maxHp > 0) newMax = Math.round(raw.maxHp * WB16_HP_K31);
-    const cap45s = boss45HpCap(40) /* v46: wb16 HP cap 60->40 (Thanh: giam mau xuong) */;
+    const cap45s = boss45HpCap(20) /* v54: wb16 HP cap 40->20 (Thanh: 320M mau lan, ha xuong) */;
     if (cap45s > 0 && newMax > cap45s) newMax = cap45s;
     else if (oldMax > 0) newMax = Math.round(oldMax * (WB16_HP_K31 / (applied || 1)));
     if (newMax > 0 && oldMax > 0) {
@@ -5199,7 +5218,7 @@ function boss44Wrap(fnName) {
         // no crit/t90/execute path can chunk the bar.
         const maxHp47 = target.max || target.maxHp || before;
         let final47 = dealt * mul;
-        const cap47 = maxHp47 * 0.005;
+        const cap47 = maxHp47 * 0.002 /* v54: 0.5%->0.2%/hit */;
         if (final47 > cap47) final47 = cap47;
         if (final47 < before) { target.hp = before - final47; if (target.hp > 0) target.dead = false; }
       }
