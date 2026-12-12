@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: máu Boss Thế Giới hạ một nửa, Boss Hoàng Kim trâu hơn không còn đột tử. Xóa GM — Kỳ Trân Các bán tất cả vật phẩm và nguyên bộ Bạch Kim Đằng Long/Tinh Sương. Nút Save trong bảng menu. Giảm giật lag.",
+ "changelog": "Bản mới: máu Boss Thế Giới hạ xuống còn khoảng 160M. Bộ Đằng Long/Tinh Sương mua ở Kỳ Trân Các là Bạch Kim +10, đồ vàng trong túi tự ép lên Bạch Kim giữ nguyên mọi thứ. Ngoại Trang chỉ còn ngựa.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-12",
- "version": "1.4.143"
+ "version": "1.4.144"
 }
