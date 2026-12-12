@@ -1,11 +1,11 @@
 {
- "changelog": "Bản mới: phái thứ 15 Vũ Hồn Đường ra mắt — hệ Hỏa, đao pháp 2 nhánh Đao/Thuẫn, thanh Nộ Khí. Tạo nhân vật hệ Hỏa hoặc đổi phái để gia nhập.",
+ "changelog": "Bản mới: máu mọi boss chỉnh đánh tầm 3-4 phút là xong (Boss Thế Giới giảm một nửa). Vũ Hồn Đường có bộ Chiến Hồn/Trung Hồn Bạch Kim bán trong Kỳ Trân Các. Mặc đồ khác vào tự chuyển +16, Văn Cương và Bậc sang món mới, khỏi đập lại từng món. 3 cao thủ Vũ Hồn Đường nhập giang hồ — 44 bot, 3 bang mỗi bang 15 người, 15 phái đủ mặt.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
   "minApkVersion": "1.0.6"
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
- "releaseDate": "2026-12-12",
- "version": "1.4.146"
+ "releaseDate": "2026-12-13",
+ "version": "1.4.148"
 }
