@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: Ngoại Trang trong Kỳ Trân Các — 24 mẫu thú cưỡi và 24 bộ trang phục, mua bằng KNB rồi bấm Dùng. Bot mỗi con cưỡi một mẫu khác nhau. Mã trường full ngựa cấp 20. Boss Hoàng Kim bớt máu, hết nổ dame chết luôn. Buff Nga My cho toàn đội. GM chỉ lấy bộ Đằng Long. Cài đè APK mới để có đủ hình thú cưỡi.",
+ "changelog": "Bản mới: Lệnh Bài GM lấy được bộ Tinh Sương đúng phái (Hoàng Kim). Tinh Sương ép lên Bạch Kim được như Đằng Long, nâng Bậc 0→7, khảm Văn Cương, đổi phái giữ đồ, Sổ Sưu Tầm tính đủ bộ.",
  "manifestUrl": "",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-12",
- "version": "1.4.136"
+ "version": "1.4.137"
 }
