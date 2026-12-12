@@ -74,6 +74,22 @@
       d: 'Bấm Dùng: toàn bộ võ công 180 (và 150, 90) của môn phái đạt đại thành (cấp tối đa), mọi võ công đã học lên cấp tối đa'
     }
   ];
+  /* v54 (Thanh: "Ban tat ca vat pham trong KTC" + "Ban full do bach
+     kim dang long voi tinh suong trong ktc luon" + xoa GM): moi
+     nguyen lieu GM tung cap gio ban trong KTC; bo Bach Kim nguyen
+     bo dung phai (noi/ngoai) mua thang vao tui. */
+  var EXTRA = [
+    { key:'dnh', kind:'dnh', price:50, name:'Đá Ngũ Hành', ic:'img/ep/box3.png', d:'Nguyên liệu ép đồ' },
+    { key:'ckh', kind:'ckh', price:20, name:'Chân Khí Hoàn', ic:'img/ep/bmd.png', d:'Nguyên liệu kinh mạch' },
+    { key:'mys', kind:'mys', price:100, name:'Thần Bí Khoáng Thạch', ic:'img/ep/box2.png', d:'Nguyên liệu quý' },
+    { key:'tinhchuy', kind:'tinhchuy', price:200, name:'Tinh Chùy', ic:'img/ep/box2.png', d:'Nguyên liệu thức tỉnh' },
+    { key:'anpack', kind:null, price:2000, name:'Gói Ấn 120–180', ic:'img/ep/box3.png', pack:'an', d:'Nhận 10 ấn mỗi bậc 120–180' },
+    { key:'shpack', kind:null, price:5000, name:'Gói Mảnh Boss 120–180', ic:'img/ep/box3.png', pack:'sh', d:'Nhận 10 mảnh boss mỗi loại, mỗi bậc 120–180' },
+    { key:'set_dl_noi', kind:null, price:50000, name:'Bộ Bạch Kim Đằng Long (nội công)', ic:'img/i/0_10.png', setFam:'Đằng Long', setIdx:0, d:'Nguyên bộ 10 món Bạch Kim đúng phái — nội công' },
+    { key:'set_dl_ngoai', kind:null, price:50000, name:'Bộ Bạch Kim Đằng Long (ngoại công)', ic:'img/i/0_10.png', setFam:'Đằng Long', setIdx:1, d:'Nguyên bộ 10 món Bạch Kim đúng phái — ngoại công' },
+    { key:'set_ts_noi', kind:null, price:50000, name:'Bộ Bạch Kim Tinh Sương (nội công)', ic:'img/i/0_10.png', setFam:'Tinh Sương', setIdx:0, d:'Nguyên bộ 10 món Bạch Kim đúng phái — nội công' },
+    { key:'set_ts_ngoai', kind:null, price:50000, name:'Bộ Bạch Kim Tinh Sương (ngoại công)', ic:'img/i/0_10.png', setFam:'Tinh Sương', setIdx:1, d:'Nguyên bộ 10 món Bạch Kim đúng phái — ngoại công' }
+  ];
   var ICON = 'img/ep/mt90.png'; /* game dùng chung icon này cho Bí Kíp 90 lẫn 150 */
 
   function globalsReady() {
@@ -98,6 +114,18 @@
       KTC_FLOW[b.key] = b.kind;
       for (var j = 0; j < KTC_CAT.length; j++) {
         if (KTC_CAT[j][0] === 'Quý hiếm' && KTC_CAT[j][1].indexOf(b.key) < 0) KTC_CAT[j][1].push(b.key);
+      }
+    });
+    EXTRA.forEach(function (x) {
+      var has = false;
+      for (var i = 0; i < KTC.length; i++) if (KTC[i] && KTC[i].k === x.key) { has = true; break; }
+      if (!has) {
+        KTC.push({ k: x.key, n: x.name, ic: x.ic, knb: x.price, kx: x.kind ? 1 : 0, d: x.d });
+        added = true;
+      }
+      if (x.kind) KTC_FLOW[x.key] = x.kind;
+      for (var j = 0; j < KTC_CAT.length; j++) {
+        if (KTC_CAT[j][0] === 'Quý hiếm' && KTC_CAT[j][1].indexOf(x.key) < 0) KTC_CAT[j][1].push(x.key);
       }
     });
     injected = true;
@@ -260,5 +288,110 @@
     if (use) { onUse(book); return; }
     var n = btn.hasAttribute('data-ktc100') ? 100 : (btn.hasAttribute('data-ktc10') ? 10 : 1);
     onBuy(book, n);
+  }, true);
+
+  /* ---- v54: mua EXTRA (nguyen lieu / goi / nguyen bo Bach Kim) ---- */
+  function stripPre(n) { return String(n || '').replace(/^(\[[^\]]*\]\s*)+/, ''); }
+  function setNameOf(rows) {
+    if (!rows.length) return '';
+    var ws = rows.map(function (r) { return stripPre(r.n).split(/\s+/); });
+    var out = [];
+    for (var i = 0; ; i++) {
+      var w = ws[0][i];
+      if (!w) break;
+      if (ws.every(function (a) { return a[i] === w; })) out.push(w); else break;
+    }
+    return out.length ? out.join(' ') : stripPre(rows[0].n).split(/\s+/).slice(0, 2).join(' ');
+  }
+  function pickRows(grp) {
+    var gold = (window.JX && window.JX.sets && window.JX.sets.gold) || [];
+    var rows = gold.filter(function (r) { return r && r.grp === grp; });
+    rows.sort(function (a, b) { return (a.sid || 0) - (b.sid || 0); });
+    var used = {}, picked = [];
+    var w = rows.filter(function (r) { return r.d === 0 || r.d === 1; })[0];
+    if (w) { used[rows.indexOf(w)] = 1; picked.push(w); }
+    [2, 7, 6, 5, 8, 4, 9, 3, 3].forEach(function (d) {
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i].d === d && !used[i]) { used[i] = 1; picked.push(rows[i]); return; }
+      }
+    });
+    return picked;
+  }
+  function facId() {
+    var facs = (window.JX && window.JX.factions) || [];
+    for (var i = 0; i < facs.length; i++) if (facs[i] && facs[i].key === S.fac) return facs[i].id;
+    return -1;
+  }
+  function setPlans(fam) {
+    var fid = facId(), gold = (window.JX && window.JX.sets && window.JX.sets.gold) || [];
+    var seen = {}, out = [];
+    gold.forEach(function (r) {
+      if (!r || seen[r.grp]) return;
+      var req = r.req || [], rf = -1;
+      for (var i = 0; i < req.length; i++) if (req[i] && req[i][0] === 39) rf = req[i][1];
+      if (rf !== fid) return;
+      seen[r.grp] = 1;
+      var rows = pickRows(r.grp);
+      if (rows.length === 10 && setNameOf(rows).indexOf(fam) === 0) out.push({ grp: r.grp, rows: rows, setName: setNameOf(rows) });
+    });
+    out.sort(function (a, b) { return a.grp - b.grp; });
+    return out;
+  }
+  function buyExtra(x, n) {
+    if (typeof S === 'undefined' || !S) return;
+    var cost = x.price * n;
+    if ((S.knb | 0) < cost) { if (typeof toast === 'function') toast('⚠️ Không đủ Kim Nguyên Bảo'); return; }
+    if (x.setFam) {
+      var plans = setPlans(x.setFam);
+      var plan = plans[x.setIdx] || plans[0];
+      if (!plan) { if (typeof toast === 'function') toast('⚠️ Phái hiện tại không có bộ này'); return; }
+      var free = 60 - ((S.inv || []).length);
+      if (free < 10 * n) { if (typeof toast === 'function') toast('⚠️ Hành trang không đủ chỗ'); return; }
+      var mk = window.makeSetItem, pres = window.platResult, papply = window.platApply;
+      if (!mk || !pres) return;
+      S.knb = (S.knb | 0) - cost;
+      var made = 0;
+      for (var q = 0; q < n; q++) plan.rows.forEach(function (row) {
+        try {
+          var prow = pres(row.n); if (!prow) return;
+          var it = mk('platina', prow, 10); if (!it) return;
+          it.plv = 0; it.pv3 = 1; it.pv4 = 1;
+          if (papply) papply(it);
+          it.uid = S.uid++; S.inv.push(it); made++;
+        } catch (e) {}
+      });
+      if (typeof toast === 'function') toast('⚜ Đã nhận ' + made + ' món Bạch Kim bộ ' + plan.setName);
+    } else if (x.pack) {
+      S.knb = (S.knb | 0) - cost;
+      var tiers = [120, 130, 140, 150, 160, 170, 180];
+      var slots = ['weapon', 'armor', 'helm', 'belt', 'boot', 'cuff', 'amulet', 'ring1', 'ring2', 'pendant'];
+      tiers.forEach(function (t) {
+        if (x.pack === 'an') addKind('an_' + t, 10 * n);
+        else slots.forEach(function (sl) { addKind('sh_' + t + '_' + sl, 10 * n); });
+      });
+      if (typeof toast === 'function') toast('🎁 Đã nhận ' + x.name);
+    } else {
+      S.knb = (S.knb | 0) - cost;
+      addKind(x.kind, n);
+    }
+    try { if (typeof save === 'function') save(); } catch (e) {}
+    try { if (typeof ktcModal === 'function') ktcModal(); } catch (e) {}
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    for (var i = 0; i < EXTRA.length; i++) {
+      var x = EXTRA[i];
+      var use = t.closest('[data-ktcuse="' + x.key + '"]');
+      var buy = use ? null : (t.closest('[data-ktc="' + x.key + '"]') || t.closest('[data-ktc10="' + x.key + '"]') || t.closest('[data-ktc100="' + x.key + '"]'));
+      var btn = use || buy;
+      if (!btn || btn.disabled) continue;
+      e.preventDefault(); e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      if (use) { if (typeof toast === 'function') toast(x.name + ': đang có ' + have(x.kind)); return; }
+      var n = btn.hasAttribute('data-ktc100') ? 100 : btn.hasAttribute('data-ktc10') ? 10 : 1;
+      buyExtra(x, n);
+      return;
+    }
   }, true);
 })();
