@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: Bế Nguyệt Phất Trần đúng trọn gói chiêu 120 Nga My — máu tối đa +125%, kháng tất cả +40, tốc chạy +66%, hồi máu 30/giây đúng sách cho tất cả nhân vật và bot hai phe khi có Nga My trên map. Giảm lính bãi một nửa cho đỡ giật, EXP mỗi con gấp 3. Ô chiêu chính để 2 chiêu 150, chọn chiêu nào dính chiêu đó.",
+ "changelog": "Bản mới: khỏi chọn chiêu — chiêu chính tự theo đồ đang mặc. Mặc đồ nội công thì chiêu chính là chiêu nội 150, mặc đồ ngoại công thì chiêu ngoại 150, đổi đồ là chiêu tự đổi theo.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-12",
- "version": "1.4.140"
+ "version": "1.4.141"
 }
