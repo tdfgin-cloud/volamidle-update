@@ -4413,54 +4413,59 @@ function botExecuteAttack(bot, targetObj) {
   ctx.strokeStyle = '#ffd24a66';
   ctx.lineWidth = 1;
   ctx.strokeRect(barX - 1, barY - 1, barW + 2, barH + 2);
-  ctx.textAlign = 'center';
-  ctx.strokeStyle = '#000c';
-  // guild line (bot-life layer): the affiliation over the title.
-  // v20: resolve from the bot's ENTRY (always current) — the
-  // runtime bot's guild/glead are spawn-time copies that go stale
-  // when the ecology moves a bot between guilds mid-session.
-  // v26 seal display: the bot's Ngũ Hành Ấn tier bracket
-  // over the nameplate, mirroring the hero's [Vô Cực] line
-  // (bot.an is pinned to his seal state in syncBotStats).
+  // v50 perf: nameplate text (3 lines stroke+fill + measureText per
+  // bot per frame) cached to an offscreen canvas; redrawn only when
+  // guild/title/name/level/seal/colour change, blitted each frame.
   const anT26 = (bot.an && bot.an.tier) ? bot.an.tier : ((typeof botAiEntry === 'function') ? (((botAiEntry(bot) || {}).an || {}).tier || 0) : 0);
-  // v28: Thanh — the seal word goes BEFORE the name on the name
-  // line itself ("Gắn chữ Vô Cực là được"), no bracket line.
   const anWord28 = (anT26 >= 9) ? tk28SealWord(anT26) : null;
   const gEntry = (typeof botAiEntry === 'function') ? botAiEntry(bot) : null;
   const gName = guildNameOf(gEntry || bot);
-  if (gName) {
-    ctx.font = '9.5px "IBM Plex Mono", monospace';
-    ctx.lineWidth = 2.2;
-    const gText = '[' + gName + ']' + ((gEntry ? gEntry.glead : bot.glead) ? ' · Bang chủ' : '');
-    ctx.strokeText(gText, x, barY - 25);
-    ctx.fillStyle = '#7fe0c3';
-    ctx.fillText(gText, x, barY - 25);
-  }
-  ctx.font = 'bold 11px "IBM Plex Mono", monospace';
-  ctx.lineWidth = 2.5;
+  const gText = gName ? '[' + gName + ']' + ((gEntry ? gEntry.glead : bot.glead) ? ' · Bang chủ' : '') : '';
   const titleText = '«' + bot.title + '»';
-  ctx.strokeText(titleText, x, barY - 14);
-  ctx.fillStyle = '#ffd24a';
-  ctx.fillText(titleText, x, barY - 14);
   const nameText = (bot.pkMode === 1 ? '⚔ ' : '') + bot.name + ' · Lv' + bot.lvl;
-  if (anWord28) {
-    const pre28 = anWord28 + ' ';
-    const wPre28 = ctx.measureText(pre28).width, wName28 = ctx.measureText(nameText).width;
-    const sx28 = x - (wPre28 + wName28) / 2;
-    ctx.save();
-    ctx.textAlign = 'left';
-    ctx.strokeText(pre28, sx28, barY - 2);
-    ctx.fillStyle = '#ffd24a';
-    ctx.fillText(pre28, sx28, barY - 2);
-    ctx.strokeText(nameText, sx28 + wPre28, barY - 2);
-    ctx.fillStyle = nameColor;
-    ctx.fillText(nameText, sx28 + wPre28, barY - 2);
-    ctx.restore();
-  } else {
-    ctx.strokeText(nameText, x, barY - 2);
-    ctx.fillStyle = nameColor;
-    ctx.fillText(nameText, x, barY - 2);
+  const npKey = gText + '|' + titleText + '|' + nameText + '|' + (anWord28 || '') + '|' + nameColor;
+  if (!bot._npCache || bot._npKey !== npKey) {
+    const cv = bot._npCache || document.createElement('canvas');
+    cv.width = 240; cv.height = 44;
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, 240, 44);
+    c.textAlign = 'center';
+    c.strokeStyle = '#000c';
+    if (gText) {
+      c.font = '9.5px "IBM Plex Mono", monospace';
+      c.lineWidth = 2.2;
+      c.strokeText(gText, 120, 12);
+      c.fillStyle = '#7fe0c3';
+      c.fillText(gText, 120, 12);
+    }
+    c.font = 'bold 11px "IBM Plex Mono", monospace';
+    c.lineWidth = 2.5;
+    c.strokeText(titleText, 120, 23);
+    c.fillStyle = '#ffd24a';
+    c.fillText(titleText, 120, 23);
+    if (anWord28) {
+      const pre28 = anWord28 + ' ';
+      const wPre28 = c.measureText(pre28).width, wName28 = c.measureText(nameText).width;
+      const sx28 = 120 - (wPre28 + wName28) / 2;
+      c.save();
+      c.textAlign = 'left';
+      c.strokeText(pre28, sx28, 35);
+      c.fillStyle = '#ffd24a';
+      c.fillText(pre28, sx28, 35);
+      c.strokeText(nameText, sx28 + wPre28, 35);
+      c.fillStyle = nameColor;
+      c.fillText(nameText, sx28 + wPre28, 35);
+      c.restore();
+    } else {
+      c.strokeText(nameText, 120, 35);
+      c.fillStyle = nameColor;
+      c.fillText(nameText, 120, 35);
+    }
+    bot._npCache = cv;
+    bot._npKey = npKey;
+    if (typeof window !== 'undefined') { window.__np50 = (window.__np50 || 0) + 1; }
   }
+  ctx.drawImage(bot._npCache, x - 120, barY - 37);
   if (bot.bubbleText) {
     ctx.font = '10.5px "IBM Plex Mono", monospace';
     // v34 social: channel label pill inside the bubble (world = gold

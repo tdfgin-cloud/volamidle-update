@@ -612,7 +612,7 @@
           var big = false;
           try { var MINI = gameVal('MINI'); big = !!(MINI && MINI.big); } catch (e) {}
           var now = Date.now();
-          if (!big && snap && snapRect && now - lastReal < 200 && ctx && ctx.canvas) {
+          if (!big && snap && snapRect && now - lastReal < 400 /* v50 perf: minimap 2.5fps real draw */ && ctx && ctx.canvas) {
             ctx.save();
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.drawImage(snap, snapRect.x, snapRect.y);
@@ -665,6 +665,77 @@
         if (document.visibilityState === 'hidden') window.__perf49.flushSave();
       });
       window.addEventListener('beforeunload', function () { window.__perf49.flushSave(); });
+    });
+    /* ===== v50 PERF round 2 (Thanh 17:03: "van con giat lag lam")
+       Profile sau v49: draw la phan nang nhat, ke den tick 90 lan/giay
+       (STEP 1/60 x 1.5 toc do game) voi nhieu viec lap lai moi tick
+       cho tung bot/quai. Giam tan suat cac viec khong can chay 90/s:
+       - checkMapBotsSpawn: 90/s -> 4/s (spawn/scheduler khong can nhanh hon)
+       - botLifeApplyBand: moi bot 90/s -> 2/s lech pha (kiem tra band/drift)
+       - botAiSyncOut: moi bot 90/s -> 2/s (ghi trang thai persist;
+         bot chet/removed thi ghi ngay)
+       - enemyAI quai xa (>850px, khong aggro, khong phai boss):
+         chay 1/3 tick voi dt x3 (DoT/regen/di chuyen giu nguyen tong)
+       Khong giam so bot/quy mo tran. ===== */
+    window.__perf50 = window.__perf50 || { spawnSkip: 0, bandSkip: 0, syncSkip: 0, enemySkip: 0 };
+    installOnce('spawnThrottle', 'checkMapBotsSpawn', function (orig) {
+      var last = 0;
+      window.checkMapBotsSpawn = function () {
+        var now = Date.now();
+        if (now - last < 250) { window.__perf50.spawnSkip++; return; }
+        last = now;
+        return orig.apply(null, arguments);
+      };
+    });
+    installOnce('bandStagger', 'botLifeApplyBand', function (orig) {
+      window.botLifeApplyBand = function (bot, keepHpFrac) {
+        try {
+          var now = Date.now();
+          if (bot && bot._p50BandAt && now - bot._p50BandAt < 500) {
+            window.__perf50.bandSkip++;
+            return false;
+          }
+          if (bot) bot._p50BandAt = now;
+        } catch (e) {}
+        return orig.apply(null, arguments);
+      };
+    });
+    installOnce('syncStagger', 'botAiSyncOut', function (orig) {
+      window.botAiSyncOut = function (bot) {
+        try {
+          if (bot && bot.hp > 0 && !bot.removed) {
+            var now = Date.now();
+            if (bot._p50SyncAt && now - bot._p50SyncAt < 500) {
+              window.__perf50.syncSkip++;
+              return;
+            }
+            bot._p50SyncAt = now;
+          }
+        } catch (e) {}
+        return orig.apply(null, arguments);
+      };
+    });
+    installOnce('enemyStagger', 'enemyAI', function (orig) {
+      window.enemyAI = function (ent, dt) {
+        try {
+          if (ent && ent.hp > 0 && !ent.aggro && !ent.goldBoss && !ent.isWb16 &&
+              !ent.guildBoss && !ent.arenaBot && ent.kind !== 'boss' && ent.cls !== 'boss') {
+            var H = gameH();
+            if (H) {
+              var dx = ent.x - H.x, dy = ent.y - H.y;
+              if (dx * dx + dy * dy > 850 * 850) {
+                ent._p50Acc = (ent._p50Acc || 0) + (dt || 0);
+                ent._p50N = (ent._p50N || 0) + 1;
+                if (ent._p50N % 3 !== 0) { window.__perf50.enemySkip++; return; }
+                var acc = ent._p50Acc;
+                ent._p50Acc = 0;
+                return orig.call(null, ent, acc);
+              }
+            }
+          }
+        } catch (e) {}
+        return orig.apply(null, arguments);
+      };
     });
     installOnce('stashModal', 'stashModal', function (orig) {
       window.stashModal = function (tab) {

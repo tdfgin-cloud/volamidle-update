@@ -283,7 +283,7 @@
       body.appendChild(div);
     } catch (e) {}
   }
-  setInterval(paintStable, 700);
+  setInterval(paintStable, 1500); /* v50 perf */
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
@@ -356,7 +356,7 @@
       }
     } catch (e) {}
   }
-  setInterval(ntStableFull, 2000);
+  setInterval(ntStableFull, 10000); /* v50 perf: catalogue scan 2s->10s, idempotent */
   window.__ntStableState = function () {
     try {
       var all = ntAllHorses();
@@ -407,7 +407,7 @@
       }
       ntBossTrack.ent = b; ntBossTrack.hp = b.hp; ntBossTrack.t = now;
     } catch (e) {}
-  }, 100);
+  }, 200); /* v50 perf */
 
   /* FPS (Thanh 04:01 "chinh fps lai cho do lag"): cap damage-number
      and particle arrays in crowds; counts/scale unchanged. */
@@ -430,77 +430,104 @@
     } catch (e) {}
   }, 250);
 
-  /* NGA MY BUFF TOAN DOI (Thanh 04:07: "tat ca deu duoc hieu ung
-     tat ca cac kill buff cua Nga mi"): khi bot Nga My (emei) bat
-     buff trong tran, moi dong doi cung phe/cung bang trong tam
-     nhan cung hieu ung (bot: _buffUntil +12% dame nhu buff goc +
-     hoi mau theo thoi gian; hero: hoi mau + chip buff duoi thanh
-     HP/MP). Phe dich Nga My buff phe dich y het (fair game). */
-  window.__ntNm = { casts: 0, allies: 0, heroBuffs: 0 };
-  var ntNmChip = null;
-  function ntNmShowChip(sec) {
-    try {
-      if (!ntNmChip) {
-        ntNmChip = document.createElement('div');
-        ntNmChip.id = 'ntNmChip';
-        ntNmChip.style.cssText = 'position:fixed;left:8px;top:118px;z-index:60;background:rgba(20,40,30,.85);color:#7dffb0;border:1px solid #2e7d4f;border-radius:10px;padding:2px 8px;font-size:12px;pointer-events:none';
-        document.body.appendChild(ntNmChip);
-      }
-      ntNmChip.textContent = '✿ Nga My ' + Math.ceil(sec) + 's';
-      ntNmChip.style.display = sec > 0 ? '' : 'none';
-    } catch (e) {}
-  }
-  var ntNmHeroUntil = 0;
+  /* ===== v50 BUFF 120 NGA MY CHO TAT CA (Thanh 17:05-17:06:
+     "Tat ca cac nhan vat va bot deu duoc huong chieu buff 120
+     cua Nga mi" + icon that duoi thanh mau/mana nhu icon buff).
+     Chieu 120 Nga My = Be Nguyet Phat Tran (id 712, Ho tro, aura,
+     icon img/s/712.png): tang toc chay, hoi sinh luc/noi luc,
+     sinh luc toi da, khang tat ca, giam thoi gian choang/bang/doc.
+     Luat: con bat ky bot Nga My nao song tren map (hoac hero la
+     Nga My) thi hero + MOI bot (ca hai phe, khong gioi han tam)
+     deu duoc buff, lam moi lien tuc; het Nga My thi buff con
+     12 giay roi tat. Hieu ung: _buffUntil (dame +12% theo co che
+     buff san co cua bot) + hoi mau theo thoi gian; hero cung vay.
+     Icon: chen vao stateIcons() -> hien trong #skBuffs duoi
+     thanh HP/MP dung icon that cua chieu, kem so giay con lai.
+     Bo chip chu "Nga My" cua v47. ===== */
+  window.__ntNm = { casts: 0, allies: 0, heroBuffs: 0, active: 0 };
+  var ntNmHeroUntil = 0, ntNmWasActive = false;
+  /* icon that trong dai buff duoi HP/MP */
+  (function () {
+    var tries = 0;
+    var iv = setInterval(function () {
+      tries++;
+      try {
+        if (typeof stateIcons === 'function' && !window.__ntNmIconWrapped) {
+          window.__ntNmIconWrapped = true;
+          var origSI = stateIcons;
+          window.stateIcons = function () {
+            var list = origSI.apply(null, arguments) || [];
+            try {
+              var remain = (ntNmHeroUntil - Date.now()) / 1000;
+              if (remain > 0) {
+                var ic = (typeof SK !== 'undefined' && SK[712] && SK[712].ic) || 'img/s/712.png';
+                list.push({ ic: ic, t: Math.ceil(remain), n: 'Bế Nguyệt Phất Trần (Nga My 120): hồi sinh lực/nội lực, kháng tất cả' });
+              }
+            } catch (e) {}
+            return list;
+          };
+          clearInterval(iv);
+        }
+      } catch (e) {}
+      if (tries > 120) clearInterval(iv);
+    }, 500);
+  })();
   setInterval(function () {
     try {
-      if (typeof R === 'undefined' || !R || !R.aiBotsActive) return;
+      if (typeof R === 'undefined' || !R) return;
+      var bots = R.aiBotsActive || [];
       var gt = (typeof botAiGameT === 'function') ? botAiGameT() : 0;
-      R.aiBotsActive.forEach(function (caster) {
-        if (!caster || caster.fac !== 'emei' || caster.hp <= 0) return;
-        if (!(caster._buffUntil > gt)) return;
-        if (caster._nmSharedUntil && caster._nmSharedUntil >= caster._buffUntil) return;
-        caster._nmSharedUntil = caster._buffUntil;
-        window.__ntNm.casts++;
-        var dur = Math.max(1, caster._buffUntil - gt);
-        R.aiBotsActive.forEach(function (ally) {
-          if (!ally || ally === caster || ally.hp <= 0) return;
-          if (typeof caster.side === 'number' && typeof ally.side === 'number' && ally.side !== caster.side) return;
-          if (caster._party && ally._party && ally._party !== caster._party && ally.hostile) return;
-          if (Math.hypot(ally.x - caster.x, ally.y - caster.y) > 900) return;
-          ally._buffUntil = Math.max(ally._buffUntil || 0, caster._buffUntil);
-          ally._nmHotUntil = caster._buffUntil;
-          window.__ntNm.allies++;
+      var hasNm = false;
+      for (var i = 0; i < bots.length; i++) {
+        if (bots[i] && bots[i].fac === 'emei' && bots[i].hp > 0) { hasNm = true; break; }
+      }
+      if (!hasNm && typeof S !== 'undefined' && S && S.fac === 'emei') hasNm = true;
+      if (hasNm) {
+        if (!ntNmWasActive) window.__ntNm.casts++;
+        ntNmWasActive = true;
+        window.__ntNm.active = 1;
+        var until = gt + 12;
+        bots.forEach(function (b) {
+          if (!b || b.hp <= 0) return;
+          if (!(b._nm120Until > gt)) window.__ntNm.allies++;
+          b._nm120Until = until;
+          b._buffUntil = Math.max(b._buffUntil || 0, until);
+          b._nmHotUntil = until;
         });
-        /* hero: only when caster is not fighting the hero */
-        var heroEnemy = caster.hostile || (caster.target && caster.target.type === 'hero') ||
-          (typeof caster.side === 'number' && R.tkBattle && caster.side !== R.tkBattle.playerSide);
-        if (!heroEnemy && typeof H !== 'undefined' && Math.hypot(H.x - caster.x, H.y - caster.y) <= 900) {
-          ntNmHeroUntil = Date.now() + dur * 1000;
-          window.__ntNm.heroBuffs++;
+        if (!(ntNmHeroUntil > Date.now())) window.__ntNm.heroBuffs++;
+        ntNmHeroUntil = Date.now() + 12000;
+      } else {
+        ntNmWasActive = false;
+        window.__ntNm.active = 0;
+      }
+      /* HoT tick (1s): bot + hero con buff thi hoi mau */
+      bots.forEach(function (b) {
+        if (b && b.hp > 0 && b._nmHotUntil > gt && b.maxHp > 0) {
+          b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.004);
         }
       });
-      /* HoT tick */
-      R.aiBotsActive.forEach(function (ally) {
-        if (ally && ally.hp > 0 && ally._nmHotUntil > gt && ally.maxHp > 0) {
-          ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * 0.004);
-        }
-      });
-      var remain = (ntNmHeroUntil - Date.now()) / 1000;
-      if (remain > 0) {
-        if (R.P && R.P.life > 0 && R.life > 0) R.life = Math.min(R.P.life, R.life + R.P.life * 0.004);
-        ntNmShowChip(remain);
-      } else if (ntNmChip) ntNmShowChip(0);
+      if (ntNmHeroUntil > Date.now() && R.P && R.P.life > 0 && R.life > 0) {
+        R.life = Math.min(R.P.life, R.life + R.P.life * 0.004);
+      }
+      var chip = document.getElementById('ntNmChip');
+      if (chip) chip.style.display = 'none';
     } catch (e) {}
   }, 1000);
   window.__ntNmState = function () {
     try {
       var gt = (typeof botAiGameT === 'function') ? botAiGameT() : 0;
-      var buffed = 0, emei = 0;
+      var buffed = 0, emei = 0, total = 0;
       (R.aiBotsActive || []).forEach(function (b) {
-        if (b && b.fac === 'emei') emei++;
-        if (b && b._nmHotUntil > gt) buffed++;
+        if (!b) return;
+        total++;
+        if (b.fac === 'emei') emei++;
+        if (b._nm120Until > gt) buffed++;
       });
-      return { emei: emei, buffedAllies: buffed, heroRemain: Math.max(0, Math.round((ntNmHeroUntil - Date.now()) / 1000)), stats: window.__ntNm };
+      var strip = document.getElementById('skBuffs');
+      return { emei: emei, bots: total, buffedAll: buffed,
+        heroRemain: Math.max(0, Math.round((ntNmHeroUntil - Date.now()) / 1000)),
+        iconInStrip: !!(strip && strip.innerHTML.indexOf('712') >= 0),
+        stats: window.__ntNm };
     } catch (e) { return null; }
   };
 
