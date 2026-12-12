@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: bộ Tinh Sương đang mặc tự ép lên Bạch Kim (giữ +16, Văn Cương, Bậc). Lệnh Bài GM gọn lại — món đã full tự ẩn. Chống giật lag: bỏ chụp-lại-save mỗi 1,5 giây, cache trạng thái bot, minimap vẽ 5 lần/giây, gộp lưu game, cắt log dài.",
+ "changelog": "Bản mới: chống giật lag vòng 2 — chữ tên bot vẽ sẵn 1 lần rồi dán, quái ở xa tính toán thưa hơn, bot kiểm tra sức mạnh/ghi trạng thái thưa hơn, minimap vẽ 2,5 lần/giây. Buff 120 Nga My Bế Nguyệt Phất Trần: tất cả nhân vật và bot hai phe đều được hưởng khi có Nga My trên map, icon hiện dưới thanh máu/mana.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-12",
- "version": "1.4.138"
+ "version": "1.4.139"
 }
