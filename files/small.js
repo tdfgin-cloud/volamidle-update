@@ -612,7 +612,7 @@
           var big = false;
           try { var MINI = gameVal('MINI'); big = !!(MINI && MINI.big); } catch (e) {}
           var now = Date.now();
-          if (!big && snap && snapRect && now - lastReal < 400 /* v50 perf: minimap 2.5fps real draw */ && ctx && ctx.canvas) {
+          if (!big && snap && snapRect && now - lastReal < 800 /* v54 perf: minimap real draw 1.25fps, blit between */ && ctx && ctx.canvas) {
             ctx.save();
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.drawImage(snap, snapRect.x, snapRect.y);
@@ -651,7 +651,15 @@
         timer = null;
         lastRun = Date.now();
         window.__perf49.saveRuns++;
-        return orig.apply(null, pendingArgs || []);
+        /* v54 perf: save() serialize ~110KB = spike 70ms+ (longtask
+           do duoc) — day sang idle time, khong chan frame dang ve.
+           Flush khi an tab/beforeunload van chay ngay (flushSave). */
+        var args = pendingArgs || [];
+        if (window.requestIdleCallback && !window.__perf49.flushNow) {
+          window.requestIdleCallback(function () { orig.apply(null, args); }, { timeout: 1500 });
+          return;
+        }
+        return orig.apply(null, args);
       }
       window.save = function () {
         window.__perf49.saveCalls++;
@@ -660,7 +668,7 @@
         if (now - lastRun >= 2000) return run();
         if (!timer) timer = setTimeout(run, 2000 - (now - lastRun));
       };
-      window.__perf49.flushSave = function () { if (timer) { clearTimeout(timer); run(); } };
+      window.__perf49.flushSave = function () { window.__perf49.flushNow = 1; if (timer) { clearTimeout(timer); run(); } else { lastRun = Date.now(); orig.apply(null, pendingArgs || []); } window.__perf49.flushNow = 0; };
       document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'hidden') window.__perf49.flushSave();
       });
