@@ -1,6 +1,6 @@
 {
  "changelog": "Bản mới: Lệnh Bài GM lấy được bộ Tinh Sương đúng phái (Hoàng Kim). Tinh Sương ép lên Bạch Kim được như Đằng Long, nâng Bậc 0→7, khảm Văn Cương, đổi phái giữ đồ, Sổ Sưu Tầm tính đủ bộ.",
- "manifestUrl": "",
+ "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
   "minApkVersion": "1.0.6"
