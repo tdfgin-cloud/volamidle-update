@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: chống giật lag vòng 2 — chữ tên bot vẽ sẵn 1 lần rồi dán, quái ở xa tính toán thưa hơn, bot kiểm tra sức mạnh/ghi trạng thái thưa hơn, minimap vẽ 2,5 lần/giây. Buff 120 Nga My Bế Nguyệt Phất Trần: tất cả nhân vật và bot hai phe đều được hưởng khi có Nga My trên map, icon hiện dưới thanh máu/mana.",
+ "changelog": "Bản mới: Bế Nguyệt Phất Trần đúng trọn gói chiêu 120 Nga My — máu tối đa +125%, kháng tất cả +40, tốc chạy +66%, hồi máu 30/giây đúng sách cho tất cả nhân vật và bot hai phe khi có Nga My trên map. Giảm lính bãi một nửa cho đỡ giật, EXP mỗi con gấp 3. Ô chiêu chính để 2 chiêu 150, chọn chiêu nào dính chiêu đó.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-12",
- "version": "1.4.139"
+ "version": "1.4.140"
 }
