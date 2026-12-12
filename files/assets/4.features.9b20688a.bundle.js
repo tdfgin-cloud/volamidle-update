@@ -127,7 +127,7 @@ function tkInitBots(playerSide, mapData) {
   }
   let pi = 0;
   const nextInfo = function () { return botLifeTkInfo(pool[pi++ % pool.length]); };
-  for (let i = 0; i < 20; i++) /* v56 TK 20/side */ {
+  for (let i = 0; i < 22; i++) /* v59 TK 22/side = 44 bot */ {
     const info = nextInfo();
     const pos = tkPickRandom(allyCfg.ra.toi) || allyCfg.soai;
     const sp = typeof obsSnap === 'function' ? obsSnap(pos[0], pos[1]) : pos;
@@ -138,7 +138,7 @@ function tkInitBots(playerSide, mapData) {
     B.allies.push(b);
     B.bots.push(b);
   }
-  for (let i = 0; i < 20; i++) /* v56 TK 20/side */ {
+  for (let i = 0; i < 22; i++) /* v59 TK 22/side = 44 bot */ {
     const info = nextInfo();
     const pos = tkPickRandom(enemyCfg.ra.toi) || enemyCfg.soai;
     const sp = typeof obsSnap === 'function' ? obsSnap(pos[0], pos[1]) : pos;
@@ -180,7 +180,7 @@ function dgSpawn(){const _0x24e78f=_0x980524,_0x4bd5a9=R['dg'];if(R['enemies']=[
   }
   botGuildAssignAll(S.aiBots);
   return S.aiBots;
-}typeof R!=='undefined'&&!R[_0x980524(0x2652)+'ve']&&(R[_0x980524(0x2652)+'ve']=[],R['pkTarget']=null);function getBotSkill(_0x3ae20d){const _0x124226=_0x980524,facDefaultSkills={'shaolin':0x13e,'tianwang':0x145,'tangmen':0x15f,'wudu':0x180,'emei':0x17c,'cuiyan':0x150,'gaibang':0x165,'tianren':0x169,'wudang':0x16d,'kunlun':0x177,'huashan':0x558,'xiaoyao':0x84c,'yangmen':0x6f4,'quanzhen':0x8a7},_0x47f643=_0x3ae20d[_0x124226(0x3de3)]||facDefaultSkills[_0x3ae20d[_0x124226(0x51b0)]]||0x13e;if(typeof SK!==_0x124226(0x522a)&&SK[_0x47f643])return SK[_0x47f643];return{'id':_0x47f643,'n':_0x124226(0x2179)+_0x124226(0x75a),'rad':_0x3ae20d[_0x124226(0x28e0)]==='melee'?0x55:0xf0,'cd':0.85};}// ============================================================================
+}typeof R!=='undefined'&&!R[_0x980524(0x2652)+'ve']&&(R[_0x980524(0x2652)+'ve']=[],R['pkTarget']=null);function getBotSkill(_0x3ae20d){const _0x124226=_0x980524,facDefaultSkills={'shaolin':0x13e,'tianwang':0x145,'tangmen':0x15f,'wudu':0x180,'emei':0x17c,'cuiyan':0x150,'gaibang':0x165,'tianren':0x169,'wudang':0x16d,'kunlun':0x177,'huashan':0x558,'xiaoyao':0x84c,'yangmen':0x6f4,'quanzhen':0x8a7,'vuhon':0x7bf},_0x47f643=_0x3ae20d[_0x124226(0x3de3)]||facDefaultSkills[_0x3ae20d[_0x124226(0x51b0)]]||0x13e;if(typeof SK!==_0x124226(0x522a)&&SK[_0x47f643])return SK[_0x47f643];return{'id':_0x47f643,'n':_0x124226(0x2179)+_0x124226(0x75a),'rad':_0x3ae20d[_0x124226(0x28e0)]==='melee'?0x55:0xf0,'cd':0.85};}// ============================================================================
 // Võ Lâm Idle — bot GEAR progression (player-like equipment) — delta patch
 // on top of the bot-AI upgrade. Replaces syncBotStats + botAiSyncOut in the
 // 4.features bundle and adds the botGear* helpers; drawAiBot's look spec is
@@ -1111,7 +1111,7 @@ function botLifeNearDrop(bot, rad) {
 // e.guild (index) + e.glead; shown on the nameplate (drawAiBot) and in
 // the click toast (aiBotClick).
 const BOT_GUILDS = ['Thiên Hạ Hội', 'Phong Vân Minh', 'Thiết Huyết Đường', 'Nghĩa Khí Bang', 'Long Hổ Môn'];
-const BOTLIFE_RUSH_ACTIVE = 14; /* v56 */ // active bots in the boss zone during a Gold Boss rush (v15: 20, sect-even)
+const BOTLIFE_RUSH_ACTIVE = 15; /* v59: 44 bot, rush 15 */ // active bots in the boss zone during a Gold Boss rush (v15: 20, sect-even)
 
 function botGuildAssignAll(entries) {
   if (!entries || !entries.length) return;
@@ -1205,7 +1205,10 @@ const BOTLIFE_EXTRA_DEFS = [
   { id: 'bot_57', name: 'Mã Đại Nguyên', fac: 'gaibang', type: 'melee', sex: 0, weapon: { d: 0, k: 2 }, skId: 357, horse: 8, wcode: 3, title: 'Cái Bang Phó Bang Chủ', quotePeace: 'Cái Bang đệ tử khắp thiên hạ.', quoteAggro: 'Dám động vào đệ tử Cái Bang?', quotePvp: 'Lão phu thay bang chủ dạy ngươi!' },
   { id: 'bot_58', name: 'Tây Hoa Tử', fac: 'kunlun', type: 'ranged', sex: 0, weapon: { d: 0, k: 0 }, skId: 375, horse: 6, wcode: 4, title: 'Côn Lôn Đệ Tử', quotePeace: 'Côn Lôn tuyết phủ quanh năm.', quoteAggro: 'Lưỡng Nghi Kiếm Pháp, tiếp chiêu!', quotePvp: 'Đừng khinh Côn Lôn ta ít người!' },
   { id: 'bot_59', name: 'Tô Tinh Hà', fac: 'xiaoyao', type: 'ranged', sex: 0, weapon: { d: 0, k: 0 }, skId: 2124, horse: 4, wcode: 4, title: 'Tiêu Dao Hàm Cốc', quotePeace: 'Trân Lung kỳ cục, ai giải nổi?', quoteAggro: 'Dám phá kỳ cục của ta sao?', quotePvp: 'Vào trận của ta rồi khó ra lắm!' },
-  { id: 'bot_60', name: 'Tôn Bất Nhị', fac: 'quanzhen', type: 'ranged', sex: 1, weapon: { d: 0, k: 0 }, skId: 2215, horse: 2, wcode: 4, title: 'Toàn Chân Nữ Chân Nhân', quotePeace: 'Thanh tịnh vô vi, đạo pháp tự nhiên.', quoteAggro: 'Toàn Chân kiếm trận không dễ phá!', quotePvp: 'Bần đạo xin đắc tội!' }
+  { id: 'bot_60', name: 'Tôn Bất Nhị', fac: 'quanzhen', type: 'ranged', sex: 1, weapon: { d: 0, k: 0 }, skId: 2215, horse: 2, wcode: 4, title: 'Toàn Chân Nữ Chân Nhân', quotePeace: 'Thanh tịnh vô vi, đạo pháp tự nhiên.', quoteAggro: 'Toàn Chân kiếm trận không dễ phá!', quotePvp: 'Bần đạo xin đắc tội!' },
+  { id: 'bot_61', name: 'Dương Tái Hưng', fac: 'vuhon', type: 'melee', sex: 0, weapon: { d: 0, k: 1 }, skId: 1983, horse: 7, wcode: 1, title: 'Nhạc Gia Quân Mãnh Tướng', quotePeace: 'Tận trung báo quốc, đao không rời tay.', quoteAggro: 'Khát ẩm Hung Nô huyết, đỡ Hám Sơn Kích!', quotePvp: 'Trừ gian diệt nịnh, ngươi chạy đâu!' },
+  { id: 'bot_62', name: 'Ngưu Cao', fac: 'vuhon', type: 'melee', sex: 0, weapon: { d: 0, k: 1 }, skId: 1967, horse: 5, wcode: 1, title: 'Vũ Hồn Đường Hộ Pháp', quotePeace: 'Một thuẫn trấn biên thùy, vạn phu mạc địch.', quoteAggro: 'Trấn Biên Thùy! Ai dám qua ải này!', quotePvp: 'Thuẫn này không chỉ để đỡ đòn đâu!' },
+  { id: 'bot_63', name: 'Nhạc Bình', fac: 'vuhon', type: 'melee', sex: 1, weapon: { d: 0, k: 1 }, skId: 1983, horse: 6, wcode: 1, title: 'Vũ Mục Di Thư Truyền Nhân', quotePeace: 'Trung vu lưu phong, lòng không đổi thay.', quoteAggro: 'Nộ khí xung thiên, đao ảnh quét thiên nhai!', quotePvp: 'Huy sư diệt lỗ, tiếp chiêu!' }
 ];
 
 
@@ -1427,8 +1430,8 @@ function botLifeSimEntry(e, elapsed, isActive) {
 // tagged with botId; when the battle finishes, each bot's tkScore /
 // kills are settled into its S.aiBots entry (quân công total + rank
 // source), so a bot's Tống Kim record is real and persistent.
-const BOTLIFE_SECT_SHORT = { shaolin: 'Thiếu Lâm', tianwang: 'Thiên Vương', tangmen: 'Đường Môn', wudu: 'Ngũ Độc', emei: 'Nga My', cuiyan: 'Thúy Yên', gaibang: 'Cái Bang', tianren: 'Thiên Nhẫn', wudang: 'Võ Đang', kunlun: 'Côn Lôn', huashan: 'Hoa Sơn', xiaoyao: 'Tiêu Dao', yangmen: 'Dương Môn', quanzhen: 'Toàn Chân' };
-const BOTLIFE_SECT_SERIES = { shaolin: 0, tianwang: 0, yangmen: 0, tangmen: 1, wudu: 1, xiaoyao: 1, emei: 2, cuiyan: 2, huashan: 2, gaibang: 3, tianren: 3, wudang: 4, kunlun: 4, quanzhen: 4 };
+const BOTLIFE_SECT_SHORT = { shaolin: 'Thiếu Lâm', tianwang: 'Thiên Vương', tangmen: 'Đường Môn', wudu: 'Ngũ Độc', emei: 'Nga My', cuiyan: 'Thúy Yên', gaibang: 'Cái Bang', tianren: 'Thiên Nhẫn', wudang: 'Võ Đang', kunlun: 'Côn Lôn', huashan: 'Hoa Sơn', xiaoyao: 'Tiêu Dao', yangmen: 'Dương Môn', quanzhen: 'Toàn Chân', vuhon: 'Vũ Hồn' };
+const BOTLIFE_SECT_SERIES = { shaolin: 0, tianwang: 0, yangmen: 0, tangmen: 1, wudu: 1, xiaoyao: 1, emei: 2, cuiyan: 2, huashan: 2, gaibang: 3, tianren: 3, wudang: 4, kunlun: 4, quanzhen: 4, vuhon: 3 };
 
 function botLifeTkInfo(def) {
   return {
@@ -1694,11 +1697,11 @@ function botLifeDepartTick(bot, dt) {
 //     m.arenaBot when picking monster targets).
 // ============================================================================
 
-const BOTLIFE_ACTIVE = 7; /* v56: 41 bot, 7/map */ // active wild bots per map (non-rush)
+const BOTLIFE_ACTIVE = 8; /* v59: 44 bot, 8/map */ // active wild bots per map (non-rush)
 
 const BOTLIFE_SECTS = ['shaolin', 'tianwang', 'yangmen', 'tangmen', 'wudu',
   'xiaoyao', 'emei', 'cuiyan', 'huashan', 'gaibang', 'tianren', 'wudang',
-  'kunlun', 'quanzhen'];
+  'kunlun', 'quanzhen', 'vuhon']; /* v59: Vu Hon Duong phai 15 */
 
 // Pick the candidate whose sect is least represented in `counts`
 // ({fac: n} of who is already in). Ties: first tied sect in rotation
@@ -2011,7 +2014,8 @@ const BOTAI_PROFILES = {
   huashan:  { arch: 'burst',   pref: 0,   healAt: 0,    label: 'Hoa Sơn: kiếm pháp dồn dập, kết liễu nhanh' },
   xiaoyao:  { arch: 'dot',     pref: 255, healAt: 0,    label: 'Tiêu Dao: độc + choáng từ rất xa, thân pháp thả diều' },
   yangmen:  { arch: 'cleave',  pref: 0,   healAt: 0,    label: 'Dương Môn: thương tiễn song tuyệt, xung phong diện rộng' },
-  quanzhen: { arch: 'control', pref: 255, healAt: 0.5,  label: 'Toàn Chân: nhiều lớp hộ thể, kiếm trận khống chế, tự hồi phục' }
+  quanzhen: { arch: 'control', pref: 255, healAt: 0.5,  label: 'Toàn Chân: nhiều lớp hộ thể, kiếm trận khống chế, tự hồi phục' },
+  vuhon:    { arch: 'burst',   pref: 0,   healAt: 0,    label: 'Vũ Hồn: Hám Sơn Kích xung phong trọng thương, Khát Ẩm dồn dập, Nộ đầy thì Thỉnh Anh hộ thể' }
 };
 
 function botAiProfile(bot) {
@@ -2584,14 +2588,14 @@ function bossBangScaleField() {
         m._v45Hp = 1;
         const f45 = m.max > 0 ? Math.min(1, m.hp / m.max) : 1;
         m.max = Math.max(1, Math.round(m.max / 8));
-        const cap45 = boss45HpCap(60) /* v54: gold HP cap 5->60 (Thanh: boss hoang kim de dot tu qua) */;
+        const cap45 = boss45HpCap(45) /* v58: gold cap x45 TTK 3-4 phut */ /* v54: gold HP cap 5->60 (Thanh: boss hoang kim de dot tu qua) */;
         if (cap45 > 0 && m.max > cap45) m.max = cap45;
         m.hp = Math.max(1, Math.round(m.max * f45));
       }
       if (m && m.goldBoss && !m._v16BossBuff) {
         m._v16BossBuff = true;
         m.max = Math.round((m.max || m.hp) * BOSSBANG_FIELD_HP);
-        const cap45f = boss45HpCap(60) /* v54: gold HP cap 5->60 (Thanh: boss hoang kim de dot tu qua) */;
+        const cap45f = boss45HpCap(45) /* v58: gold cap x45 TTK 3-4 phut */ /* v54: gold HP cap 5->60 (Thanh: boss hoang kim de dot tu qua) */;
         if (cap45f > 0 && m.max > cap45f) m.max = cap45f;
         m.hp = m.max;
         m.dmg = Math.round((m.dmg || 0) * BOSSBANG_FIELD_DMG);
@@ -2606,7 +2610,7 @@ function bossBangScaleField() {
       if (m && m.goldBoss && m._v45Hp && !m._v54Hp) {
         // v54: live boss scaled under cap x5 — top UP to cap x60, fraction kept
         m._v54Hp = 1;
-        const cap54 = boss45HpCap(60);
+        const cap54 = boss45HpCap(45) /* v58: gold cap x45 TTK 3-4 phut */;
         if (cap54 > 0 && m.max > 0 && m.max < cap54) {
           const f54 = Math.min(1, m.hp / m.max);
           m.max = cap54; m.hp = Math.max(1, Math.round(cap54 * f54));
@@ -2627,7 +2631,7 @@ function bossBangScaleTown() {
       a._v45Hp = 1;
       const f45 = a.maxHp > 0 ? Math.min(1, a.hp / a.maxHp) : 1;
       a.maxHp = Math.max(1, Math.round(a.maxHp / 8));
-      const cap45t = boss45HpCap(60) /* v54: gold HP cap 5->60 (Thanh: boss hoang kim de dot tu qua) */;
+      const cap45t = boss45HpCap(45) /* v58: gold cap x45 TTK 3-4 phut */ /* v54: gold HP cap 5->60 (Thanh: boss hoang kim de dot tu qua) */;
       if (cap45t > 0 && a.maxHp > cap45t) a.maxHp = cap45t;
       if (a.max !== undefined) a.max = a.maxHp;
       a.hp = Math.max(1, Math.round(a.maxHp * f45));
@@ -2637,7 +2641,7 @@ function bossBangScaleTown() {
       a._v16BossBuff = true;
       a._v45Hp = 1;
       a.maxHp = Math.round((a.maxHp || a.hp) * BOSSBANG_TOWN_HP);
-      const cap45n = boss45HpCap(60) /* v54: gold HP cap 5->60 (Thanh: boss hoang kim de dot tu qua) */;
+      const cap45n = boss45HpCap(45) /* v58: gold cap x45 TTK 3-4 phut */ /* v54: gold HP cap 5->60 (Thanh: boss hoang kim de dot tu qua) */;
       if (cap45n > 0 && a.maxHp > cap45n) a.maxHp = cap45n;
       if (a.max !== undefined) a.max = a.maxHp;
       a.hp = a.maxHp;
@@ -2651,7 +2655,7 @@ function bossBangScaleTown() {
       if (!a._v54Hp) {
         // v54: live town boss topped UP to cap x60, fraction kept
         a._v54Hp = 1;
-        const cap54t = boss45HpCap(60);
+        const cap54t = boss45HpCap(45) /* v58: gold cap x45 TTK 3-4 phut */;
         if (cap54t > 0 && a.maxHp > 0 && a.maxHp < cap54t) {
           const f54t = Math.min(1, a.hp / a.maxHp);
           a.maxHp = cap54t; if (a.max !== undefined) a.max = cap54t;
@@ -4168,7 +4172,7 @@ function pkBotTick(dt) {
 }const BOTAI_FAC_DEFAULT_SKILLS = {
   shaolin: 318, tianwang: 325, tangmen: 351, wudu: 384, emei: 380,
   cuiyan: 336, gaibang: 357, tianren: 361, wudang: 365, kunlun: 375,
-  huashan: 1368, xiaoyao: 2124, yangmen: 1780, quanzhen: 2215
+  huashan: 1368, xiaoyao: 2124, yangmen: 1780, quanzhen: 2215, vuhon: 1983
 };
 
 function botAiSkill2(bot) {
@@ -4857,7 +4861,7 @@ function wb16Scale29() {
     if (!st || !st.active) return;
     const A = st.active;
     if (A.__wbK === WB16_HP_K31) {
-      const cap45w = Math.min(boss45HpCap(10)||170000000,170000000) /* v55: wb16 cap x10, tran cung 170M (Thanh: boss van 335M) */;
+      const cap45w = Math.min(boss45HpCap(5)||85000000,85000000) /* v58: wb16 cap x5, tran cung 85M (Thanh: giam mau boss the gioi nua, danh 3-4 phut) */;
       if (cap45w > 0 && A.maxHp > cap45w) {
         const f45w = Math.min(1, (A.hp || A.maxHp) / A.maxHp);
         A.maxHp = cap45w; A.hp = Math.max(1, Math.round(cap45w * f45w));
@@ -4873,7 +4877,7 @@ function wb16Scale29() {
     if (typeof A.__wbK === 'number' && A.__wbK > WB16_HP_K31 && A.maxHp > 0) {
       const f45 = Math.min(1, (A.hp || A.maxHp) / A.maxHp);
       A.maxHp = Math.max(1, Math.round(A.maxHp * WB16_HP_K31 / A.__wbK));
-      const cap45d = Math.min(boss45HpCap(10)||170000000,170000000) /* v55: wb16 cap x10, tran cung 170M (Thanh: boss van 335M) */;
+      const cap45d = Math.min(boss45HpCap(5)||85000000,85000000) /* v58: wb16 cap x5, tran cung 85M (Thanh: giam mau boss the gioi nua, danh 3-4 phut) */;
       if (cap45d > 0 && A.maxHp > cap45d) A.maxHp = cap45d;
       A.hp = Math.max(1, Math.round(A.maxHp * f45));
       A.__wbK = WB16_HP_K31;
@@ -4901,7 +4905,7 @@ function wb16Scale29() {
     const oldMax = A.maxHp || 0;
     let newMax = 0;
     if (raw && raw.maxHp > 0) newMax = Math.round(raw.maxHp * WB16_HP_K31);
-    const cap45s = Math.min(boss45HpCap(10)||170000000,170000000) /* v55: wb16 cap x10, tran cung 170M (Thanh: boss van 335M) */;
+    const cap45s = Math.min(boss45HpCap(5)||85000000,85000000) /* v58: wb16 cap x5, tran cung 85M (Thanh: giam mau boss the gioi nua, danh 3-4 phut) */;
     if (cap45s > 0 && newMax > cap45s) newMax = cap45s;
     else if (oldMax > 0) newMax = Math.round(oldMax * (WB16_HP_K31 / (applied || 1)));
     if (newMax > 0 && oldMax > 0) {

@@ -977,3 +977,79 @@
     _sessions: sessions
   };
 })();
+
+/* ===== v58 BOSS TTK 3-4 PHÚT (Thanh 2026-12-13 00:11-00:12) =====
+   "Chỉnh máu boss thế giới giảm nữa" + "Boss nào cũng tầm 3 4 phút
+   là xong". Giáp/kháng GIỮ NGUYÊN mọi boss (triết lý của Thanh),
+   chỉ neo máu theo castDps của acc Thanh:
+   - World Boss wb16: cap castDps x5, trần 85M (features bundle,
+     ép mỗi wb16Tick, boss đang sống hạ tại chỗ giữ % máu).
+   - Boss Hoàng Kim field+town: cap x45 (features bundle); boss
+     đang sống trên cap mới hạ tại chỗ ở governor dưới.
+   - Boss Bang: máu = castDps x90 trần 1,6B (guild.js summon).
+   - VIP Lữ Bố (dg vboss, đánh solo): máu = castDps x300 trần 5B
+     (governor dưới; hero DPS đo thật ~1,46 castDps/s lên boss
+     thường -> TTK ~3,4 phút).
+   - CTC Thái Thú: x28 -> x90 castDps (ctc.js); cổng/trụ giữ thiết
+     kế CTC. Đua boss tuần DG 75s + boss trấn thủ phó bản (giới hạn
+     thời gian phó bản) giữ nguyên. */
+(function () {
+  'use strict';
+  function castDps() {
+    try {
+      if (typeof botHeroPackage === 'function') {
+        var p = botHeroPackage();
+        if (p && p.castDps > 0) return p.castDps;
+      }
+    } catch (e) {}
+    return 0;
+  }
+  function capEnt(ent, cap, maxKey) {
+    if (!ent || !(cap > 0)) return 0;
+    var cur = ent[maxKey] || ent.max || ent.maxHp || 0;
+    if (!(cur > cap)) return 0;
+    var f = Math.min(1, Math.max(0, (ent.hp || cur) / cur));
+    ent[maxKey] = cap;
+    if (ent.max !== undefined) ent.max = cap;
+    if (ent.maxHp !== undefined) ent.maxHp = cap;
+    ent.hp = Math.max(1, Math.round(cap * f));
+    return 1;
+  }
+  function tick() {
+    try {
+      if (typeof R === 'undefined' || !R) return;
+      var cd = castDps();
+      if (!(cd > 0)) return;
+      var goldCap = Math.round(cd * 45);
+      if (Array.isArray(R.enemies)) {
+        for (var i = 0; i < R.enemies.length; i++) {
+          var e = R.enemies[i];
+          if (e && e.goldBoss && !e.isWb16) capEnt(e, goldCap, 'max');
+        }
+      }
+      if (R.goldBoss && R.goldBoss.hp > 0) capEnt(R.goldBoss, goldCap, 'maxHp');
+      try {
+        if (typeof getGbState === 'function') {
+          var st = getGbState();
+          if (st && st.active && st.active.hp > 0) {
+            if (capEnt(st.active, goldCap, 'maxHp')) st.active._v16BossMax = st.active.maxHp;
+          }
+        }
+      } catch (e2) {}
+      /* VIP Lữ Bố: đặt máu đúng đích 1 lần mỗi spawn (giữ % máu) */
+      if (R.dg && R.dg.kind === 'vboss' && R.dg.boss && !R.dg.boss._v58Hp) {
+        var b = R.dg.boss;
+        var cur = b.max || b.maxHp || b.hp || 0;
+        if (cur > 0) {
+          var target = Math.min(5000000000, Math.round(cd * 300));
+          var f = Math.min(1, Math.max(0, (b.hp || cur) / cur));
+          b.max = target; if (b.maxHp !== undefined) b.maxHp = target;
+          b.hp = Math.max(1, Math.round(target * f));
+          b._v58Hp = 1;
+        }
+      }
+    } catch (e) {}
+  }
+  setInterval(tick, 1000);
+  window.__boss58 = { tick: tick, caps: { wb16: 5, wb16Ceil: 85000000, gold: 45, guild: 90, guildCeil: 1600000000, vip: 300, thaithu: 90 } };
+})();

@@ -1,4 +1,4 @@
-/* ===== VŨ HỒN ĐƯỜNG — môn phái 15 (MOD v57 / payload 1.4.146, PARTS 1+2) =====
+/* ===== VŨ HỒN ĐƯỜNG — môn phái 15 (MOD v57 parts 1+2; v58 part 3 gear) =====
    Thanh duyệt port 2026-12-12. Nguồn số: HARVEST.md (JX gốc
    wuhuntang.lua + news chính thức v1.4.103), cân theo thang game này
    (so chiêu 90/150 Cái Bang + Thiên Nhẫn — hai phái Hỏa sẵn có).
@@ -251,6 +251,90 @@
       { id: 'noi', n: 'Thuẫn Vũ Hồn (Nội)', skills: [1972, 1964, 1965, 1963, 1971, 1967, 1969, 1976, 1980, 1982, 1986, 1984] }
     ];
   }
+  /* ================= PART 3 (v58): gear Chiến Hồn / Trung Hồn =================
+     Bộ HKMP chính thức của Vũ Hồn (HARVEST: Chiến Hồn Đao/ngoại +
+     Trung Hồn Thuẫn/nội, mỗi bộ 10 món, Trấn Bang Chiến Hồn Phệ
+     Huyết Thần Uyển + Trung Hồn Vũ Mục Thúc Đái, nâng Bạch Kim
+     được). Chỉ số clone nguyên thang Đằng Long bậc 6 (Trung ← ĐL
+     nội Cái Bang grp305, Chiến ← ĐL ngoại Thiên Nhẫn grp308 — cùng
+     hệ Hỏa, vũ khí đao), đổi tên món + req phái 12 + ext allskill
+     trỏ chiêu 90/150 Vũ Hồn. grp mới 422 Trung (nội) / 423 Chiến
+     (ngoại) — nội grp nhỏ hơn ngoại như mọi họ. guild.js buildChain
+     nhận 2 họ này là bậc 6 (Bậc 0→7, tự ép Bạch Kim, đổi phái giữ
+     đầu tư); KTC bán nguyên bộ Bạch Kim (bikip.js); album tự có tab
+     Vũ Hồn theo req[39]=12. Dòng Bạch Kim clone cùng grp nguồn,
+     đăng ký platByBase để platResult/KTC/đổi phái tìm thấy. */
+  (function injectGear() {
+    try {
+      if (!JX.sets || !JX.sets.gold || !JX.sets.platina) return;
+      if (JX.sets.gold.some(function (r) { return r && r.grp === 422; })) return;
+      var NAMES = {
+        422: ['Trung Hồn Vũ Mục Hạng Liên', 'Trung Hồn Trấn Biên Quán', 'Trung Hồn Thủ Chính Chỉ Hoàn',
+              'Trung Hồn Hộ Quốc Uyển', 'Trung Hồn Vũ Mục Thúc Đái', 'Trung Hồn Trung Vu Giáp Y',
+              'Trung Hồn Trấn Nhạc Thuẫn Đao', 'Trung Hồn Bắc Phạt Ngoa', 'Trung Hồn Lưu Phong Bội',
+              'Trung Hồn Tận Trung Chỉ Hoàn'],
+        423: ['Chiến Hồn Huyết Sát Hạng Liên', 'Chiến Hồn Khát Ẩm Khôi', 'Chiến Hồn Hung Nô Chỉ Hoàn',
+              'Chiến Hồn Phệ Huyết Thần Uyển', 'Chiến Hồn Cơ Xan Yêu Đái', 'Chiến Hồn Hám Sơn Giáp Y',
+              'Chiến Hồn Huyết Sát Đao', 'Chiến Hồn Trừ Gian Ngoa', 'Chiến Hồn Nộ Phách Bội',
+              'Chiến Hồn Diệt Nịnh Chỉ Hoàn']
+      };
+      var SRC = { 422: 305, 423: 308 };        /* grp nguồn Đằng Long */
+      var SK90 = { 422: 1967, 423: 1983 };     /* trấn phái 90 nội/ngoại */
+      var SK150 = { 422: 1969, 423: 1985 };    /* tuyệt học 150 nội/ngoại */
+      var geMax = 0;
+      if (JX.ge) for (var gk in JX.ge) { var gn = +gk; if (gn > geMax) geMax = gn; }
+      function clone(o) { return JSON.parse(JSON.stringify(o)); }
+      function retargetExt(ext, grp) {
+        return (ext || []).map(function (geId) {
+          var ge = JX.ge && JX.ge[geId];
+          if (!ge || ge.a !== 139 || !ge.p || !ge.p[2] || !(ge.p[2][0] > 0)) return geId;
+          var v = (ge.p[0] && ge.p[0][0]) || 1;
+          var target = v >= 3 ? SK90[grp] : SK150[grp];
+          var nid = ++geMax;
+          JX.ge[nid] = { a: 139, p: [[v, v], [-1, -1], [target, target]] };
+          return nid;
+        });
+      }
+      [422, 423].forEach(function (grp) {
+        var srcGrp = SRC[grp];
+        var goldRows = JX.sets.gold.filter(function (r) { return r && r.grp === srcGrp; })
+          .sort(function (a, b) { return (a.sid || 0) - (b.sid || 0); });
+        var platRows = JX.sets.platina.filter(function (r) { return r && r.grp === srcGrp; })
+          .sort(function (a, b) { return (a.sid || 0) - (b.sid || 0); });
+        goldRows.forEach(function (src, i) {
+          var row = clone(src);
+          row.n = NAMES[grp][i];
+          row.grp = grp;
+          row.req = (row.req || []).map(function (q) { return q[0] === 39 ? [39, 12] : q; });
+          if (!row.req.some(function (q) { return q[0] === 39; })) row.req.push([39, 12]);
+          row.ext = retargetExt(row.ext, grp);
+          if (row.d === 0 || row.d === 1) { row.k = 1; row.ic = 'img/i/g2618.png'; } /* đao */
+          JX.sets.gold.push(row);
+          var psrc = platRows[i];
+          if (psrc) {
+            var prow = clone(psrc);
+            prow.n = NAMES[grp][i];
+            prow.grp = grp;
+            prow.req = (prow.req || []).map(function (q) { return q[0] === 39 ? [39, 12] : q; });
+            if (!prow.req.some(function (q) { return q[0] === 39; })) prow.req.push([39, 12]);
+            prow.ext = retargetExt(prow.ext, grp);
+            if (prow.d === 0 || prow.d === 1) { prow.k = 1; prow.ic = 'img/i/g2618.png'; }
+            JX.sets.platina.push(prow);
+            try {
+              if (typeof platByBase !== 'undefined' && platByBase && platByBase.set)
+                platByBase.set(row.n, [prow]);
+            } catch (e) {}
+          }
+        });
+        try {
+          if (typeof HKMP_FAC_CODE !== 'undefined' && HKMP_FAC_CODE)
+            HKMP_FAC_CODE[grp] = 'vuhon';
+        } catch (e) {}
+      });
+      window.__vuhonGear = { trung: 422, chien: 423 };
+    } catch (e) { window.__vuhonGearErr = String(e && e.stack || e); }
+  })();
+
   /* TONGSU_FAC_INFO nằm ở 4.features (nạp sau) -> bơm trong poller dưới. */
   function injectTongsu() {
     try {
@@ -460,10 +544,55 @@
       paintNo();
     } catch (e) {}
   }
+  /* ================= PART 4 (v59): bot Vũ Hồn dùng Nộ =================
+     Bot Vũ Hồn có thanh Nộ riêng như hero: +2 Nộ/3s (Công Trung
+     Bỉnh Tính), Hám Sơn Kích tốn 2, Thỉnh Anh Đề Nhuệ Lữ tốn 4
+     (đủ 4 Nộ + máu dưới 70% thì tự hộ thể hồi 8% máu), Vũ Mục Di
+     Thư tốn 1 khi máu nguy. Kit chiêu bot tự phân loại từ SK (Đao
+     ngoại + Thuẫn nội), profile burst trong features bundle. */
+  function installBotNo() {
+    try {
+      if (typeof botExecuteAttack !== 'function' || window.__vhBotNoWrapped) return false;
+      window.__vhBotNoWrapped = true;
+      var orig = botExecuteAttack;
+      window.botExecuteAttack = function (bot, targetObj) {
+        try {
+          if (bot && bot.fac === 'vuhon') {
+            var now = Date.now();
+            if (bot._no === undefined) { bot._no = 2; bot._noT = now; bot._noSpends = 0; }
+            if (now - (bot._noT || now) >= 3000) {
+              bot._noT = now;
+              bot._no = Math.min(NO_MAX, bot._no + 2);
+            }
+            var hpF = bot.maxHp > 0 ? bot.hp / bot.maxHp : 1;
+            if (bot._no >= 4 && hpF < 0.7 && now - (bot._thinhAnhT || 0) > 20000) {
+              bot._no -= 4; bot._noSpends++; bot._thinhAnhT = now;
+              bot.hp = Math.min(bot.maxHp, bot.hp + bot.maxHp * 0.08);
+              bot.bubbleText = 'Thỉnh Anh Đề Nhuệ Lữ!'; bot.bubbleT = 2;
+            } else if (bot._no >= 1 && hpF < 0.25 && now - (bot._vuMucT || 0) > 45000) {
+              bot._no -= 1; bot._noSpends++; bot._vuMucT = now;
+              bot.hp = Math.min(bot.maxHp, bot.hp + bot.maxHp * 0.15);
+              bot.bubbleText = 'Vũ Mục Di Thư!'; bot.bubbleT = 2;
+            }
+            bot._lastSkillAt = now;
+          }
+        } catch (e) {}
+        var r = orig.apply(null, arguments);
+        try {
+          if (bot && bot.fac === 'vuhon' && bot._no >= 2 && Math.random() < 0.35) {
+            bot._no -= 2; bot._noSpends = (bot._noSpends || 0) + 1; /* Hám Sơn Kích trong combo */
+            bot._hamSon = (bot._hamSon || 0) + 1;
+          }
+        } catch (e) {}
+        return r;
+      };
+      return true;
+    } catch (e) { return false; }
+  }
   var tries = 0;
   var iv = setInterval(function () {
     tries++;
-    var done = installHooks() && injectTongsu();
+    var done = installHooks() && injectTongsu() && installBotNo();
     buildNoBar(); paintNo();
     if (done && noBar) clearInterval(iv);
     if (tries > 240) clearInterval(iv);

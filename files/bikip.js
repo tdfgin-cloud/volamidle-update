@@ -88,7 +88,9 @@
     { key:'set_dl_noi', kind:null, price:50000, name:'Bộ Bạch Kim Đằng Long (nội công)', ic:'img/i/0_10.png', setFam:'Đằng Long', setIdx:0, d:'Nguyên bộ 10 món Bạch Kim đúng phái — nội công' },
     { key:'set_dl_ngoai', kind:null, price:50000, name:'Bộ Bạch Kim Đằng Long (ngoại công)', ic:'img/i/0_10.png', setFam:'Đằng Long', setIdx:1, d:'Nguyên bộ 10 món Bạch Kim đúng phái — ngoại công' },
     { key:'set_ts_noi', kind:null, price:50000, name:'Bộ Bạch Kim Tinh Sương (nội công)', ic:'img/i/0_10.png', setFam:'Tinh Sương', setIdx:0, d:'Nguyên bộ 10 món Bạch Kim đúng phái — nội công' },
-    { key:'set_ts_ngoai', kind:null, price:50000, name:'Bộ Bạch Kim Tinh Sương (ngoại công)', ic:'img/i/0_10.png', setFam:'Tinh Sương', setIdx:1, d:'Nguyên bộ 10 món Bạch Kim đúng phái — ngoại công' }
+    { key:'set_ts_ngoai', kind:null, price:50000, name:'Bộ Bạch Kim Tinh Sương (ngoại công)', ic:'img/i/0_10.png', setFam:'Tinh Sương', setIdx:1, d:'Nguyên bộ 10 món Bạch Kim đúng phái — ngoại công' },
+    { key:'set_tr_noi', kind:null, price:50000, name:'Bộ Bạch Kim Trung Hồn (nội công)', ic:'img/i/g2618.png', setFam:'Trung Hồn', setIdx:0, d:'Nguyên bộ 10 món Bạch Kim Vũ Hồn — Thuẫn nội công' },
+    { key:'set_ch_ngoai', kind:null, price:50000, name:'Bộ Bạch Kim Chiến Hồn (ngoại công)', ic:'img/i/g2618.png', setFam:'Chiến Hồn', setIdx:0, d:'Nguyên bộ 10 món Bạch Kim Vũ Hồn — Đao ngoại công' }
   ];
   var ICON = 'img/ep/mt90.png'; /* game dùng chung icon này cho Bí Kíp 90 lẫn 150 */
 

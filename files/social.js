@@ -1037,6 +1037,14 @@ window.__SOCIAL_POOLS = {
       "Gió tuyết Côn Lôn rèn nên cao thủ",
       "Côn Lôn phái ẩn mình giữa trời tuyết"
     ],
+    vuhon: [
+      "Tận trung báo quốc, đao không rời tay",
+      "Khát ẩm Hung Nô huyết, lòng chưa nguôi",
+      "Một thuẫn trấn biên thùy, vạn phu mạc địch",
+      "Nộ khí xung thiên, đao ảnh quét thiên nhai",
+      "Vũ Mục di thư, trung vu lưu phong",
+      "Trừ gian diệt nịnh là đạo của Vũ Hồn"
+    ],
     quanzhen: [
       "Toàn Chân đạo pháp, tu tâm dưỡng tính",
       "Đạo sĩ Toàn Chân, kiếm pháp song tu",
@@ -1147,13 +1155,13 @@ window.__SOCIAL_POOLS = {
     tangmen: 'Đường Môn', wudu: 'Ngũ Độc', xiaoyao: 'Tiêu Dao',
     emei: 'Nga My', cuiyan: 'Thúy Yên', huashan: 'Hoa Sơn',
     gaibang: 'Cái Bang', tianren: 'Thiên Nhẫn', wudang: 'Võ Đang',
-    kunlun: 'Côn Lôn', quanzhen: 'Toàn Chân'
+    kunlun: 'Côn Lôn', quanzhen: 'Toàn Chân', vuhon: 'Vũ Hồn'
   };
   var SECT_COLOR = { // ngũ hành: Kim vàng, Mộc xanh lá, Thủy xanh dương, Hỏa cam, Thổ nâu
     shaolin: '#ffd24a', tianwang: '#ffd24a', yangmen: '#ffd24a',
     tangmen: '#7ed957', wudu: '#7ed957', xiaoyao: '#7ed957',
     emei: '#6ec3ff', cuiyan: '#6ec3ff', huashan: '#6ec3ff',
-    gaibang: '#ff9f43', tianren: '#ff9f43',
+    gaibang: '#ff9f43', tianren: '#ff9f43', vuhon: '#ff9f43',
     wudang: '#d9a05b', kunlun: '#d9a05b', quanzhen: '#d9a05b'
   };
   function facName(key) {

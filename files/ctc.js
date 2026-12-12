@@ -341,7 +341,7 @@
   }
   function makeNpc(kind, side, ally, x, y, pkg, lane) {
     var isTT = kind === 'thaithu';
-    var max = Math.round(pkg.castDps * (isTT ? 28 : 6));
+    var max = Math.round(pkg.castDps * (isTT ? 90 : 6)); /* v58: Thai Thu TTK 3-4 phut trong tran CTC (cong/tru giu nguyen) */
     return {
       id: 'ctc_' + kind + '_' + lane, isBot: false, arenaBot: true, ctcUnit: true, ctcNpc: kind,
       side: side, ally: ally, lane: lane, role: kind,
