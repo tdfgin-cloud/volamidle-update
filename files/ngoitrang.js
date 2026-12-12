@@ -127,9 +127,7 @@
     HORSES.forEach(function (h) {
       list.push({ key: 'nt_h' + h[0], name: h[2], price: h[3], ic: 'img/i/10_bachho.png', type: 'horse', row: h[0] });
     });
-    outfits().forEach(function (o) {
-      list.push({ key: o.key, name: o.name, price: o.price, ic: o.ic, type: 'outfit', spec: o.spec });
-    });
+    /* v55: Thanh - chi chua ngoai trang ngua, bo trang phuc + linh tinh */
     return list;
   }
   function itemByKey(key) {

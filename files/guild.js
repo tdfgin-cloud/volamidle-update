@@ -4084,6 +4084,7 @@
     try { it = mk(kind, row, 10); } catch (e) { return null; }
     if (!it) return null;
     if (kind === 'platina') {
+      if (it.n && it.n.indexOf('[Bạch Kim]') < 0) it.n = '[Bạch Kim] ' + it.n; /* v55 */
       it.plv = (oldIt && oldIt.plv) || 0; it.pv3 = 1; it.pv4 = 1;
       var pa = gameFn('platApply'); if (pa) { try { pa(it); } catch (e) {} }
     }
@@ -4835,31 +4836,48 @@
      Thanh tự ép. Đã Bạch Kim thì bỏ qua, reload không ép lại. */
   var autoPlatTsToasted = false;
   function autoPlatTinhSuong() {
-    var S = gameS(); if (!S || !S.eq) return 0;
+    /* v55: mo rong - Dang Long + Tinh Suong Hoang Kim (dang mac
+       LAN trong tui, gom bo mua KTC) tu ep len Bach Kim, giu
+       MOI thu mon cu co (+16/Van Cuong/lo kham/Bac/plv/lock)
+       qua createItem+inherit, dlTier chep tay, plv san 10. */
+    var S = gameS(); if (!S) return 0;
     var converted = 0;
-    Object.keys(S.eq).forEach(function (slot) {
-      if (slot === 'horse' || slot === 'mask') return;
-      var it = S.eq[slot];
-      if (!it || !it.set || it.set.kind === 'platina') return;
+    function conv(it) {
+      if (it && it.set && it.set.kind === 'platina' && it.n && it.n.indexOf('[Bạch Kim]') < 0) {
+        var inf0 = itemInfo(it);
+        if (inf0 && inf0.tier === 6) { it.n = '[Bạch Kim] ' + it.n; converted++; }
+        return null;
+      }
+      if (!it || !it.set || it.set.kind === 'platina') return null;
       var info = itemInfo(it);
-      if (!info || !info.ts) return;
+      if (!info || info.tier !== 6) return null;
       var row = pickRow(it.set.grp, it.d, it.k, ringVariant(it));
-      if (!row) return;
+      if (!row) return null;
       var newIt = createItem('platina', row, it);
-      if (!newIt || !newIt.set || newIt.set.kind !== 'platina') return;
+      if (!newIt || !newIt.set || newIt.set.kind !== 'platina') return null;
       newIt.dlTier = it.dlTier | 0;
+      newIt.plv = Math.max(10, it.plv | 0);
+      if (it.uid !== undefined) newIt.uid = it.uid;
+      return newIt;
+    }
+    if (S.eq) Object.keys(S.eq).forEach(function (slot) {
+      if (slot === 'horse' || slot === 'mask') return;
+      var newIt = conv(S.eq[slot]); if (!newIt) return;
       var reqOkFn = gameFn('reqOk');
       if (reqOkFn) { try { if (!reqOkFn(newIt)) return; } catch (e) {} }
-      S.eq[slot] = newIt;
-      converted++;
+      S.eq[slot] = newIt; converted++;
     });
+    if (Array.isArray(S.inv)) for (var i = 0; i < S.inv.length; i++) {
+      var nIt = conv(S.inv[i]); if (!nIt) continue;
+      S.inv[i] = nIt; converted++;
+    }
     if (converted) {
       var rc = gameFn('recalc'); if (rc) { try { rc(); } catch (e) {} }
       var rf = gameFn('refresh'); if (rf) { try { rf(); } catch (e) {} }
       saveNow();
       if (!autoPlatTsToasted) {
         autoPlatTsToasted = true;
-        toast('⚜ Bộ Tinh Sương đang mặc đã ép lên Bạch Kim — giữ nguyên +16, Văn Cương và Bậc.');
+        toast('⚜ Đồ Đằng Long/Tinh Sương đã ép lên Bạch Kim — giữ nguyên +16, Văn Cương và Bậc.');
       }
     }
     return converted;

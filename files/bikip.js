@@ -355,7 +355,8 @@
         try {
           var prow = pres(row.n); if (!prow) return;
           var it = mk('platina', prow, 10); if (!it) return;
-          it.plv = 0; it.pv3 = 1; it.pv4 = 1;
+          it.plv = 10; it.pv3 = 1; it.pv4 = 1; /* v55: full Bach Kim +10 */
+          if (it.n && it.n.indexOf('[Bạch Kim]') < 0) it.n = '[Bạch Kim] ' + it.n;
           if (papply) papply(it);
           it.uid = S.uid++; S.inv.push(it); made++;
         } catch (e) {}

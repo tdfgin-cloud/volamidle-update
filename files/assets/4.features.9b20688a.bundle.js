@@ -4857,7 +4857,7 @@ function wb16Scale29() {
     if (!st || !st.active) return;
     const A = st.active;
     if (A.__wbK === WB16_HP_K31) {
-      const cap45w = boss45HpCap(20) /* v54: wb16 HP cap 40->20 (Thanh: 320M mau lan, ha xuong) */;
+      const cap45w = Math.min(boss45HpCap(10)||170000000,170000000) /* v55: wb16 cap x10, tran cung 170M (Thanh: boss van 335M) */;
       if (cap45w > 0 && A.maxHp > cap45w) {
         const f45w = Math.min(1, (A.hp || A.maxHp) / A.maxHp);
         A.maxHp = cap45w; A.hp = Math.max(1, Math.round(cap45w * f45w));
@@ -4873,7 +4873,7 @@ function wb16Scale29() {
     if (typeof A.__wbK === 'number' && A.__wbK > WB16_HP_K31 && A.maxHp > 0) {
       const f45 = Math.min(1, (A.hp || A.maxHp) / A.maxHp);
       A.maxHp = Math.max(1, Math.round(A.maxHp * WB16_HP_K31 / A.__wbK));
-      const cap45d = boss45HpCap(20) /* v54: wb16 HP cap 40->20 (Thanh: 320M mau lan, ha xuong) */;
+      const cap45d = Math.min(boss45HpCap(10)||170000000,170000000) /* v55: wb16 cap x10, tran cung 170M (Thanh: boss van 335M) */;
       if (cap45d > 0 && A.maxHp > cap45d) A.maxHp = cap45d;
       A.hp = Math.max(1, Math.round(A.maxHp * f45));
       A.__wbK = WB16_HP_K31;
@@ -4901,7 +4901,7 @@ function wb16Scale29() {
     const oldMax = A.maxHp || 0;
     let newMax = 0;
     if (raw && raw.maxHp > 0) newMax = Math.round(raw.maxHp * WB16_HP_K31);
-    const cap45s = boss45HpCap(20) /* v54: wb16 HP cap 40->20 (Thanh: 320M mau lan, ha xuong) */;
+    const cap45s = Math.min(boss45HpCap(10)||170000000,170000000) /* v55: wb16 cap x10, tran cung 170M (Thanh: boss van 335M) */;
     if (cap45s > 0 && newMax > cap45s) newMax = cap45s;
     else if (oldMax > 0) newMax = Math.round(oldMax * (WB16_HP_K31 / (applied || 1)));
     if (newMax > 0 && oldMax > 0) {
