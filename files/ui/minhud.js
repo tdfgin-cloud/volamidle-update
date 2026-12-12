@@ -733,8 +733,11 @@
     return ids.slice(0, 2);
   }
   function pruneSkPick(p) {
-    /* v51: MAIN slot picker = ONLY the 2 tier-150 skills. */
-    if (!p || !p.dataset || String(p.dataset.i) !== "0") return;
+    /* v52 (Thanh 20:10: "Nút chọn chiêu vẫn còn nhiều chiêu lắm"):
+       EVERY slot's picker (F1-F4, any dataset.i) = ONLY the sect's
+       2 tier-150 skills. v51 pruned slot 0 only; the sub-slot
+       pickers still listed every learned attack. */
+    if (!p) return;
     if (typeof SK === "undefined" || !SK) return;
     var keep = main150Ids();
     var rows = p.querySelectorAll("button.spk[data-ss]");
@@ -898,26 +901,83 @@
     }
   }
 
-  /* ---------- big slot: 2 chiêu 150, dính luôn (v51) ----------
-     Thanh 19:24: "Để 2 chiêu 150 thôi" + "để chiêu nào là dính
-     chiêu đó luôn đến khi nào mình đổi thôi". Default once to the
-     first tier-150 only when slot 0 is not already one of the two;
-     a manual pick between the two persists in S.slots (assignSlot
-     saves) and is never auto-reverted. */
-  var t90Done = false;
-  function applyBigSlotDefault() {
-    if (t90Done) return;
-    if (typeof S === "undefined" || !S || !S.fac) return;
-    if (typeof SK === "undefined" || typeof assignSlot !== "function") return;
-    var ids = main150Ids().filter(function (id) {
-      return (((S.sk || {})[id] | 0) > 0 || (S.bkOk || {})[id]);
-    });
-    if (!ids.length) { t90Done = true; return; }
-    var cur = (S.slots || [])[0];
-    if (main150Ids().indexOf(+cur) < 0) {
-      try { assignSlot(0, ids[0]); } catch (e) {}
+  /* ---------- big slot: chiêu chính tự theo đồ (v52) ----------
+     Thanh 20:12: "Mình mặc đồ ngoại công thì chiêu chính là
+     ngoại. Còn nội chiêu chính là nội. Khỏi chọn luôn" — no
+     picker at all. Main slot auto-follows the equipped gear:
+     the sect's nội tier-150 when the set favours nội, ngoại
+     tier-150 when it favours ngoại. Gear favour is read from
+     calc().skillBonus (the set's own skill bonus for each of
+     the two skills — e.g. Mãnh Long boosts the nội skill,
+     Phá Lỗ the ngoại one); ties fall back to delivered tot,
+     then keep current. Re-checked when equipment changes. */
+  function main150Pair() {
+    var pair = { noi: 0, ngoai: 0 };
+    if (typeof SK === "undefined" || !SK || typeof S === "undefined" || !S || !S.fac) return pair;
+    var ids = [];
+    for (var k in SK) {
+      var d = SK[k];
+      if (d && d.tier === 150 && d.f === S.fac) ids.push(+k);
     }
-    t90Done = true;
+    ids.sort(function (a, b) { return a - b; });
+    for (var i = 0; i < ids.length; i++) {
+      var prop = String(SK[ids[i]].prop || "");
+      if (!pair.noi && prop.indexOf("nội") >= 0) pair.noi = ids[i];
+      if (!pair.ngoai && prop.indexOf("ngoại") >= 0) pair.ngoai = ids[i];
+    }
+    if (!pair.noi && ids.length) pair.noi = ids[0];
+    if (!pair.ngoai && ids.length > 1) pair.ngoai = ids[1];
+    return pair;
+  }
+  var lastEqSig = "";
+  var lastMainCheck = 0;
+  function applyBigSlotDefault() {
+    if (typeof S === "undefined" || !S || !S.fac || !S.eq) return;
+    if (typeof SK === "undefined" || typeof assignSlot !== "function") return;
+    /* picker off: "Khỏi chọn luôn" */
+    if (typeof window.skSlotModal === "function" && !window.skSlotModal.__mhOff) {
+      var off = function () {};
+      off.__mhOff = true;
+      try { window.skSlotModal = off; } catch (e) {}
+    }
+    var sig = "";
+    for (var slot in S.eq) { var it = S.eq[slot]; sig += slot + ":" + (it ? (it.uid || it.n || "") : "") + ";"; }
+    sig += "|" + S.fac;
+    var nowMs = Date.now();
+    if (sig === lastEqSig && nowMs - lastMainCheck < 5000) return;
+    lastMainCheck = nowMs;
+    var pair = main150Pair();
+    if (!pair.noi) return;
+    var learned = function (id) { return id && (((S.sk || {})[id] | 0) > 0 || (S.bkOk || {})[id]); };
+    var want = 0;
+    try {
+      var P = (typeof calc === "function") ? calc() : null;
+      /* Delivered damage of the two skills under the CURRENT gear
+         is the favour signal (skillBonus alone misleads after
+         Bạch Kim conversion: Phá Lỗ BK sb favours nội while its
+         ngoại skill actually hits harder). */
+      var tn = 0, tx = 0;
+      if (P && P.actives) {
+        for (var i = 0; i < P.actives.length; i++) {
+          if (P.actives[i].id === pair.noi) tn = P.actives[i].tot || 0;
+          if (P.actives[i].id === pair.ngoai) tx = P.actives[i].tot || 0;
+        }
+      }
+      if (tn !== tx) want = tn > tx ? pair.noi : pair.ngoai;
+      else {
+        var sb = (P && P.skillBonus) || {};
+        var bn = sb[pair.noi] || 0, bx = pair.ngoai ? (sb[pair.ngoai] || 0) : 0;
+        if (bn !== bx) want = bn > bx ? pair.noi : pair.ngoai;
+      }
+    } catch (e) {}
+    var cur = +(S.slots || [])[0] || 0;
+    if (!want) want = (cur === pair.noi || cur === pair.ngoai) ? cur : pair.noi;
+    if (!learned(want)) want = learned(pair.noi) ? pair.noi : (learned(pair.ngoai) ? pair.ngoai : 0);
+    lastEqSig = sig;
+    try { window.__mhMain = { pair: pair, want: want, cur: cur }; } catch (e) {}
+    if (want && cur !== want) {
+      try { assignSlot(0, want); } catch (e) {}
+    }
   }
 
   /* ---------- Thổ Địa Phù surface button ---------- */

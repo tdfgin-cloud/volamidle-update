@@ -823,3 +823,6 @@ body.u2bagon #t-inv .u2bag .it {
    slot still proxy-clicks it (programmatic click works on
    a display:none node). */
 #ghBtn { display: none !important; }
+
+/* v52: khỏi chọn chiêu — hide picker arrows */
+body.u20 #pad .pbtn .pk { display: none !important; }
