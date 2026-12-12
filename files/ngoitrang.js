@@ -430,23 +430,34 @@
     } catch (e) {}
   }, 250);
 
-  /* ===== v50 BUFF 120 NGA MY CHO TAT CA (Thanh 17:05-17:06:
-     "Tat ca cac nhan vat va bot deu duoc huong chieu buff 120
-     cua Nga mi" + icon that duoi thanh mau/mana nhu icon buff).
-     Chieu 120 Nga My = Be Nguyet Phat Tran (id 712, Ho tro, aura,
-     icon img/s/712.png): tang toc chay, hoi sinh luc/noi luc,
-     sinh luc toi da, khang tat ca, giam thoi gian choang/bang/doc.
-     Luat: con bat ky bot Nga My nao song tren map (hoac hero la
-     Nga My) thi hero + MOI bot (ca hai phe, khong gioi han tam)
-     deu duoc buff, lam moi lien tuc; het Nga My thi buff con
-     12 giay roi tat. Hieu ung: _buffUntil (dame +12% theo co che
-     buff san co cua bot) + hoi mau theo thoi gian; hero cung vay.
-     Icon: chen vao stateIcons() -> hien trong #skBuffs duoi
-     thanh HP/MP dung icon that cua chieu, kem so giay con lai.
-     Bo chip chu "Nga My" cua v47. ===== */
-  window.__ntNm = { casts: 0, allies: 0, heroBuffs: 0, active: 0 };
-  var ntNmHeroUntil = 0, ntNmWasActive = false;
-  /* icon that trong dai buff duoi HP/MP */
+  /* ===== v51 BUFF 120 NGA MY TRON GOI (Thanh 19:12-19:19:
+     "Huong theo ky nang cua Nga mi" + "Be Nguyet Phat Tran la
+     tong hop tat ca cac chieu phu tro cua nga mi" + doc xong cho
+     xem roi moi update; chot: "Giu nguyen 30/giay dung sach").
+     Bo chi so cap 20 cua chieu 712 (doc tu data):
+       lifemax_p +125% · allres_p +40 · fastwalkrun_p +66%
+       lifereplenish_v 30/s · manareplenish_v 20/s
+       freezetimereduce 30 · poisontimereduce 30 · stuntimereduce 35
+       fatallystrikeres_p +20 · fasthitrecover_v +20
+     Bo han so tu che v50 (+12% dame qua _buffUntil, hoi 0,4%/s).
+     Luat giu nguyen v50 (Thanh chot 19:11): con bot Nga My song
+     tren map (hoac hero la Nga My) thi hero + MOI bot hai phe
+     huong buff, het Nga My con 12 giay roi tat, icon that duoi
+     thanh HP/MP.
+     Hero: boc calc() nhu guild.js/ctc.js, BO QUA khi
+     __gsRawCalc (anchor bot/boss dinh gia khong buff -> khong
+     double-dip, boss cap khong phinh). P.res dung chung giua cac
+     lan calc -> tag __nmRes re-base nhu __gsRes.
+     Bot: maxHp x2.25 + spd x1.66 tren nen da anchor (syncBotStats
+     ghi de dinh ky -> interval 1s re-assert, giu nguyen ti le mau;
+     het buff tra ve nen, ti le mau giu nguyen, khong chet/exploit).
+     _nmRes=40 ghi tren bot cho cac funnel doc. ===== */
+  var NM = { hpMul: 2.25, res: 40, spdMul: 1.66, heal: 30, mana: 20,
+             freezeRed: 30, poisonRed: 30, stunRed: 35, critRes: 20, hitRec: 20 };
+  window.__ntNm = { casts: 0, allies: 0, heroBuffs: 0, active: 0, heals: 0 };
+  var ntNmHeroUntil = 0, ntNmWasActive = false, ntNmHeroWasOn = false;
+  function ntNmHeroOn() { return ntNmHeroUntil > Date.now(); }
+  /* icon that trong dai buff duoi HP/MP + boc calc cho hero */
   (function () {
     var tries = 0;
     var iv = setInterval(function () {
@@ -461,17 +472,78 @@
               var remain = (ntNmHeroUntil - Date.now()) / 1000;
               if (remain > 0) {
                 var ic = (typeof SK !== 'undefined' && SK[712] && SK[712].ic) || 'img/s/712.png';
-                list.push({ ic: ic, t: Math.ceil(remain), n: 'Bế Nguyệt Phất Trần (Nga My 120): hồi sinh lực/nội lực, kháng tất cả' });
+                list.push({ ic: ic, t: Math.ceil(remain), n: 'Bế Nguyệt Phất Trần (Nga My 120): máu tối đa +125%, kháng tất cả +40, tốc chạy +66%, hồi sinh lực 30/giây' });
               }
             } catch (e) {}
             return list;
           };
-          clearInterval(iv);
         }
+        if (typeof calc === 'function' && !window.__ntNmCalcWrapped) {
+          window.__ntNmCalcWrapped = true;
+          var origCalc = calc;
+          window.calc = function () {
+            var P = origCalc.apply(null, arguments);
+            try {
+              if (P && !window.__gsRawCalc && ntNmHeroOn()) {
+                if (P.life) P.life *= NM.hpMul;
+                if (P.speed) P.speed *= NM.spdMul;
+                if (P.speedFoot) P.speedFoot *= NM.spdMul;
+                if (P.manaRegen !== undefined) P.manaRegen += NM.mana;
+                P.stunRed = (P.stunRed || 0) + NM.stunRed;
+                P.freezeRed = (P.freezeRed || 0) + NM.freezeRed;
+                P.poisonRed = (P.poisonRed || 0) + NM.poisonRed;
+                P.hitRec = (P.hitRec || 0) + NM.hitRec;
+                P.fatalRes = (P.fatalRes || 0) + NM.critRes;
+                if (P.res) {
+                  var prevR = P.res.__nmRes || 0;
+                  if (prevR !== NM.res) {
+                    for (var rk in P.res) if (rk !== '__nmRes' && rk !== '__gsRes') P.res[rk] = (P.res[rk] || 0) - prevR + NM.res;
+                    P.res.__nmRes = NM.res;
+                  }
+                }
+                P.__nm120 = NM;
+              } else if (P && P.res && P.res.__nmRes) {
+                /* het buff: go +40 khoi res dung chung */
+                var pr = P.res.__nmRes;
+                for (var rk2 in P.res) if (rk2 !== '__nmRes' && rk2 !== '__gsRes') P.res[rk2] = (P.res[rk2] || 0) - pr;
+                P.res.__nmRes = 0;
+              }
+            } catch (e) {}
+            return P;
+          };
+        }
+        if (window.__ntNmIconWrapped && window.__ntNmCalcWrapped) clearInterval(iv);
       } catch (e) {}
-      if (tries > 120) clearInterval(iv);
+      if (tries > 240) clearInterval(iv);
     }, 500);
   })();
+  function ntNmBotApply(b, on) {
+    try {
+      if (!b) return;
+      if (on) {
+        if (b.hp <= 0) return;
+        /* nen hien tai: neu maxHp khong phai nen cu x2.25 thi do la
+           nen moi (syncBotStats vua ghi de) */
+        if (!b._nmOn || Math.abs(b.maxHp - Math.round((b._nmBaseHp || 0) * NM.hpMul)) > 2) {
+          b._nmBaseHp = b._nmOn ? Math.round(b.maxHp / NM.hpMul) : b.maxHp;
+          if (Math.abs(b.maxHp - Math.round(b._nmBaseHp * NM.hpMul)) > 2) b._nmBaseHp = b.maxHp;
+          b._nmBaseSpd = b._nmOn && b._nmBaseSpd ? b._nmBaseSpd : (b.spd || 140);
+        }
+        var frac = b.maxHp > 0 ? b.hp / b.maxHp : 1;
+        var newMax = Math.round(b._nmBaseHp * NM.hpMul);
+        if (b.maxHp !== newMax) { b.maxHp = newMax; b.hp = Math.max(1, Math.round(newMax * frac)); }
+        b.spd = Math.round((b._nmBaseSpd || 140) * NM.spdMul);
+        b._nmRes = NM.res; b._nmCritRes = NM.critRes; b._nmHitRec = NM.hitRec;
+        b._nmFreezeRed = NM.freezeRed; b._nmPoisonRed = NM.poisonRed; b._nmStunRed = NM.stunRed;
+        b._nmOn = 1;
+      } else if (b._nmOn) {
+        var frac2 = b.maxHp > 0 ? b.hp / b.maxHp : 1;
+        if (b._nmBaseHp) { b.maxHp = b._nmBaseHp; b.hp = b.hp > 0 ? Math.max(1, Math.round(b.maxHp * frac2)) : b.hp; }
+        if (b._nmBaseSpd) b.spd = b._nmBaseSpd;
+        b._nmRes = 0; b._nmOn = 0;
+      }
+    } catch (e) {}
+  }
   setInterval(function () {
     try {
       if (typeof R === 'undefined' || !R) return;
@@ -490,25 +562,55 @@
         bots.forEach(function (b) {
           if (!b || b.hp <= 0) return;
           if (!(b._nm120Until > gt)) window.__ntNm.allies++;
-          b._nm120Until = until;
-          b._buffUntil = Math.max(b._buffUntil || 0, until);
-          b._nmHotUntil = until;
+          b._nm120Until = until; b._nmUntilMs = Date.now() + 12000;
+          ntNmBotApply(b, true);
         });
-        if (!(ntNmHeroUntil > Date.now())) window.__ntNm.heroBuffs++;
+        if (!ntNmHeroOn()) {
+          window.__ntNm.heroBuffs++;
+          /* giu ti le mau khi max nhan 2.25 */
+          try {
+            if (R.P && R.P.life > 0 && R.life > 0) {
+              var baseMax = R.P.life / (R.P.__nm120 ? NM.hpMul : 1);
+              R.life = Math.min(baseMax * NM.hpMul, R.life * NM.hpMul);
+            }
+          } catch (e) {}
+        }
         ntNmHeroUntil = Date.now() + 12000;
       } else {
         ntNmWasActive = false;
         window.__ntNm.active = 0;
       }
-      /* HoT tick (1s): bot + hero con buff thi hoi mau */
+      /* het han: tra bot ve nen (ti le mau giu nguyen) */
       bots.forEach(function (b) {
-        if (b && b.hp > 0 && b._nmHotUntil > gt && b.maxHp > 0) {
-          b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.004);
+        if (b && b._nmOn && !(b._nmUntilMs > Date.now())) ntNmBotApply(b, false);
+      });
+      /* hoi mau dung sach 30/giay + so xanh; mana 20/giay */
+      bots.forEach(function (b) {
+        if (b && b.hp > 0 && b._nmUntilMs > Date.now() && b.maxHp > 0 && b.hp < b.maxHp) {
+          b.hp = Math.min(b.maxHp, b.hp + NM.heal);
+          window.__ntNm.heals++;
+          try {
+            if (Array.isArray(R.txt)) R.txt.push({ x: b.x, y: b.y - 70, t: '+' + NM.heal, color: '#4ade80', size: 12, life: 0.9, max: 0.9, kind: 'heal', vx: 0, vy: -28, g: 0, glow: '' });
+          } catch (e) {}
         }
       });
-      if (ntNmHeroUntil > Date.now() && R.P && R.P.life > 0 && R.life > 0) {
-        R.life = Math.min(R.P.life, R.life + R.P.life * 0.004);
+      if (ntNmHeroOn() && R.P && R.P.life > 0 && R.life > 0) {
+        var maxHp = R.P.life * (R.P.__nm120 ? 1 : NM.hpMul);
+        if (R.life < maxHp) {
+          R.life = Math.min(maxHp, R.life + NM.heal);
+          window.__ntNm.heals++;
+          try {
+            var H = (typeof window.H !== 'undefined') ? window.H : null;
+            if (H && Array.isArray(R.txt)) R.txt.push({ x: H.x, y: H.y - 80, t: '+' + NM.heal, color: '#4ade80', size: 13, life: 0.9, max: 0.9, kind: 'heal', vx: 0, vy: -28, g: 0, glow: '' });
+          } catch (e) {}
+        }
+        if (R.P.mana > 0 && R.mana < R.P.mana) R.mana = Math.min(R.P.mana, R.mana + NM.mana);
       }
+      /* hero het buff: tra mau ve ti le cu (khong vuot max moi) */
+      if (ntNmHeroWasOn && !ntNmHeroOn()) {
+        try { if (R.life > 0) R.life = Math.max(1, R.life / NM.hpMul); } catch (e) {}
+      }
+      ntNmHeroWasOn = ntNmHeroOn();
       var chip = document.getElementById('ntNmChip');
       if (chip) chip.style.display = 'none';
     } catch (e) {}
@@ -527,6 +629,7 @@
       return { emei: emei, bots: total, buffedAll: buffed,
         heroRemain: Math.max(0, Math.round((ntNmHeroUntil - Date.now()) / 1000)),
         iconInStrip: !!(strip && strip.innerHTML.indexOf('712') >= 0),
+        heroMaxHp: R.P ? Math.round(R.P.life) : 0, heroLife: Math.round(R.life || 0),
         stats: window.__ntNm };
     } catch (e) { return null; }
   };

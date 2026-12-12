@@ -720,17 +720,29 @@
      is self-correcting and idempotent; the game's left/bottom
      and handlers are untouched. A MutationObserver applies it
      the moment the picker is added; the guard tick re-checks. */
+  function main150Ids() {
+    /* v51 (Thanh 19:24: "Để 2 chiêu 150 thôi"): exactly the sect's
+       first two tier-150 trấn phái skills. */
+    var ids = [];
+    if (typeof SK === "undefined" || !SK || typeof S === "undefined" || !S || !S.fac) return ids;
+    for (var k in SK) {
+      var d = SK[k];
+      if (d && d.tier === 150 && d.f === S.fac) ids.push(+k);
+    }
+    ids.sort(function (a, b) { return a - b; });
+    return ids.slice(0, 2);
+  }
   function pruneSkPick(p) {
-    /* v20 (Thanh): the MAIN slot's picker offers ONLY the two
-       trấn phái tiers — 90 and 150. Rows are the game's own
-       buttons; non-matching rows are hidden, handlers untouched. */
+    /* v51: MAIN slot picker = ONLY the 2 tier-150 skills. */
     if (!p || !p.dataset || String(p.dataset.i) !== "0") return;
     if (typeof SK === "undefined" || !SK) return;
+    var keep = main150Ids();
     var rows = p.querySelectorAll("button.spk[data-ss]");
     for (var j = 0; j < rows.length; j++) {
-      var d = SK[rows[j].getAttribute("data-ss")];
-      if (!d) continue; // not a skill row (the clear-slot entry) — stock, keep
-      if (d.tier !== 90 && d.tier !== 150) rows[j].style.display = "none";
+      var id = +rows[j].getAttribute("data-ss");
+      var d = SK[id];
+      if (!d) continue; // clear-slot entry — stock, keep
+      if (keep.indexOf(id) < 0) rows[j].style.display = "none";
     }
   }
   function fixSkPick() {
@@ -764,7 +776,8 @@
     if (p.style.transform !== t) p.style.transform = t;
   }
   var pickMo = new MutationObserver(function () {
-    if (document.getElementById("skPick")) requestAnimationFrame(fixSkPick);
+    var pk = document.getElementById("skPick");
+    if (pk) { pruneSkPick(pk); requestAnimationFrame(fixSkPick); }
     syncPickUi();
   });
 
@@ -885,23 +898,23 @@
     }
   }
 
-  /* ---------- big slot: tier-90 default ---------- */
+  /* ---------- big slot: 2 chiêu 150, dính luôn (v51) ----------
+     Thanh 19:24: "Để 2 chiêu 150 thôi" + "để chiêu nào là dính
+     chiêu đó luôn đến khi nào mình đổi thôi". Default once to the
+     first tier-150 only when slot 0 is not already one of the two;
+     a manual pick between the two persists in S.slots (assignSlot
+     saves) and is never auto-reverted. */
   var t90Done = false;
   function applyBigSlotDefault() {
     if (t90Done) return;
     if (typeof S === "undefined" || !S || !S.fac) return;
     if (typeof SK === "undefined" || typeof assignSlot !== "function") return;
-    var ids = [];
-    for (var k in SK) {
-      var d = SK[k];
-      if (d && d.tier === 90 && d.f === S.fac &&
-          (((S.sk || {})[k] | 0) > 0 || (S.bkOk || {})[k])) ids.push(+k);
-    }
+    var ids = main150Ids().filter(function (id) {
+      return (((S.sk || {})[id] | 0) > 0 || (S.bkOk || {})[id]);
+    });
     if (!ids.length) { t90Done = true; return; }
-    ids.sort(function (a, b) { return a - b; });
     var cur = (S.slots || [])[0];
-    var curDef = (cur !== undefined && cur !== null && cur >= 0) ? SK[cur] : null;
-    if (!(curDef && curDef.tier === 90 && curDef.f === S.fac)) {
+    if (main150Ids().indexOf(+cur) < 0) {
       try { assignSlot(0, ids[0]); } catch (e) {}
     }
     t90Done = true;

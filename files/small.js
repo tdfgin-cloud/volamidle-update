@@ -726,7 +726,7 @@
               if (dx * dx + dy * dy > 850 * 850) {
                 ent._p50Acc = (ent._p50Acc || 0) + (dt || 0);
                 ent._p50N = (ent._p50N || 0) + 1;
-                if (ent._p50N % 3 !== 0) { window.__perf50.enemySkip++; return; }
+                if (ent._p50N % 6 !== 0) { window.__perf50.enemySkip++; return; }
                 var acc = ent._p50Acc;
                 ent._p50Acc = 0;
                 return orig.call(null, ent, acc);
@@ -736,6 +736,49 @@
         } catch (e) {}
         return orig.apply(null, arguments);
       };
+    });
+    /* ===== v51 PERF round 3 + GIAM LINH/TANG EXP (Thanh 19:20-19:22:
+       cau hinh thap + FPS60 van giat; "giam linh lai nhung bu lai
+       tang kinh nghiem nhieu len"; "toc do linh ra van de vay").
+       - Field mob dung san giam ~1/2: fieldBuild tao 32 diem x
+         4-7 con (~128-160 con); giu boss + moi diem thu hai, bo
+         diem con lai (quai cua diem bo bi go). Toc do ra lai
+         (respawn 6s/diem) KHONG doi. Boss/TK/CTC khong dung.
+       - EXP quai field x3 (expFor) — it linh hon nhung moi con
+         nhieu EXP hon han, tong EXP/phut cao hon cu.
+       - Bot EXP x2 (botLifeEntryGainExp) giu nhip tien bo.
+       - enemyAI quai xa: 1/3 -> 1/6 tick (dt x6, tong giu nguyen). */
+    window.__perf51 = window.__perf51 || { mobPtsBefore: 0, mobPtsAfter: 0, enBefore: 0, enAfter: 0, expMul: 3 };
+    installOnce('fieldHalve', 'fieldBuild', function (orig) {
+      window.fieldBuild = function () {
+        var r = orig.apply(null, arguments);
+        try {
+          var R = gameR();
+          var F = R && R.field;
+          if (F && Array.isArray(F.pts) && F.pts.length > 8 && !F.__halved51) {
+            F.__halved51 = 1;
+            window.__perf51.mobPtsBefore = F.pts.length;
+            window.__perf51.enBefore = (R.enemies || []).filter(function (e) { return e && !e.dead; }).length;
+            var keep = [], drop = {};
+            F.pts.forEach(function (pt, i) {
+              if (pt.cls === 'boss' || i % 2 === 0) keep.push(pt);
+              else drop[i] = pt;
+            });
+            var dropSet = new Set(Object.values(drop));
+            R.enemies = (R.enemies || []).filter(function (e) { return !e || !dropSet.has(e.home); });
+            F.pts = keep;
+            window.__perf51.mobPtsAfter = keep.length;
+            window.__perf51.enAfter = (R.enemies || []).filter(function (e) { return e && !e.dead; }).length;
+          }
+        } catch (e) {}
+        return r;
+      };
+    });
+    installOnce('expMul51', 'expFor', function (orig) {
+      window.expFor = function () { return orig.apply(null, arguments) * 3; };
+    });
+    installOnce('botExp51', 'botLifeEntryGainExp', function (orig) {
+      window.botLifeEntryGainExp = function (e, amt) { return orig.call(null, e, (amt || 0) * 2); };
     });
     installOnce('stashModal', 'stashModal', function (orig) {
       window.stashModal = function (tab) {
