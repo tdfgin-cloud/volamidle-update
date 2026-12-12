@@ -416,6 +416,93 @@
       btn.disabled = true; btn.style.opacity = '.55';
     }
     try { renderPickList(st); } catch (e) {}
+    try { renderTsUI(st); } catch (e) {}
+  }
+  /* ---------- 3b2) Lấy bộ Tinh Sương (Hoàng Kim) đúng phái ----------
+     v48 (Thanh 2026-12-12: "cho lấy đồ tinh sương vào GM. Để mình ép lên
+     bạch kim xem chỉ số nào mạnh hơn"): cấp nguyên bộ Tinh Sương VÀNG
+     đúng phái để tự ép Bạch Kim bằng đường chế của game (v48 mở đường
+     chế cho Tinh Sương trong bundle dữ liệu). Phái không có bộ Tinh
+     Sương (Tiêu Dao/Dương Môn/Toàn Chân) thì không hiện nút. */
+  function tsPlans(st) {
+    var fe = heroFacEntry(st);
+    if (!fe || typeof fe.id !== 'number' || fe.id < 0 || /^vo\d/.test(fe.key || '')) return [];
+    var out = [];
+    grpsForFac(fe.id).forEach(function (g) {
+      var rows = pickSetRows(g, st);
+      if (rows.length === 10 && /^Tinh Sương/.test(setNameOf(rows))) {
+        out.push({ grp: g, rows: rows, setName: setNameOf(rows), fac: fe });
+      }
+    });
+    return out;
+  }
+  function renderTsUI(st) {
+    var wrap = document.getElementById('lbTsWrap');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    if (!st) return;
+    var plans = [];
+    try { plans = tsPlans(st); } catch (e) {}
+    plans.forEach(function (plan) {
+      var b = document.createElement('button');
+      b.className = 'lbBig';
+      b.style.marginTop = '6px';
+      b.textContent = 'Lấy bộ ' + plan.setName + ' (Hoàng Kim)';
+      b.addEventListener('click', function () { onTs(plan.grp); });
+      wrap.appendChild(b);
+    });
+    if (plans.length) {
+      var note = document.createElement('div');
+      note.className = 'sub';
+      note.style.margin = '2px 0 0';
+      note.textContent = 'Bộ Tinh Sương vàng 10 món — ép lên Bạch Kim trong phần chế đồ.';
+      wrap.appendChild(note);
+    }
+  }
+  function createGoldItems(s, rows) {
+    var mk = gameFn('makeSetItem');
+    var made = [];
+    if (!mk) return made;
+    rows.forEach(function (row) {
+      try {
+        var it = mk('gold', row, 10);
+        if (!it) return;
+        it.uid = s.uid++;
+        s.inv.push(it);
+        made.push(it);
+      } catch (e) {}
+    });
+    if (made.length) {
+      try {
+        var LS = (typeof S !== 'undefined') ? S : window.S;
+        if (LS && typeof LS.uid === 'number' && LS.uid > s.uid) s.uid = LS.uid;
+      } catch (e) {}
+    }
+    return made;
+  }
+  function onTs(grp) {
+    if (!gameReady()) { msg('Game chưa sẵn sàng.'); return; }
+    if (!gameFn('makeSetItem')) { msg('Game chưa nạp đủ dữ liệu chế đồ — đợi vài giây rồi thử lại.'); return; }
+    try {
+      var s = liveState();
+      var plans = tsPlans(s);
+      var plan = null;
+      plans.forEach(function (p) { if (p.grp === grp) plan = p; });
+      if (!plan) { msg('Phái hiện tại không có bộ Tinh Sương này.'); return; }
+      var need = plan.rows.length;
+      var free = gameConst('INV_MAX', 60) - ((s.inv || []).length);
+      if (free < need) {
+        msg('Hành trang không đủ chỗ: bộ cần ' + need + ' ô trống, túi chỉ còn ' + free + ' ô. Dọn túi rồi lấy lại.');
+        return;
+      }
+      if (!Array.isArray(s.inv)) s.inv = [];
+      if (typeof s.uid !== 'number') s.uid = 1;
+      var made = createGoldItems(s, plan.rows);
+      if (!made.length) { msg('Không tạo được món nào của bộ ' + plan.setName + ' — dữ liệu bộ lỗi.'); return; }
+      backupNow();
+      msg('Đã nhận ' + made.length + '/' + need + ' món Hoàng Kim bộ ' + plan.setName + ' (' + plan.fac.n + ') — game sẽ tải lại.');
+      setTimeout(function () { commitState(s); }, 350);
+    } catch (e) { msg('Lỗi: ' + e.message); }
   }
   /* Tạo các món Bạch Kim của một bộ vào save s — ĐÚNG đường chế của game.
      Trả về mảng món đã tạo (rỗng nếu dữ liệu chế đồ chưa sẵn sàng). */
@@ -927,6 +1014,7 @@
       '<div class="lbSecBody" id="lbSec-plat">' +
       '<button class="lbBig" id="lbPlat">Lấy bộ Đằng Long</button>' +
       '<div class="sub" id="lbPlatNote" style="margin:2px 0 0"></div>' +
+      '<div id="lbTsWrap"></div>' +
       '</div>' +
       '</div></div>' +
       '<div class="lbSec"><button class="lbSecH" data-sec="misc"><span>⚙ Công tắc &amp; Save</span><span class="lbChev">▾</span></button>' +

@@ -3923,7 +3923,7 @@
     var byGrp = {};
     gold.forEach(function (r) { if (r && typeof r.grp === 'number') (byGrp[r.grp] = byGrp[r.grp] || []).push(r); });
     var grpInfo = {}, byFac = {};
-    function facRec(fid) { if (!byFac[fid]) byFac[fid] = { famGrps: [[], [], [], [], [], [], []], entry: [] }; return byFac[fid]; }
+    function facRec(fid) { if (!byFac[fid]) byFac[fid] = { famGrps: [[], [], [], [], [], [], []], entry: [], tsGrps: [] }; return byFac[fid]; }
     Object.keys(byGrp).forEach(function (gk) {
       var grp = +gk, rows = byGrp[grp];
       var fid = reqPair(rows[0], 39), rlvl = reqPair(rows[0], 36) || 0;
@@ -3931,7 +3931,7 @@
       var name0 = String(rows[0].n || '').replace(/^(\[[^\]]*\]\s*)+/, '');
       var famIdx = -1;
       for (var i = 0; i < FAMS.length; i++) if (name0.indexOf(FAMS[i]) === 0) { famIdx = i; break; }
-      if (name0.indexOf('Tinh Sương') === 0) return; /* ngoài chuỗi */
+      if (name0.indexOf('Tinh Sương') === 0) { facRec(fid).tsGrps.push(grp); return; } /* v48 parity: Tinh Sương = bậc 6 như Đằng Long */
       if (famIdx >= 0) {
         /* Hoa Sơn (fac 10) ghi req đúng bậc; phái khác ghi 120 cho mọi họ
            (Đằng Long 180). Nhóm họ lạ (Minh Phượng 378/379 req120 của
@@ -3960,6 +3960,10 @@
       }
       rec.entry.forEach(function (grp, i) {
         if (!grpInfo[grp] && nb > 0) grpInfo[grp] = { fac: fid, tier: -1, branch: i % nb, entry: true };
+      });
+      rec.tsGrps.sort(function (x, y) { return x - y; });
+      rec.tsGrps.forEach(function (grp, i) {
+        if (!grpInfo[grp]) grpInfo[grp] = { fac: fid, tier: 6, branch: i, ts: true };
       });
     });
     /* dedup rows per grp (Kim Ô–Minh Phượng 20 dòng = 2 bản trùng tên) */
@@ -4115,7 +4119,7 @@
     if (info.tier === 6) {
       var dl = Math.min(DL_MAX, Math.max(0, it.dlTier | 0));
       if (dl >= DL_MAX) return { max: true, info: info };
-      return { dl: true, from: dl, to: dl + 1, tier: dl, info: info, label: 'Đằng Long · Bậc ' + dl + ' → ' + (dl + 1) };
+      return { dl: true, from: dl, to: dl + 1, tier: dl, info: info, label: (info.ts ? 'Tinh Sương' : 'Đằng Long') + ' · Bậc ' + dl + ' → ' + (dl + 1) };
     }
     var toTier = info.tier + 1; /* entry (-1) → 0 */
     var c = buildChain(), rec = c.byFac[info.fac];
@@ -4196,7 +4200,8 @@
     var base = S.inv[baseIdx];
     var bInfo = itemInfo(base);
     var branch = bInfo && bInfo.fac === fid ? bInfo.branch : 0;
-    var grp = rec.branches[Math.min(branch, rec.branches.length - 1)][tierIdx];
+    var grp = (tierIdx === 6 && bInfo && bInfo.ts) ? base.set.grp
+      : rec.branches[Math.min(branch, rec.branches.length - 1)][tierIdx];
     if (grp === null || grp === undefined) return 'Không có bộ bậc ' + TIERS[tierIdx] + ' cho phái này.';
     var dGuess = { weapon: 0, armor: 2, helm: 7, belt: 6, boot: 5, cuff: 8, amulet: 4, ring1: 3, ring2: 3, pendant: 9 }[slotKey];
     var row = pickRow(grp, base.d, base.k, slotKey === 'ring2' ? 'ring2' : 'ring1');
@@ -4628,7 +4633,7 @@
   function nangBacHtml() {
     var S = gameS();
     var h = sealBarHtml();
-    h += '<div style="font-size:12px;color:#ffd24a;margin:4px 0">Đằng Long bậc +' +
+    h += '<div style="font-size:12px;color:#ffd24a;margin:4px 0">Bậc trang bị +' +
       (DL_PER * heroDlAvg() * 100).toFixed(1).replace('.', ',') + '% sát thương · +' +
       (DL_PER * heroDlAvg() * 100).toFixed(1).replace('.', ',') + '% sinh lực</div>';
     var rows = [];
@@ -4744,7 +4749,9 @@
     var rec = c.byFac[newFid];
     if (!info || !rec) return null;
     var grp = null;
-    if (rec.branches && rec.branches.length) {
+    if (info.ts && rec.tsGrps && rec.tsGrps.length) {
+      grp = rec.tsGrps[Math.min(info.branch, rec.tsGrps.length - 1)];
+    } else if (rec.branches && rec.branches.length) {
       var br = rec.branches[Math.min(info.branch, rec.branches.length - 1)];
       grp = br[Math.max(0, Math.min(6, info.tier))];
     } else if (rec.entry && rec.entry.length) {
