@@ -584,6 +584,88 @@
         return r;
       };
     });
+
+    /* ===== v49 PERF (Thanh: "vào game vẫn còn giật lag dữ lắm") =====
+       Đo profile cảnh đông (10 bot + ~150 quái): getAiBotsState bị
+       gọi ~1.094 lần/giây (mỗi vòng lặp theo bot lại dựng toàn bộ
+       trạng thái 60 bot), drawMinimap ~10% CPU bận vẽ lại mọi frame,
+       save() ghi ~110KB 7-8 lần/10s, DOM log dài vô hạn. */
+    installOnce('botsCache', 'getAiBotsState', function (orig) {
+      var cache = null, cacheAt = 0;
+      window.__perf49 = window.__perf49 || {};
+      window.__perf49.botsCalls = 0; window.__perf49.botsCached = 0;
+      window.getAiBotsState = function () {
+        var now = Date.now();
+        window.__perf49.botsCalls++;
+        if (cache && now - cacheAt < 120) { window.__perf49.botsCached++; return cache; }
+        cache = orig.apply(null, arguments);
+        cacheAt = now;
+        return cache;
+      };
+    });
+    installOnce('minimap', 'drawMinimap', function (orig) {
+      var lastReal = 0, snap = null, snapRect = null;
+      window.__perf49 = window.__perf49 || {};
+      window.__perf49.mmReal = 0; window.__perf49.mmBlit = 0;
+      window.drawMinimap = function (ctx) {
+        try {
+          var big = false;
+          try { var MINI = gameVal('MINI'); big = !!(MINI && MINI.big); } catch (e) {}
+          var now = Date.now();
+          if (!big && snap && snapRect && now - lastReal < 200 && ctx && ctx.canvas) {
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.drawImage(snap, snapRect.x, snapRect.y);
+            ctx.restore();
+            window.__perf49.mmBlit++;
+            return;
+          }
+          var r = orig.apply(null, arguments);
+          lastReal = now;
+          window.__perf49.mmReal++;
+          if (!big && ctx && ctx.canvas) {
+            var geomFn = gameFn('minimapGeom');
+            var g = geomFn ? geomFn(false) : null;
+            if (g && g.w > 0 && g.h > 0) {
+              var scale = ctx.canvas.width / (ctx.canvas.clientWidth || ctx.canvas.width);
+              var rx = Math.max(0, Math.floor(g.x * scale)), ry = Math.max(0, Math.floor(g.y * scale));
+              var rw = Math.min(ctx.canvas.width - rx, Math.ceil(g.w * scale));
+              var rh = Math.min(ctx.canvas.height - ry, Math.ceil(g.h * scale));
+              if (rw > 0 && rh > 0) {
+                if (!snap) snap = document.createElement('canvas');
+                if (snap.width !== rw || snap.height !== rh) { snap.width = rw; snap.height = rh; }
+                snap.getContext('2d').drawImage(ctx.canvas, rx, ry, rw, rh, 0, 0, rw, rh);
+                snapRect = { x: rx, y: ry };
+              }
+            }
+          }
+          return r;
+        } catch (e) { return orig.apply(null, arguments); }
+      };
+    });
+    installOnce('saveDeb', 'save', function (orig) {
+      var lastRun = 0, timer = null, pendingArgs = null;
+      window.__perf49 = window.__perf49 || {};
+      window.__perf49.saveCalls = 0; window.__perf49.saveRuns = 0;
+      function run() {
+        timer = null;
+        lastRun = Date.now();
+        window.__perf49.saveRuns++;
+        return orig.apply(null, pendingArgs || []);
+      }
+      window.save = function () {
+        window.__perf49.saveCalls++;
+        pendingArgs = arguments;
+        var now = Date.now();
+        if (now - lastRun >= 2000) return run();
+        if (!timer) timer = setTimeout(run, 2000 - (now - lastRun));
+      };
+      window.__perf49.flushSave = function () { if (timer) { clearTimeout(timer); run(); } };
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') window.__perf49.flushSave();
+      });
+      window.addEventListener('beforeunload', function () { window.__perf49.flushSave(); });
+    });
     installOnce('stashModal', 'stashModal', function (orig) {
       window.stashModal = function (tab) {
         var r = orig.apply(null, arguments);
@@ -710,6 +792,20 @@
   var bootIv = setInterval(function () {
     if (!inWorld()) return;
     installWraps();
+    /* v49 perf: cắt DOM log — giữ 40 dòng cuối, log dài vô hạn làm
+       layout/mutation nặng dần theo thời gian chơi. */
+    if (!window.__perf49LogTrim) {
+      window.__perf49LogTrim = setInterval(function () {
+        try {
+          ['log', 'logBox', 'u20Log', 'chatLog'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el && el.children && el.children.length > 40) {
+              while (el.children.length > 40) el.removeChild(el.firstChild);
+            }
+          });
+        } catch (e) {}
+      }, 3000);
+    }
     if (installed.tick && installed.pkBotTick) {
       clearInterval(bootIv);
       ensureDom();

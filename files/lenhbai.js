@@ -868,6 +868,21 @@
   function ensureItem() {
     if (!gameReady() || !window.JX) return;
     if (localStorage.getItem(PKEY)) return; /* đang có commit khác chờ áp dụng */
+    /* v49 perf: đường nhanh đọc S sống — lệnh bài đã đúng 1 cái trong
+       túi, không bị mặc, trường đã chuẩn thì khỏi parse cả save
+       (liveState = saveFileText+JSON.parse+unpack mỗi 1,5s gây giật). */
+    try {
+      var LS = (typeof S !== 'undefined' && S) ? S : window.S;
+      if (LS && LS.fac && Array.isArray(LS.inv)) {
+        var toks0 = LS.inv.filter(function (it) { return it && it.lb; });
+        var eqLb = false;
+        if (LS.eq) for (var kk in LS.eq) if (LS.eq[kk] && LS.eq[kk].lb) eqLb = true;
+        if (toks0.length === 1 && !eqLb && !fixTokenFields(toks0[0])) {
+          try { lbRepairGuard(); } catch (e) {}
+          return;
+        }
+      }
+    } catch (e) {}
     var st;
     try { st = liveState(); } catch (e) { return; } /* chưa vào nhân vật */
     if (!st || !st.fac) return; /* S đang là save trắng ở màn hình chọn nhân vật — chụp lúc này sẽ xóa nhân vật thật */
@@ -907,6 +922,11 @@
     if (uid === null || uid === undefined || uid === '') return null;
     uid = +uid;
     try {
+      var LS2 = (typeof S !== 'undefined' && S) ? S : window.S;
+      if (LS2 && Array.isArray(LS2.inv)) {
+        var it0 = LS2.inv.filter(function (x) { return x && x.uid === uid; })[0];
+        return (it0 && it0.lb) ? uid : null;
+      }
       var st = liveState();
       var it = (st.inv || []).filter(function (x) { return x && x.uid === uid; })[0];
       if (it && it.lb) return uid;
@@ -932,7 +952,7 @@
 #lbBox{background:#171310;border:2px solid #c9a227;border-radius:14px;width:min(560px,94vw);max-height:92vh;overflow-y:auto;color:#e8dcc0;padding:14px 16px;font-size:15px;box-shadow:0 10px 40px rgba(0,0,0,.8)}\
 #lbBox h2{margin:0 0 2px;color:#ffd98a;font-size:20px;text-align:center;letter-spacing:1px}\
 #lbBox .sub{text-align:center;color:#b8a888;font-size:13px;margin-bottom:10px}\
-.lbRow{display:flex;align-items:center;gap:8px;margin:7px 0}\
+.lbRow{display:flex;align-items:center;gap:8px;margin:4px 0}\
 .lbRow label{flex:0 0 118px;color:#ffd98a}\
 .lbRow input[type=number]{flex:1;background:#241d16;border:1px solid #6b5836;border-radius:8px;color:#fff;padding:8px;font-size:16px;min-width:0}\
 .lbQ{background:#3a2c17;border:1px solid #6b5836;color:#ffd98a;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:13px;white-space:nowrap;min-height:40px}\
@@ -940,9 +960,9 @@
 .lbSec{border:1px solid #4a3a22;border-radius:10px;margin-top:10px;overflow:hidden}\
 .lbSecH{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;background:#241a10;border:none;color:#ffd98a;font-size:16px;font-weight:bold;padding:10px 12px;cursor:pointer;min-height:46px;text-align:left}\
 .lbSecH .lbChev{color:#b8a888;font-size:14px}\
-.lbSecBody{padding:8px 10px 10px}\
+.lbSecBody{padding:6px 10px 8px}\
 .lbCnt{color:#9fe08a;font-weight:bold}\
-.lbNote{color:#b8a888;font-size:12px;margin:1px 0 5px;line-height:1.45}\
+.lbNote{color:#b8a888;font-size:12px;margin:0 0 3px;line-height:1.3}\
 .lbGrantBtn{background:linear-gradient(180deg,#8a1f1f,#5f1212);border:2px solid #c9a227;color:#ffd98a;border-radius:8px;padding:9px 18px;cursor:pointer;font-size:15px;font-weight:bold;white-space:nowrap;min-height:44px}\
 .lbTog{display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer}\
 .lbTog input{width:20px;height:20px;accent-color:#c9a227}\
@@ -987,28 +1007,28 @@
       '<div class="lbSecBody" id="lbSec-grant">' +
       '<div class="lbRow"><label>Đá Ngũ Hành</label><input type="number" id="lbAmtDnh" min="1" value="10">' +
       '<button class="lbGrantBtn" id="lbGrantDnh">Thêm</button></div>' +
-      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntDnh">0</span> · dùng nâng Ngũ Hành Ấn</div>' +
+      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntDnh">0</span></div>' +
       '<div class="lbRow"><label>Chân Khí Hoàn</label><input type="number" id="lbAmtCkh" min="1" value="100">' +
       '<button class="lbGrantBtn" id="lbGrantCkh">Thêm</button></div>' +
-      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntCkh">0</span> · nguyên liệu Kinh Mạch (100 viên mở 1 mạch)</div>' +
+      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntCkh">0</span></div>' +
       '<div class="lbRow"><label>Thần Bí Khoáng Thạch</label><input type="number" id="lbAmtMys" min="1" value="100">' +
       '<button class="lbGrantBtn" id="lbGrantMys">Thêm</button></div>' +
-      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntMys">0</span> · dùng chế Bạch Kim (bỏ vào mỗi lần chế, càng nhiều tỉ lệ càng cao)</div>' +
+      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntMys">0</span></div>' +
       '<div class="lbRow"><label>Tinh Chùy</label><input type="number" id="lbAmtTc" min="1" value="100">' +
       '<button class="lbGrantBtn" id="lbGrantTc">Thêm</button></div>' +
-      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntTc">0</span> · dùng Thức Tỉnh trang bị (tẩy luyện dòng 7)</div>' +
+      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntTc">0</span></div>' +
       '<div class="lbRow"><label>Ấn 120–180 (mỗi bậc)</label><input type="number" id="lbAmtAn" min="1" value="50">' +
       '<button class="lbGrantBtn" id="lbGrantAn">Thêm</button></div>' +
-      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntAn">0</span> · nâng bậc trang bị 120–180 / Đằng Long bậc</div>' +
+      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntAn">0</span></div>' +
       '<div class="lbRow"><label>Ngọc Văn Cương (mỗi loại)</label><input type="number" id="lbAmtVc" min="1" value="30">' +
       '<button class="lbGrantBtn" id="lbGrantVc">Thêm</button></div>' +
-      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntVc">0</span> · ngọc khảm trang bị (8 loại Văn Cương)</div>' +
+      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntVc">0</span></div>' +
       '<div class="lbRow"><label>Kim Cương (đục lỗ)</label><input type="number" id="lbAmtKc" min="1" value="100">' +
       '<button class="lbGrantBtn" id="lbGrantKc">Thêm</button></div>' +
-      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntKc">0</span> · đục lỗ Khảm Ngọc + Thức Tỉnh dòng 7</div>' +
+      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntKc">0</span></div>' +
       '<div class="lbRow"><label>Mảnh Boss (mỗi loại)</label><input type="number" id="lbAmtSh" min="1" value="20">' +
       '<button class="lbGrantBtn" id="lbGrantSh">Thêm</button></div>' +
-      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntSh">0</span> · chế nhảy cóc / phân giải thành ấn</div>' +
+      '<div class="lbNote">Đang có: <span class="lbCnt" id="lbCntSh">0</span></div>' +
       '</div></div>' +
       '<div class="lbSec"><button class="lbSecH" data-sec="plat"><span>⚜ Đồ Bạch Kim nguyên bộ</span><span class="lbChev">▾</span></button>' +
       '<div class="lbSecBody" id="lbSec-plat">' +
@@ -1019,9 +1039,9 @@
       '</div></div>' +
       '<div class="lbSec"><button class="lbSecH" data-sec="misc"><span>⚙ Công tắc &amp; Save</span><span class="lbChev">▾</span></button>' +
       '<div class="lbSecBody" id="lbSec-misc">' +
-      '<label class="lbTog"><input type="checkbox" id="lbTXp"> Lên cấp nhanh x100 (bật là có hiệu lực ngay)</label>' +
-      '<div class="lbRow"><button class="lbBtn2" id="lbRepair">🔧 Sửa đồ đang mặc</button></div>' +
-      '<div class="lbRow"><button class="lbBtn2" id="lbAlbumFull">📖 Mở full Sưu Tầm</button></div>' +
+      '<label class="lbTog" id="lbTXpRow"><input type="checkbox" id="lbTXp"> Lên cấp nhanh x100 (bật là có hiệu lực ngay)</label>' +
+      '<div class="lbRow" id="lbRepairRow"><button class="lbBtn2" id="lbRepair">🔧 Sửa đồ đang mặc</button></div>' +
+      '<div class="lbRow" id="lbAlbumRow"><button class="lbBtn2" id="lbAlbumFull">📖 Mở full Sưu Tầm</button></div>' +
       '<div style="border-top:1px solid #4a3a22;margin-top:8px;padding-top:8px">' +
       '<textarea id="lbTxt" placeholder="Dán nội dung save đã xuất từ bản gốc vào đây…"></textarea>' +
       '<div class="lbRow"><button class="lbBtn2" id="lbExport">Xuất save hiện tại</button>' +
@@ -1290,6 +1310,35 @@
   }
   function num(id) { var v = parseInt((document.getElementById(id).value || '').replace(/[^\d-]/g, ''), 10); return isNaN(v) ? null : v; }
 
+
+  /* v49 gọn GM (Thanh: "Cái nào ép nâng cấp full rồi xóa đi"):
+     món đã full/hết tác dụng tự ẩn — Sưu Tầm đã full, đồ không
+     còn độ bền để sửa (độ bền đã bỏ từ v11), cấp đã trần 200. */
+  function lbTidy(s) {
+    try {
+      var albumRow = document.getElementById('lbAlbumRow');
+      if (albumRow) {
+        var full = false;
+        try {
+          if (s && s.albumFullV26) full = true;
+          if (s && s.album && (s.album.pts | 0) >= 30) full = true;
+          var best = (s && s.album && s.album.best) || {};
+          var done = 0, total = 0;
+          for (var k in best) { total++; if ((best[k] | 0) >= 10) done++; }
+          if (total > 0 && done >= total - 5) full = true;
+        } catch (e) {}
+        albumRow.style.display = full ? 'none' : '';
+      }
+      var repairRow = document.getElementById('lbRepairRow');
+      if (repairRow) {
+        var need = false;
+        try { need = !!(s && s.eq && lbBelowMax(lbRepairList(s.eq))); } catch (e) {}
+        repairRow.style.display = need ? '' : 'none';
+      }
+      var xpRow = document.getElementById('lbTXpRow');
+      if (xpRow) xpRow.style.display = (s && (s.lvl | 0) >= 200) ? 'none' : '';
+    } catch (e) {}
+  }
   function openPanel() {
     buildUI();
     var wrap = document.getElementById('lbPanel');
@@ -1315,6 +1364,7 @@
       refreshRebNote(s);
       msg('');
       refreshPlatUI(s);
+      lbTidy(s);
     } catch (e) {
       document.getElementById('lbInfo').textContent = 'Hãy tạo/vào nhân vật trước đã.';
       refreshQCNote(null);

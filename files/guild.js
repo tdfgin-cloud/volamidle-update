@@ -3724,7 +3724,7 @@
   setInterval(function () {
     try { ensureEntryButton(); } catch (e) {}
     try { lifeTick(); } catch (e) {}
-    try { bossTick(); } catch (e) {}
+    /* v49 perf: bossTick đã có vòng 400ms riêng, bỏ bản trùng 1000ms */
     if (panelOpen) { try { renderPanel(); } catch (e) {} }
   }, 1000);
   setInterval(function () { try { bossTick(); } catch (e) {} }, 400);
@@ -4825,6 +4825,46 @@
     };
   }
 
+
+  /* ---------- v49: tự ép bộ Tinh Sương ĐANG MẶC lên Bạch Kim ----------
+     Thanh 2026-12-12 15:34: "Bộ tinh sương mình đang mặc bạn ép lên
+     bạch kim dùm mình luôn đi". Poller idempotent: món Tinh Sương
+     Hoàng Kim đang mặc -> bản Bạch Kim cùng grp qua createItem+
+     inherit (giữ enh/vc/vcSockets/plv/mf/lock), dlTier chép tay
+     (IDENTITY loại dlTier). Chỉ đồ đang mặc — đồ trong túi để
+     Thanh tự ép. Đã Bạch Kim thì bỏ qua, reload không ép lại. */
+  var autoPlatTsToasted = false;
+  function autoPlatTinhSuong() {
+    var S = gameS(); if (!S || !S.eq) return 0;
+    var converted = 0;
+    Object.keys(S.eq).forEach(function (slot) {
+      if (slot === 'horse' || slot === 'mask') return;
+      var it = S.eq[slot];
+      if (!it || !it.set || it.set.kind === 'platina') return;
+      var info = itemInfo(it);
+      if (!info || !info.ts) return;
+      var row = pickRow(it.set.grp, it.d, it.k, ringVariant(it));
+      if (!row) return;
+      var newIt = createItem('platina', row, it);
+      if (!newIt || !newIt.set || newIt.set.kind !== 'platina') return;
+      newIt.dlTier = it.dlTier | 0;
+      var reqOkFn = gameFn('reqOk');
+      if (reqOkFn) { try { if (!reqOkFn(newIt)) return; } catch (e) {} }
+      S.eq[slot] = newIt;
+      converted++;
+    });
+    if (converted) {
+      var rc = gameFn('recalc'); if (rc) { try { rc(); } catch (e) {} }
+      var rf = gameFn('refresh'); if (rf) { try { rf(); } catch (e) {} }
+      saveNow();
+      if (!autoPlatTsToasted) {
+        autoPlatTsToasted = true;
+        toast('⚜ Bộ Tinh Sương đang mặc đã ép lên Bạch Kim — giữ nguyên +16, Văn Cương và Bậc.');
+      }
+    }
+    return converted;
+  }
+
   window.__gear = {
     openTab: openTab,
     upgradePiece: upgradePiece,
@@ -4847,6 +4887,7 @@
     chain: buildChain,
     botClimbTick: botClimbTick,
     convertEquippedForFaction: convertEquippedForFaction,
+    autoPlatTinhSuong: autoPlatTinhSuong,
     _poll: pollDrops,
     COST: COST, TIERS: TIERS, FAMS: FAMS
   };
@@ -4857,6 +4898,7 @@
       installHooks();
       installDoiPhaiHook();
       if (!installed) return;
+      try { autoPlatTinhSuong(); } catch (e) {}
       tickN++;
       pollDrops();
       try {
