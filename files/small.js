@@ -612,7 +612,7 @@
           var big = false;
           try { var MINI = gameVal('MINI'); big = !!(MINI && MINI.big); } catch (e) {}
           var now = Date.now();
-          if (!big && snap && snapRect && now - lastReal < 800 /* v54 perf: minimap real draw 1.25fps, blit between */ && ctx && ctx.canvas) {
+          if (!big && snap && snapRect && now - lastReal < 1600 /* v61 perf: minimap real draw 0.6fps, blit between */ && ctx && ctx.canvas) {
             ctx.save();
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.drawImage(snap, snapRect.x, snapRect.y);
@@ -699,7 +699,7 @@
       window.botLifeApplyBand = function (bot, keepHpFrac) {
         try {
           var now = Date.now();
-          if (bot && bot._p50BandAt && now - bot._p50BandAt < 500) {
+          if (bot && bot._p50BandAt && now - bot._p50BandAt < 1200) {
             window.__perf50.bandSkip++;
             return false;
           }
@@ -713,7 +713,7 @@
         try {
           if (bot && bot.hp > 0 && !bot.removed) {
             var now = Date.now();
-            if (bot._p50SyncAt && now - bot._p50SyncAt < 500) {
+            if (bot._p50SyncAt && now - bot._p50SyncAt < 1200) {
               window.__perf50.syncSkip++;
               return;
             }
@@ -739,6 +739,13 @@
                 ent._p50Acc = 0;
                 return orig.call(null, ent, acc);
               }
+              /* v61: quai gan chua aggro chay 1/2 tick, dt x2 */
+              ent._p61Acc = (ent._p61Acc || 0) + (dt || 0);
+              ent._p61N = (ent._p61N || 0) + 1;
+              if (ent._p61N % 2 !== 0) { window.__perf50.enemySkip++; return; }
+              var acc61 = ent._p61Acc;
+              ent._p61Acc = 0;
+              return orig.call(null, ent, acc61);
             }
           }
         } catch (e) {}
@@ -787,6 +794,77 @@
     });
     installOnce('botExp51', 'botLifeEntryGainExp', function (orig) {
       window.botLifeEntryGainExp = function (e, amt) { return orig.call(null, e, (amt || 0) * 3); /* v56 bot EXP x3 */ };
+    });
+    /* ===== v61 PERF round 5 (Thanh 13/12 10:40: "Van con lag ban oi",
+       cau hinh thap + FPS60). Profile v60 canh thanh 8 bot: draw
+       ~10.9ms/frame (drawAiBot ~3ms, minimap 1.8, drawHeroStates
+       spike aura), updateTop DOM ~1.6ms/frame (dung lai HTML buff
+       icons moi lan goi), tick ~3.5ms. Dot nay cat manh o cau hinh
+       THAP (Thanh choi thap), the gioi van song dong:
+       - updateTop: 60/s -> 5/s (buff icon dem giay van dung)
+       - draw: cat tran FX 36 / so sat thuong 24 / xac 12 o thap
+       - drawAiBot bot xa >700px ve 1/2 frame, >1150px ve 1/3
+         (bot gan/boss-zone nguyen 60fps, ten bang van hien khi gan)
+       - drawAura + drawWeatherWorld: tat o thap (vong chan/mua)
+       - enemyAI quai gan chua aggro: 1/2 tick dt x2
+       Khong giam so bot/quy mo tran/do net. ===== */
+    window.__perf61 = window.__perf61 || { topSkip: 0, fxTrim: 0, txtTrim: 0, botSkip: 0, auraSkip: 0, frame: 0 };
+    function lowQ61() {
+      try {
+        var R = gameR();
+        if (R && R.autoLowFx) return true;
+        var up = gameFn('uiPrefs');
+        return !!(up && up().quality === 'low');
+      } catch (e) { return false; }
+    }
+    installOnce('topThrottle61', 'updateTop', function (orig) {
+      var last = 0;
+      window.updateTop = function () {
+        var now = Date.now();
+        if (now - last < 200) { window.__perf61.topSkip++; return; }
+        last = now;
+        return orig.apply(null, arguments);
+      };
+    });
+    installOnce('drawCaps61', 'draw', function (orig) {
+      window.draw = function () {
+        window.__perf61.frame++;
+        try {
+          if (lowQ61()) {
+            var R = gameR();
+            if (R) {
+              if (Array.isArray(R.fx) && R.fx.length > 36) { window.__perf61.fxTrim += R.fx.length - 36; R.fx.splice(0, R.fx.length - 36); }
+              if (Array.isArray(R.txt) && R.txt.length > 24) { window.__perf61.txtTrim += R.txt.length - 24; R.txt.splice(0, R.txt.length - 24); }
+              if (Array.isArray(R.corpses) && R.corpses.length > 12) R.corpses.splice(0, R.corpses.length - 12);
+            }
+          }
+        } catch (e) {}
+        return orig.apply(null, arguments);
+      };
+    });
+    installOnce('botFar61', 'drawAiBot', function (orig) {
+      window.drawAiBot = function (ctx, bot) {
+        try {
+          if (bot && lowQ61()) {
+            var H = gameH();
+            if (H) {
+              var dx = bot.x - H.x, dy = bot.y - H.y, d2 = dx * dx + dy * dy;
+              var f = window.__perf61.frame;
+              if (d2 > 1150 * 1150 && f % 3 !== 0) { window.__perf61.botSkip++; return; }
+              if (d2 > 700 * 700 && f % 2 !== 0) { window.__perf61.botSkip++; return; }
+            }
+          }
+        } catch (e) {}
+        return orig.apply(null, arguments);
+      };
+    });
+    ['drawAura', 'drawWeatherWorld'].forEach(function (nm) {
+      installOnce(nm + '61', nm, function (orig) {
+        window[nm] = function () {
+          if (lowQ61()) { window.__perf61.auraSkip++; return; }
+          return orig.apply(null, arguments);
+        };
+      });
     });
     installOnce('stashModal', 'stashModal', function (orig) {
       window.stashModal = function (tab) {

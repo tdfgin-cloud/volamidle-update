@@ -2327,7 +2327,7 @@ window.__SOCIAL_POOLS = {
     try { pollEvents(); } catch (e) {}
     try { grudgeTick(); } catch (e) {}
   }, 1000);
-  setInterval(function () { try { grudgePoll(); } catch (e) {} }, 200);
+  setInterval(function () { try { grudgePoll(); } catch (e) {} }, 600); /* v61 perf */
 
   window.__social = {
     state: function () {

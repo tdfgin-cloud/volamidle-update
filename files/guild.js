@@ -3738,7 +3738,7 @@
     if (panelOpen) { try { renderPanel(); } catch (e) {} }
   }, 1000);
   setInterval(function () { try { bossTick(); } catch (e) {} }, 400);
-  setInterval(function () { try { pbTick(); } catch (e) {} }, 250);
+  setInterval(function () { try { pbTick(); } catch (e) {} }, 500); /* v61 perf */
 
   /* ---------------- debug hooks (harness) ---------------- */
   window.__guild = {

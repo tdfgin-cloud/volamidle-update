@@ -778,9 +778,15 @@
     var t = (dx || dy) ? "translate(" + dx + "px," + dy + "px)" : "";
     if (p.style.transform !== t) p.style.transform = t;
   }
+  var pickMoAt = 0;
   var pickMo = new MutationObserver(function () {
+    /* v61 perf: observer subtree kich theo moi thay doi DOM (HUD
+       cap nhat lien tuc) — chi xu ly khi co skPick hoac 4 lan/giay */
     var pk = document.getElementById("skPick");
-    if (pk) { pruneSkPick(pk); requestAnimationFrame(fixSkPick); }
+    if (pk) { pruneSkPick(pk); requestAnimationFrame(fixSkPick); syncPickUi(); return; }
+    var now = Date.now();
+    if (now - pickMoAt < 250) return;
+    pickMoAt = now;
     syncPickUi();
   });
 
