@@ -1152,7 +1152,7 @@
    "Chỉnh máu boss thế giới giảm nữa" + "Boss nào cũng tầm 3 4 phút
    là xong". Giáp/kháng GIỮ NGUYÊN mọi boss (triết lý của Thanh),
    chỉ neo máu theo castDps của acc Thanh:
-   - World Boss wb16: cap castDps x5, trần 85M (features bundle,
+   - World Boss wb16: cap castDps x35, trần 500M (v67) (features bundle,
      ép mỗi wb16Tick, boss đang sống hạ tại chỗ giữ % máu).
    - Boss Hoàng Kim field+town: cap x45 (features bundle); boss
      đang sống trên cap mới hạ tại chỗ ở governor dưới.
@@ -1226,5 +1226,5 @@
     } catch (e) {}
   }
   setInterval(tick, 1000);
-  window.__boss58 = { tick: tick, caps: { wb16: 5, wb16Ceil: 85000000, gold: 45, goldCeil: 100000000, guild: 90, guildCeil: 1600000000, vip: 300, thaithu: 90 } };
+  window.__boss58 = { tick: tick, caps: { wb16: 35, wb16Ceil: 500000000, gold: 45, goldCeil: 100000000, guild: 90, guildCeil: 1600000000, vip: 300, thaithu: 90 } };
 })();

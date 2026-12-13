@@ -4861,8 +4861,8 @@ function wb16Scale29() {
     if (!st || !st.active) return;
     const A = st.active;
     if (A.__wbK === WB16_HP_K31) {
-      const cap45w = Math.min(boss45HpCap(5)||85000000,85000000) /* v58: wb16 cap x5, tran cung 85M (Thanh: giam mau boss the gioi nua, danh 3-4 phut) */;
-      if (cap45w > 0 && A.maxHp > cap45w) {
+      const cap45w = Math.min(boss45HpCap(35)||500000000,500000000) /* v67: Thanh 13/12 20:43 boss the gioi chet <30s, 85M qua thap -> nang mau x35 castDps tran 500M, giap/khang/taken giu nguyen */;
+      if (cap45w > 0 && Math.abs(A.maxHp - cap45w) > cap45w * 0.02) {
         const f45w = Math.min(1, (A.hp || A.maxHp) / A.maxHp);
         A.maxHp = cap45w; A.hp = Math.max(1, Math.round(cap45w * f45w));
         if (typeof R !== 'undefined' && R && Array.isArray(R.enemies)) {
@@ -4877,7 +4877,7 @@ function wb16Scale29() {
     if (typeof A.__wbK === 'number' && A.__wbK > WB16_HP_K31 && A.maxHp > 0) {
       const f45 = Math.min(1, (A.hp || A.maxHp) / A.maxHp);
       A.maxHp = Math.max(1, Math.round(A.maxHp * WB16_HP_K31 / A.__wbK));
-      const cap45d = Math.min(boss45HpCap(5)||85000000,85000000) /* v58: wb16 cap x5, tran cung 85M (Thanh: giam mau boss the gioi nua, danh 3-4 phut) */;
+      const cap45d = Math.min(boss45HpCap(35)||500000000,500000000) /* v67: wb16 mau x35 castDps tran 500M */;
       if (cap45d > 0 && A.maxHp > cap45d) A.maxHp = cap45d;
       A.hp = Math.max(1, Math.round(A.maxHp * f45));
       A.__wbK = WB16_HP_K31;
@@ -4905,7 +4905,7 @@ function wb16Scale29() {
     const oldMax = A.maxHp || 0;
     let newMax = 0;
     if (raw && raw.maxHp > 0) newMax = Math.round(raw.maxHp * WB16_HP_K31);
-    const cap45s = Math.min(boss45HpCap(5)||85000000,85000000) /* v58: wb16 cap x5, tran cung 85M (Thanh: giam mau boss the gioi nua, danh 3-4 phut) */;
+    const cap45s = Math.min(boss45HpCap(35)||500000000,500000000) /* v67: wb16 mau x35 castDps tran 500M */;
     if (cap45s > 0 && newMax > cap45s) newMax = cap45s;
     else if (oldMax > 0) newMax = Math.round(oldMax * (WB16_HP_K31 / (applied || 1)));
     if (newMax > 0 && oldMax > 0) {
