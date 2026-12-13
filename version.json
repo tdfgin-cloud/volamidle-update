@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: máu mọi boss chỉnh đánh tầm 3-4 phút là xong (Boss Thế Giới giảm một nửa). Vũ Hồn Đường có bộ Chiến Hồn/Trung Hồn Bạch Kim bán trong Kỳ Trân Các. Mặc đồ khác vào tự chuyển +16, Văn Cương và Bậc sang món mới, khỏi đập lại từng món. 3 cao thủ Vũ Hồn Đường nhập giang hồ — 44 bot, 3 bang mỗi bang 15 người, 15 phái đủ mặt.",
+ "changelog": "Bản mới: 1 bấm mặc full bộ, 1 bấm gỡ full bộ — bấm vào món đồ bộ trong túi chọn Mặc full bộ, bấm món đang mặc chọn Gỡ full bộ. Đầu tư +16, Văn Cương, Bậc tự chuyển theo như cũ.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-13",
- "version": "1.4.148"
+ "version": "1.4.149"
 }
