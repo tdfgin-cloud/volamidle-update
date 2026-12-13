@@ -885,6 +885,79 @@
         };
       });
     });
+    /* ===== v65 PERF (Thanh duyet 13/12 15:55, audit Gemini):
+       (a) FX culling: cau hinh thap hoac FPS thap -> FX bot cat
+           manh (giu FX gan nhan vat chinh + moi nhat, tran 18),
+           so sat thuong tran 16. FX nhan vat chinh giu day du.
+       (b) Tat bong do/lam mo CSS o cau hinh thap.
+       (c) Ve bot: do tach lop canh thanh 8 bot: drawAiBot ~59%
+           phan ve, drawJxHero (than/vu khi/ngoai trang) ~78% cua
+           drawAiBot, bong ~5%, ten con lai. Fix an toan: bot xa
+           >450px ve 1/2 frame, >1400px (ngoai man hinh) bo han
+           o cau hinh thap. Khong giam bot/do net. ===== */
+    window.__perf65 = window.__perf65 || { fxCull: 0, txtCull: 0, botFarSkip: 0, botOffSkip: 0, emaMs: 16, lowFps: false, shadowOff: false };
+    (function () {
+      try {
+        var st = document.createElement('style');
+        st.id = 'v65lowfx';
+        st.textContent = 'html.v65low *:not(img){box-shadow:none!important;text-shadow:none!important;filter:none!important;backdrop-filter:none!important}';
+        (document.head || document.documentElement).appendChild(st);
+        setInterval(function () {
+          var low = lowQ61();
+          document.documentElement.classList.toggle('v65low', low);
+          window.__perf65.shadowOff = low;
+        }, 1000);
+      } catch (e) {}
+    })();
+    installOnce('drawFx65', 'draw', function (orig) {
+      var lastT = 0;
+      window.draw = function () {
+        var now = performance.now();
+        if (lastT) {
+          var dt = now - lastT;
+          if (dt > 0 && dt < 1000) window.__perf65.emaMs = window.__perf65.emaMs * 0.92 + dt * 0.08;
+          window.__perf65.lowFps = window.__perf65.emaMs > 26;
+        }
+        lastT = now;
+        try {
+          if (lowQ61() || window.__perf65.lowFps) {
+            var R = gameR(), H = gameH();
+            if (R && Array.isArray(R.fx) && R.fx.length > 18) {
+              var keep = [], rest = [];
+              R.fx.forEach(function (f) {
+                var near = H && f && typeof f.x === 'number' && typeof f.y === 'number' &&
+                  (f.x - H.x) * (f.x - H.x) + (f.y - H.y) * (f.y - H.y) < 320 * 320;
+                (near ? keep : rest).push(f);
+              });
+              var room = Math.max(0, 18 - keep.length);
+              var kept = keep.concat(rest.slice(rest.length - room));
+              window.__perf65.fxCull += R.fx.length - kept.length;
+              R.fx = kept;
+            }
+            if (R && Array.isArray(R.txt) && R.txt.length > 16) {
+              window.__perf65.txtCull += R.txt.length - 16;
+              R.txt.splice(0, R.txt.length - 16);
+            }
+          }
+        } catch (e) {}
+        return orig.apply(null, arguments);
+      };
+    });
+    installOnce('botFar65', 'drawAiBot', function (orig) {
+      window.drawAiBot = function (ctx, bot) {
+        try {
+          if (bot && lowQ61()) {
+            var H = gameH();
+            if (H) {
+              var dx = bot.x - H.x, dy = bot.y - H.y, d2 = dx * dx + dy * dy;
+              if (d2 > 1400 * 1400) { window.__perf65.botOffSkip++; return; }
+              if (d2 > 450 * 450 && (window.__perf61.frame % 2 !== 0)) { window.__perf65.botFarSkip++; return; }
+            }
+          }
+        } catch (e) {}
+        return orig.apply(null, arguments);
+      };
+    });
     installOnce('stashModal', 'stashModal', function (orig) {
       window.stashModal = function (tab) {
         var r = orig.apply(null, arguments);
