@@ -4221,7 +4221,7 @@ function botExecuteAttack(bot, targetObj) {
         let aoff44 = (typeof bot.off === 'number') ? bot.off : 0;
         const af44 = 1 + ((Math.max(-3, Math.min(3, aoff44)) + 3) / 6) * 0.3;
         const K44 = bossKind44 === 'wb16' ? 0.10 : bossKind44 === 'guild' ? 0.07 : 0.015;
-        const mul44 = bossKind44 === 'wb16' ? WB16_TAKEN_MUL : bossKind44 === 'guild' ? 0.2 : 0.004;
+        const mul44 = bossKind44 === 'wb16' ? WB16_TAKEN_MUL : bossKind44 === 'guild' ? 0.6 : 0.04; // v66
         const interval44 = bot.type === 'melee' ? 0.45 : 0.75;
         bossDesired44 = pkg44.castDps * K44 * af44 * interval44;
         const pre44 = bossDesired44 / mul44;
@@ -5194,10 +5194,11 @@ try {
     return r;
   };
 } catch (e) {}
-const GOLD_TAKEN_MUL44 = 0.004;
-const GUILD_TAKEN_MUL44 = 0.2;
+const GOLD_TAKEN_MUL44 = 0.04; // v66 Thanh: hit ~0.1% -> chunk ro
+const GUILD_TAKEN_MUL44 = 0.6; // v66
 function boss44TakenMul(ent) {
   if (!ent) return 1;
+  if (ent.isWb16) return 1; // v66: wb16 co wrap rieng 0.12, khong nhan doi
   if (ent.guildBoss) return GUILD_TAKEN_MUL44;
   if (ent.goldBoss) return GOLD_TAKEN_MUL44;
   try { if (typeof R !== 'undefined' && R && R.goldBoss && ent === R.goldBoss) return GOLD_TAKEN_MUL44; } catch (e) {}
@@ -5222,7 +5223,7 @@ function boss44Wrap(fnName) {
         // no crit/t90/execute path can chunk the bar.
         const maxHp47 = target.max || target.maxHp || before;
         let final47 = dealt * mul;
-        const cap47 = maxHp47 * 0.002 /* v54: 0.5%->0.2%/hit */;
+        const cap47 = maxHp47 * 0.01 /* v66: tran 1%/hit, danh vao mau ro */;
         if (final47 > cap47) final47 = cap47;
         if (final47 < before) { target.hp = before - final47; if (target.hp > 0) target.dead = false; }
       }

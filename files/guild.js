@@ -633,9 +633,10 @@
     var S = gameS(), R = gameR();
     if (!S || !S.guild) return 'Chưa vào bang nào.';
     if (!R) return 'Chưa vào game.';
-    if (GB.ent) return 'Boss Bang đang xuất hiện!';
-    if (bossDoneThisWeek()) return 'Đã hạ Boss Bang tuần này.';
-    if (R.town) return 'Hãy ra bãi ngoài thành để triệu hồi.';
+    if (GB.ent && (GB.ent.dead || GB.ent.hp <= 0)) { GB.ent = null; GB.partyIds = []; }
+    if (GB.ent) return 'Boss Bang đang xuất hiện — ra bãi đánh ngay!';
+    if (bossDoneThisWeek()) return 'Đã hạ Boss Bang tuần này — thứ Hai tuần sau triệu hồi tiếp.';
+    if (R.town) return 'Đang ở trong thành — ra bãi luyện công ngoài thành rồi bấm Triệu Hồi.';
     if (inInstance()) return 'Đang ở phó bản / tháp / đấu trường.';
     if (S.optHideWildBots) return 'Đang bật ẩn bot — tắt ẩn bot mới gọi được.';
     if (!guildMates().length) return 'Bang chưa có thành viên bot.';
@@ -661,7 +662,7 @@
        ha con ~0,45-0,6 -> TTK ~2,5-3,5 phut. Giap/khang giu nguyen. */
     try {
       var pkg58 = gameFn('botHeroPackage') ? gameFn('botHeroPackage')() : null;
-      if (pkg58 && pkg58.castDps > 0) ent.hp = ent.max = Math.min(1600000000, Math.round(pkg58.castDps * 90));
+      if (pkg58 && pkg58.castDps > 0) ent.hp = ent.max = Math.min(1600000000, Math.round(pkg58.castDps * 120)); /* v66 */
     } catch (e) {}
     ent.dmg = Math.floor((ent.dmg || 10) * GB_DMG_MUL);
     /* v44 giap/khang (Thanh: raise armour/resists, not HP): bots now
@@ -1011,7 +1012,7 @@
   function botLC(e) {
     var base = heroLC();
     if (!base) return 0;
-    var af = 1 + (((e.off || 0) + 3) / 6) * 0.3;   // v32 band x1.00..x1.30
+    var af = 1 + ((Math.max(-3, Math.min(3, e.off || 0)) + 3) / 6) * 0.3; /* v66: clamp band x1.00..x1.30 */
     /* Part 5: hero LC includes his Đằng Long bậc %; anchor excludes it,
        bot adds its own bậc — display follows the same rule. */
     try {
@@ -1021,6 +1022,7 @@
   }
   function fmtLC(n) {
     if (!n) return '—';
+    if (n >= 1000000000) return (n / 1000000000).toFixed(2).replace('.', ',') + 'tỷ';
     if (n >= 1000000) return (n / 1000000).toFixed(2).replace('.', ',') + 'tr';
     if (n >= 1000) return Math.round(n / 1000) + 'k';
     return '' + Math.round(n);
@@ -3416,7 +3418,7 @@
               : '<span class="ghPill" style="color:#94a3b8;border-color:#334155">Đối thủ</span>') + '</div>' +
       '<div class="info">' + campPill(campKey) + ' Bang Chủ: <b style="color:#fff">' + esc(masterName || '?') + '</b>' +
       ' · <b style="color:#7dd3fc">' + count + '/' + GUILD_CAP + '</b> · Online <b style="color:#4ade80">' + online + '</b>' +
-      ' · LC <b style="color:#fbbf24">' + fmtLC(totalLC) + '</b></div>' +
+      ' · Tổng LC cả bang <b style="color:#fbbf24">' + fmtLC(totalLC) + '</b></div>' +
       '<button class="ghBtn sm" style="width:100%;margin-top:4px" data-act="' + act + '"' +
       (gid !== null && gid !== undefined ? ' data-gid="' + gid + '"' : '') + '>🔍 Xem thành viên</button></div>';
   }
@@ -3485,7 +3487,7 @@
         '<b style="color:#ffd24a;font-size:13.5px">👑 Boss Bang Hội</b>' +
         '<span class="ghDim" style="font-size:11.5px">Tuần này: <b style="color:#ffd24a">' +
         (GB.ent ? 'Boss đang xuất hiện!' : (bossDoneThisWeek() ? 'Đã hạ' : 'Chưa hạ')) + '</b> · Cùng đánh: ' + Math.min(mates.length, PARTY_MAX) + '</span>' +
-        '<button class="ghBtn sm on" data-act="summon"' + (reason ? ' disabled' : '') + '>Triệu Hồi Boss Bang</button></div>' +
+        '<button class="ghBtn sm on" data-act="summon">Triệu Hồi Boss Bang</button></div>' +
         (reason ? '<div class="ghNote">' + esc(reason) + '</div>' : '') + '</div>';
       h += '<div style="display:flex;gap:6px">' +
         (G.own
@@ -3686,7 +3688,7 @@
       '<span style="margin-left:6px">' + campPill(campForGuild(rivalGid), true) + '</span> ' + warPill + '</div>' +
       '<div class="ghDim" style="font-size:11.5px">Bang Chủ: <b style="color:#fff">' + esc(lead ? lead.name : '?') + '</b>' +
       ' · Quân số <b style="color:#7dd3fc">' + ms.length + '/' + GUILD_CAP + '</b> · Online: <b style="color:#4ade80">' + guildOnlineCount(ms) + '</b>' +
-      ' · Tổng lực chiến: <b style="color:#fbbf24">' + fmtLC(guildTotalLC(ms, false)) + '</b></div></div>' +
+      ' · Tổng LC cả bang: <b style="color:#fbbf24">' + fmtLC(guildTotalLC(ms, false)) + '</b></div></div>' +
       actBar + filtersHtml() + r.html;
     return h;
   }
@@ -3871,7 +3873,7 @@
       renderPanel(true);
     } else if (act === 'summon') {
       var err3 = summonBoss();
-      if (err3) { panelMsg(err3); renderPanel(true); }
+      if (err3) { panelMsg(err3); toast('⚠️ ' + err3); renderPanel(true); }
       else closePanel();
     }
   }

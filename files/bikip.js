@@ -443,3 +443,94 @@
     }
   }, true);
 })();
+
+/* ===== v66 KTC SACH x100 (Thanh 2026-12-13 20:00: "Minh mua ttk
+   voi vlmt khong duoc du con knb" + "chinh mua moi lan 100 cuon
+   cho le") — Tay Tuy Kinh / Vo Lam Mat Tich la hang goc KTC, mua
+   tung cuon mot, khong co nut x10/x100; mua x1 qua dispatch goc
+   co the hong am tham (hanh trang day / stack). Ban nay tu xu ly
+   mua sach goc: nut Mua = 1 cuon, them nut x100 canh ben, mua
+   100 cuon 1 bam, kiem tra KNB tong + cho trong, bao ro ly do
+   neu khong mua duoc. Bi Kip 90/150 them x100 cung cach. */
+(function () {
+  'use strict';
+  var BOOK100 = {
+    ttk:  { price: 100,  name: 'Tẩy Tủy Kinh',    ic: 'img/ep/dtbk.png' },
+    vlmt: { price: 100,  name: 'Võ Lâm Mật Tịch', ic: 'img/ep/mt90.png' },
+    mt90: { price: 1000, name: 'Bí Kíp 90',  kind: 'bk90' },
+    mt150:{ price: 2000, name: 'Bí Kíp 150', kind: 'bk150' }
+  };
+  function toast66(m) { if (typeof toast === 'function') toast(m); }
+  function creditBook(key, n) {
+    var b = BOOK100[key];
+    if (b.kind) { /* Bi Kip: nguyen lieu misc nhu goc */
+      try {
+        if (typeof matAdd === 'function') { matAdd('misc', b.kind, n); return true; }
+      } catch (e) {}
+      S.mats = S.mats || {}; S.mats.misc = S.mats.misc || {};
+      S.mats.misc[b.kind] = (S.mats.misc[b.kind] | 0) + n;
+      return true;
+    }
+    /* ttk/vlmt: stack trong hanh trang {ktc:{k,c}} nhu goc */
+    S.inv = S.inv || [];
+    for (var i = 0; i < S.inv.length; i++) {
+      var it = S.inv[i];
+      if (it && it.ktc && it.ktc.k === key) {
+        it.ktc.c = (it.ktc.c | 0) + n;
+        it.n = b.name + ' ×' + it.ktc.c;
+        return true;
+      }
+    }
+    if (S.inv.length >= 60) return false;
+    S.inv.push({ uid: (S.uid = (S.uid | 0) + 1), n: b.name + ' ×' + n, d: 99, k: 0,
+      lvl: 1, s: -1, r: 0, ic: b.ic, price: 0, base: [], req: [], mag: [], ext: [],
+      ktc: { k: key, c: n } });
+    return true;
+  }
+  function buyBook(key, n) {
+    if (typeof S === 'undefined' || !S) return;
+    var b = BOOK100[key], cost = b.price * n;
+    if ((S.knb | 0) < cost) {
+      toast66('⚠️ Không đủ KNB: cần ' + cost.toLocaleString('vi-VN') + ', đang có ' + (S.knb | 0).toLocaleString('vi-VN'));
+      return;
+    }
+    if (!creditBook(key, n)) { toast66('⚠️ Hành trang đầy — dọn bớt đồ rồi mua tiếp'); return; }
+    S.knb = (S.knb | 0) - cost;
+    toast66('📖 Đã mua ' + n + ' cuốn ' + b.name + ' (−' + cost.toLocaleString('vi-VN') + ' KNB)');
+    try { if (typeof save === 'function') save(); } catch (e) {}
+    try { if (typeof ktcModal === 'function') ktcModal(); } catch (e) {}
+  }
+  /* chan click Mua/x100 sach goc o capture, tu xu ly (dispatch goc
+     hong am tham voi Thanh du con KNB) */
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    for (var key in BOOK100) {
+      var b100 = t.closest('[data-ktc100book="' + key + '"]');
+      var b1 = b100 ? null : t.closest('[data-ktc="' + key + '"]');
+      var btn = b100 || b1;
+      if (!btn) continue;
+      e.preventDefault(); e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      buyBook(key, b100 ? 100 : 1);
+      return;
+    }
+  }, true);
+  /* chen nut x100 canh nut Mua trong the sach KTC */
+  setInterval(function () {
+    try {
+      for (var key in BOOK100) {
+        var buy = document.querySelector('[data-ktc="' + key + '"]');
+        if (!buy || buy.disabled) continue;
+        if (document.querySelector('[data-ktc100book="' + key + '"]')) continue;
+        var btn = document.createElement('button');
+        btn.className = buy.className;
+        btn.setAttribute('data-ktc100book', key);
+        btn.textContent = '×100';
+        btn.title = 'Mua 100 cuốn';
+        buy.parentNode.insertBefore(btn, buy.nextSibling);
+      }
+    } catch (e) {}
+  }, 700);
+  window.__bk100 = { buy: buyBook };
+})();
