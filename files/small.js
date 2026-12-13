@@ -1117,7 +1117,12 @@
       if (typeof R === 'undefined' || !R) return;
       var cd = castDps();
       if (!(cd > 0)) return;
-      var goldCap = Math.round(cd * 45);
+      /* v64 (Thanh 13/12 12:59: Gold Boss Ba Lang 2,7B): castDps
+         cua Thanh da phinh theo luc tay 25M+ nen x45 ra 2,7B, sat
+         thuong thuc len boss (giap/khang + tran 0,2%/hit) khong
+         tang tuyen tinh theo. Them TRAN CUNG 100M nhu wb16 (85M),
+         governor 1s ha boss dang song tai cho giu % mau. */
+      var goldCap = Math.min(100000000, Math.round(cd * 45));
       if (Array.isArray(R.enemies)) {
         for (var i = 0; i < R.enemies.length; i++) {
           var e = R.enemies[i];
@@ -1148,5 +1153,5 @@
     } catch (e) {}
   }
   setInterval(tick, 1000);
-  window.__boss58 = { tick: tick, caps: { wb16: 5, wb16Ceil: 85000000, gold: 45, guild: 90, guildCeil: 1600000000, vip: 300, thaithu: 90 } };
+  window.__boss58 = { tick: tick, caps: { wb16: 5, wb16Ceil: 85000000, gold: 45, goldCeil: 100000000, guild: 90, guildCeil: 1600000000, vip: 300, thaithu: 90 } };
 })();

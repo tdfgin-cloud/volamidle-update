@@ -93,7 +93,11 @@
     { key:'set_ch_ngoai', kind:null, price:50000, name:'Bộ Bạch Kim Chiến Hồn (ngoại công)', ic:'img/i/g2618.png', setFam:'Chiến Hồn', setIdx:0, d:'Nguyên bộ 10 món Bạch Kim Vũ Hồn — Đao ngoại công' },
     /* v62 (Thanh 13/12 11:21): ngoc an vao tang chuyen sinh / cap */
     { key:'ngoc_cs', kind:'ngoc_cs', price:20000, name:'Ngọc Chuyển Sinh', ic:'img/ep/mys.png', gem:'reborn', d:'Bấm Dùng: tăng ngay 10 chuyển sinh' },
-    { key:'ngoc_cap', kind:'ngoc_cap', price:10000, name:'Ngọc Tăng Cấp', ic:'img/ep/dnh.png', gem:'level', d:'Bấm Dùng: lên ngay cấp 180' }
+    { key:'ngoc_cap', kind:'ngoc_cap', price:10000, name:'Ngọc Tăng Cấp', ic:'img/ep/dnh.png', gem:'level', d:'Bấm Dùng: lên ngay cấp 180' },
+    /* v64 (Thanh 13/12 12:57): diem nang cap dong hanh ban trong KTC */
+    { key:'petpts100', kind:null, price:2000, name:'Điểm Bồi Dưỡng ×100', ic:'img/ep/box2.png', petPts:100, d:'Cộng ngay 100 điểm bồi dưỡng đồng hành' },
+    { key:'petpts500', kind:null, price:9000, name:'Điểm Bồi Dưỡng ×500', ic:'img/ep/box2.png', petPts:500, d:'Cộng ngay 500 điểm bồi dưỡng đồng hành' },
+    { key:'petpts1000', kind:null, price:16000, name:'Điểm Bồi Dưỡng ×1000', ic:'img/ep/box3.png', petPts:1000, d:'Cộng ngay 1000 điểm bồi dưỡng đồng hành' }
   ];
   var ICON = 'img/ep/mt90.png'; /* game dùng chung icon này cho Bí Kíp 90 lẫn 150 */
 
@@ -367,6 +371,13 @@
         } catch (e) {}
       });
       if (typeof toast === 'function') toast('⚜ Đã nhận ' + made + ' món Bạch Kim bộ ' + plan.setName);
+    } else if (x.petPts) {
+      var pet = null;
+      try { pet = (typeof getCurPetData === 'function') ? getCurPetData() : (S.rw && S.rw.pet); } catch (e) {}
+      if (!pet) { if (typeof toast === 'function') toast('⚠️ Chưa có đồng hành, nhận đồng hành trước đã'); return; }
+      S.knb = (S.knb | 0) - cost;
+      pet.points = (pet.points | 0) + x.petPts * n;
+      if (typeof toast === 'function') toast('⭐ +' + (x.petPts * n) + ' điểm bồi dưỡng đồng hành (đang có ' + pet.points + ')');
     } else if (x.pack) {
       S.knb = (S.knb | 0) - cost;
       var tiers = [120, 130, 140, 150, 160, 170, 180];
