@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: tối ưu lag — cắt hiệu ứng chiêu của bot khi FPS thấp (hiệu ứng nhân vật chính giữ nguyên), tắt bóng đổ ở cấu hình thấp, bot ở xa/ngoài màn hình vẽ thưa lại.",
+ "changelog": "Bản mới: Boss Bang triệu hồi rõ lý do, ra bãi mới gọi được; lực chiến bot hơn mình tối đa khoảng 30%, tổng lực chiến cả bang ghi rõ; boss ăn đòn rõ hơn khoảng 0,5–1% mỗi chiêu; KTC mua Tẩy Tủy Kinh/Võ Lâm Mật Tịch/Bí Kíp ×100 chỉ một bấm.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-13",
- "version": "1.4.154"
+ "version": "1.4.155"
 }
