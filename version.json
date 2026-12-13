@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: 1 bấm mặc full bộ, 1 bấm gỡ full bộ — bấm vào món đồ bộ trong túi chọn Mặc full bộ, bấm món đang mặc chọn Gỡ full bộ. Đầu tư +16, Văn Cương, Bậc tự chuyển theo như cũ.",
+ "changelog": "Bản mới: tối ưu lag đợt 5 ở cấu hình thấp — HUD nhẹ hơn, bot ở xa vẽ thưa lại, hiệu ứng/số sát thương có trần, tắt vòng hào quang/mưa ở cấu hình thấp. Thế giới vẫn đông như cũ.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-13",
- "version": "1.4.149"
+ "version": "1.4.150"
 }
