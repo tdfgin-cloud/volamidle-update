@@ -829,6 +829,25 @@
     installOnce('drawCaps61', 'draw', function (orig) {
       window.draw = function () {
         window.__perf61.frame++;
+        /* v61 urgent (Thanh 10:58: Gold Boss 340.96M/66.67M 100%,
+           "danh khong vao mau"): tran mau ha max nhung hp hien tai
+           khong ha theo -> hp >> max, danh mai khong tut thanh.
+           Ep hp <= max moi frame cho MOI boss (giu % neu <=100%). */
+        try {
+          var RB = gameR();
+          if (RB) {
+            var fixBoss = function (e) {
+              if (!e || typeof e.hp !== 'number') return;
+              var mx = e.maxHp || e.max;
+              if (mx > 0 && e.hp > mx) { e.hp = mx; window.__perf61.bossClamp = (window.__perf61.bossClamp || 0) + 1; }
+            };
+            if (RB.goldBoss) fixBoss(RB.goldBoss);
+            (RB.enemies || []).forEach(function (e) {
+              if (e && (e.goldBoss || e.isWb16 || e.guildBoss || e.kind === 'boss' || e.cls === 'boss')) fixBoss(e);
+            });
+            if (RB.wb16) fixBoss(RB.wb16);
+          }
+        } catch (e) {}
         try {
           if (lowQ61()) {
             var R = gameR();
