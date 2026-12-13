@@ -2305,11 +2305,212 @@
     toast('⚠️ ' + guildName(gid2) + ' sắp tới báo thù!');
     updateRvPill();
   }
+  /* ---------------- hero auto-retaliation (v63 / payload 1.4.152) ----------------
+     Thanh (2026-12-13): "chỉnh có ai bật đồ sát giết mình là mình quay
+     lại đánh chứ không bỏ chạy" — when a bot in Đồ Sát (hostile +
+     pkMode, target = hero) attacks the hero in the field, the hero
+     turns and fights back through the engine's own PK path (the same
+     S.pkMode + R.pkTarget lock the 1v1 duel uses: chase + main skill
+     by gear), instead of fleeing/ignoring. Rules:
+     - Field only: fieldBlockReason() gates town / Tống Kim / arena /
+       CTC / phó bản / tháp / guild base / boss bang-chiến zone, so
+       those modes keep their own targeting untouched.
+     - Guildmates (same guild key, incl. hero's own guild) and party
+       bots are never retaliated against; the duel bot is left to the
+       duel machinery.
+     - Manual control wins: joystick / tap-to-move / skill buttons /
+       movement keys cancel retaliation at once and hold it off while
+       the input is held (+3 s grace); pressing the PK button cancels
+       and suppresses it for 10 s. A live pkTarget the player picked
+       himself is never stolen.
+     - Chase within reason: engage ≤850 px, drop past 1000 px, past
+       1400 px from the engage point, after 60 s, or after 15 s with
+       no damage dealt or taken (attacker fled / unreachable). When
+       the attacker dies or leaves, the next attacker is taken, else
+       the previous pkMode/pkTarget is restored and auto-farm resumes. */
+  var RT = {
+    bot: null, prevPkMode: 0, prevTarget: null, engageX: 0, engageY: 0,
+    since: 0, lastFightAt: 0, lastBotHp: 0, lastHeroLife: 0,
+    manualUntil: 0, suppressUntil: 0, held: false, keys: {}, cool: {}
+  };
+  function rtManual(ms) {
+    RT.manualUntil = Math.max(RT.manualUntil, Date.now() + (ms || 3000));
+    if (RT.bot) rtEnd('manual');
+  }
+  try {
+    document.addEventListener('pointerdown', function (e) {
+      try {
+        if (e.__vlSynth) return;
+        var t = e.target;
+        if (t && t.closest && t.closest('#pkBtn')) {
+          RT.suppressUntil = Date.now() + 10000;
+          rtManual(3000);
+          return;
+        }
+        if (t && t.closest && t.closest('#arena,#vliJoyPad,#pad')) {
+          RT.held = true;
+          rtManual(3000);
+        }
+      } catch (err) {}
+    }, true);
+    ['pointerup', 'pointercancel'].forEach(function (ev) {
+      document.addEventListener(ev, function (e) {
+        if (e.__vlSynth) return;
+        if (RT.held) { RT.held = false; RT.manualUntil = Math.max(RT.manualUntil, Date.now() + 3000); }
+      }, true);
+    });
+    document.addEventListener('keydown', function (e) {
+      var k = (e.key || '').toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].indexOf(k) < 0) return;
+      RT.keys[k] = 1;
+      rtManual(3000);
+    }, true);
+    document.addEventListener('keyup', function (e) {
+      var k = (e.key || '').toLowerCase();
+      if (RT.keys[k]) { delete RT.keys[k]; RT.manualUntil = Math.max(RT.manualUntil, Date.now() + 3000); }
+    }, true);
+  } catch (e) {}
+  function rtManualActive() {
+    return RT.held || Object.keys(RT.keys).length > 0 || Date.now() < RT.manualUntil;
+  }
+  function rtIsGuildmate(bot) {
+    try {
+      if (bot.hguild) return true;
+      var S = gameS();
+      if (S && S.guild && !S.guild.own && bot.guild !== null &&
+          bot.guild !== undefined && String(bot.guild) === String(S.guild.gid)) return true;
+      var e = entryByIdB(bot.id);
+      if (!e) return false;
+      if (e.hguild) return true;
+      var hk = heroGuildKey();
+      return !!(hk && keyOfEntry(e) === hk);
+    } catch (err) { return false; }
+  }
+  function rtAttackers() {
+    var R = gameR(), H = gameH();
+    if (!R || !H || !Array.isArray(R.aiBotsActive)) return [];
+    var out = [];
+    R.aiBotsActive.forEach(function (b) {
+      if (!b || !(b.hp > 0) || b.removed || b._party || b._duel) return;
+      if (!b.hostile || b.pkMode !== 1) return;
+      if (!b.target || b.target.type !== 'hero') return;
+      if (RT.cool[b.id] && RT.cool[b.id] > Date.now()) return;
+      var d = Math.hypot(b.x - H.x, b.y - H.y);
+      if (d > 850) return;
+      if (rtIsGuildmate(b)) return;
+      out.push({ bot: b, d: d });
+    });
+    out.sort(function (a, b) { return a.d - b.d; });
+    return out.map(function (o) { return o.bot; });
+  }
+  function rtEngage(bot) {
+    var S = gameS(), R = gameR(), H = gameH();
+    if (!S || !R || !H || !bot) return false;
+    if (!RT.bot) {
+      RT.prevPkMode = S.pkMode === 1 ? 1 : 0;
+      RT.prevTarget = (R.pkTarget && R.pkTarget.hp > 0 && R.pkTarget !== bot) ? R.pkTarget : null;
+      RT.engageX = H.x; RT.engageY = H.y;
+      RT.since = Date.now();
+    }
+    RT.bot = bot;
+    RT.lastBotHp = bot.hp;
+    RT.lastHeroLife = R.life;
+    RT.lastFightAt = Date.now();
+    S.pkMode = 1;
+    R.pkTarget = bot;
+    toast('⚔️ Phản đòn: ' + (bot.botName || bot.name || bot.n || ''));
+    return true;
+  }
+  function rtEnd(why) {
+    var S = gameS(), R = gameR();
+    var bot = RT.bot;
+    RT.bot = null;
+    RT.lastEndWhy = why || '';
+    if (!S || !R) return;
+    /* only restore what we still own: if the player/engine has since
+       picked another live target, leave their choice alone */
+    if (!R.pkTarget || R.pkTarget === bot || !(R.pkTarget.hp > 0)) {
+      R.pkTarget = (RT.prevTarget && RT.prevTarget.hp > 0 && !RT.prevTarget.removed)
+        ? RT.prevTarget : null;
+      S.pkMode = RT.prevPkMode;
+      if (!R.pkTarget && RT.prevPkMode !== 1) S.pkMode = 0;
+    }
+    RT.prevTarget = null;
+    RT.prevPkMode = 0;
+  }
+  function rtTick() {
+    var S = gameS(), R = gameR(), H = gameH();
+    if (!S || !R || !H || !inWorld()) { if (RT.bot) rtEnd('gone'); return; }
+    if (typeof DUEL !== 'undefined' && DUEL && DUEL.active) {
+      if (RT.bot) rtEnd('duel');
+      return;
+    }
+    if (fieldBlockReason()) { if (RT.bot) rtEnd('blocked'); return; }
+    if (!(R.life > 0)) { if (RT.bot) rtEnd('heroDead'); return; }
+    if (rtManualActive() || Date.now() < RT.suppressUntil) {
+      if (RT.bot) rtEnd('manual');
+      return;
+    }
+    var now = Date.now();
+    if (RT.bot) {
+      var bot = RT.bot;
+      var stillActive = Array.isArray(R.aiBotsActive) &&
+        R.aiBotsActive.indexOf(bot) >= 0;
+      /* player/engine retargeted to someone else alive: yield */
+      if (R.pkTarget && R.pkTarget !== bot && R.pkTarget.hp > 0) {
+        RT.bot = null; RT.prevTarget = null; RT.prevPkMode = 0;
+        RT.lastEndWhy = 'yield';
+        return;
+      }
+      if (bot.hp < RT.lastBotHp || R.life < RT.lastHeroLife) RT.lastFightAt = now;
+      RT.lastBotHp = bot.hp;
+      RT.lastHeroLife = R.life;
+      var dBot = Math.hypot(bot.x - H.x, bot.y - H.y);
+      var dHome = Math.hypot(H.x - RT.engageX, H.y - RT.engageY);
+      var done = !(bot.hp > 0) || bot.removed || !stillActive ||
+        dBot > 1000 || dHome > 1400 || now - RT.since > 60000 ||
+        now - RT.lastFightAt > 15000 ||
+        ((!bot.hostile || bot.pkMode !== 1) && !bot.fleeing);
+      if (!done) {
+        if (S.pkMode !== 1) S.pkMode = 1;
+        if (R.pkTarget !== bot) R.pkTarget = bot;
+        return;
+      }
+      /* attacker finished: chain to the next one or stand down */
+      if (bot.hp > 0) RT.cool[bot.id] = Date.now() + 15000;
+      var next = rtAttackers().filter(function (b) { return b !== bot; })[0];
+      if (next) { rtEngage(next); return; }
+      rtEnd(!(bot.hp > 0) ? 'kill' : 'gone');
+      return;
+    }
+    /* idle: someone đồ-sát is hitting the hero -> turn and fight */
+    var atk = rtAttackers()[0];
+    if (!atk) return;
+    /* never steal a live target the player picked himself */
+    if (S.pkMode === 1 && R.pkTarget && R.pkTarget.hp > 0 && R.pkTarget !== atk) return;
+    rtEngage(atk);
+  }
+  window.__pbRetaliate = {
+    state: function () {
+      return {
+        active: !!RT.bot,
+        botId: RT.bot ? RT.bot.id : null,
+        botName: RT.bot ? (RT.bot.botName || RT.bot.name || RT.bot.n || '') : null,
+        lastEndWhy: RT.lastEndWhy || '',
+        manual: rtManualActive(),
+        blocked: fieldBlockReason(),
+        inWorld: inWorld(),
+        attackers: rtAttackers().length
+      };
+    },
+    tick: rtTick
+  };
   function pbTick() {
     try { pbInstallKillHooks(); } catch (e) {}
     try { revengeTick(); } catch (e) {}
     try { warTick(); } catch (e) {}
     try { duelTick(); } catch (e) {}
+    try { rtTick(); } catch (e) {}
     try { pbEcology(); } catch (e) {}
   }
   /* ---------------- 1v1 solo invites (v42 / payload 1.4.131) ----------------
