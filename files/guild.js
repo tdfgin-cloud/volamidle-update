@@ -4996,7 +4996,7 @@
         var rc = gameFn('recalc'); if (rc) { try { rc(); } catch (e) {} }
         var rf = gameFn('refresh'); if (rf) { try { rf(); } catch (e) {} }
         saveNow();
-        toast('⚜ Đã chuyển +16, Văn Cương và Bậc sang món mới — món cũ về túi thành món thường.');
+        if (!window.__fullSetBusy) toast('⚜ Đã chuyển +16, Văn Cương và Bậc sang món mới — món cũ về túi thành món thường.');
       } catch (e) {}
       return r;
     };
@@ -5223,4 +5223,179 @@
     try { return { horse: S && S.eq && S.eq.horse ? S.eq.horse.n : null, lv: S && S.eq && S.eq.horse ? horseLvOf(S.eq.horse) : null, done: done }; }
     catch (e) { return null; }
   };
+})();
+
+/* ===== v60 (Thanh 2026-12-13): 1 bấm mặc full bộ / gỡ full bộ =====
+   "Bạn làm 1 bấm là mặc vào full bộ và gỡ full bộ luôn".
+   - Món đồ bộ trong túi: nút "⚜ Mặc full bộ" trong modal chi tiết
+     (cạnh nút Trang bị) — mặc mọi món cùng bộ (set.grp) trong túi,
+     thiếu món nào mặc món đó, nhẫn đủ 2 chiếc, trùng ô lấy món
+     Bạch Kim/đầu tư cao hơn, ô đã mặc đúng bộ thì giữ nguyên.
+     Đi qua equip() đã hook v58 nên đầu tư (+16/Văn Cương/Bậc/plv/
+     khóa) tự chuyển từng món như mặc tay.
+   - Món đồ bộ đang mặc: nút "⚜ Gỡ full bộ" (cạnh nút Tháo) — gỡ
+     mọi món cùng bộ đang mặc về túi, giữ nguyên đầu tư. Túi không
+     đủ ô trống thì chặn hẳn + báo, không gỡ lẻ, không mất món. */
+(function () {
+  'use strict';
+  var SLOT_OF_D60 = { 0: 'weapon', 1: 'weapon', 2: 'armor', 3: 'ring', 4: 'amulet', 5: 'boot', 6: 'belt', 7: 'helm', 8: 'cuff', 9: 'pendant' };
+  function gS() { try { if (typeof S !== 'undefined' && S) return S; } catch (e) {} return window.S || null; }
+  function gFn(n) { try { if (typeof window[n] === 'function') return window[n]; } catch (e) {} try { var v = eval(n); if (typeof v === 'function') return v; } catch (e) {} return null; }
+  function toast60(m) { var t = gFn('toast'); if (t) { try { t(m); } catch (e) {} } }
+  function invMax() { try { if (typeof INV_MAX === 'number') return INV_MAX; } catch (e) {} return window.INV_MAX || 60; }
+  function kindRank(it) { return (it && it.set && it.set.kind === 'platina') ? 2 : ((it && it.plv) ? 1 : 0); }
+  function investScore(it) {
+    if (!it) return 0;
+    var v = (it.enh | 0) + (it.plv | 0) + (it.dlTier | 0);
+    if (Array.isArray(it.vc)) v += it.vc.filter(Boolean).length * 10;
+    if (it.vcs) v += 10;
+    return v;
+  }
+  function wornOfGrp(S, grp) {
+    var out = [];
+    if (!S || !S.eq) return out;
+    Object.keys(S.eq).forEach(function (slot) {
+      if (slot === 'horse' || slot === 'mask') return;
+      var it = S.eq[slot];
+      if (it && it.set && it.set.grp === grp) out.push({ slot: slot, it: it });
+    });
+    return out;
+  }
+  function afterChange() {
+    var rc = gFn('recalc'); if (rc) { try { rc(); } catch (e) {} }
+    var rf = gFn('refresh'); if (rf) { try { rf(); } catch (e) {} }
+    var sv = gFn('save'); if (sv) { try { sv(); } catch (e) {} }
+  }
+  function equipFullSet(anchor) {
+    var S = gS();
+    if (!S || !anchor || !anchor.set || typeof anchor.set.grp !== 'number')
+      return { ok: false, equipped: 0, skipped: 0, worn: 0 };
+    var grp = anchor.set.grp;
+    var worn = wornOfGrp(S, grp);
+    /* ô đã mặc đúng bộ (và không thua bậc Bạch Kim của món trong túi) thì giữ */
+    var bagBySlot = {};
+    (S.inv || []).forEach(function (it) {
+      if (!it || !it.set || it.set.grp !== grp) return;
+      var sk = SLOT_OF_D60[it.d]; if (!sk) return;
+      (bagBySlot[sk] = bagBySlot[sk] || []).push(it);
+    });
+    Object.keys(bagBySlot).forEach(function (sk) {
+      bagBySlot[sk].sort(function (a, b) {
+        return (kindRank(b) - kindRank(a)) || (investScore(b) - investScore(a));
+      });
+    });
+    var wornBySlot = {};
+    worn.forEach(function (w) {
+      var sk = SLOT_OF_D60[w.it.d]; if (!sk) return;
+      (wornBySlot[sk] = wornBySlot[sk] || []).push(w.it);
+    });
+    var queue = [];
+    Object.keys(bagBySlot).forEach(function (sk) {
+      var want = (sk === 'ring') ? 2 : 1;
+      var have = (wornBySlot[sk] || []).slice();
+      bagBySlot[sk].forEach(function (cand) {
+        if (want <= 0) return;
+        /* còn ô trống cho loại này, hoặc món đang mặc thua bậc Bạch Kim */
+        var idx = -1;
+        for (var i = 0; i < have.length; i++)
+          if (kindRank(have[i]) < kindRank(cand)) { idx = i; break; }
+        if (have.length < want) { queue.push(cand); have.push(cand); }
+        else if (idx >= 0) { queue.push(cand); have[idx] = cand; }
+      });
+    });
+    /* nhẫn mặc sau cùng để hook v58 xếp đúng 2 ô nhẫn */
+    queue.sort(function (a, b) { return (a.d === 3 ? 1 : 0) - (b.d === 3 ? 1 : 0); });
+    var reqOkFn = gFn('reqOk');
+    var equipped = 0, skipped = 0;
+    window.__fullSetBusy = 1;
+    try {
+      queue.forEach(function (it) {
+        if (reqOkFn) { try { if (!reqOkFn(it)) { skipped++; return; } } catch (e) {} }
+        try { window.equip(it, true); } catch (e) {}
+        var nowWorn = Object.keys(S.eq || {}).some(function (k) { return S.eq[k] === it; });
+        if (nowWorn) equipped++; else skipped++;
+      });
+    } finally { delete window.__fullSetBusy; }
+    var wornNow = wornOfGrp(S, grp).length;
+    var cm = gFn('closeModal'); if (cm) { try { cm(); } catch (e) {} }
+    afterChange();
+    if (equipped > 0 && wornNow >= 10)
+      toast60('⚜ Đã mặc full bộ 10/10 món.');
+    else if (equipped > 0)
+      toast60('⚜ Đã mặc ' + equipped + ' món của bộ — đang mặc ' + wornNow + '/10.' +
+        (skipped ? ' ' + skipped + ' món chưa mặc được.' : ''));
+    else if (wornNow >= 10)
+      toast60('⚜ Đang mặc full bộ 10/10 món rồi.');
+    else
+      toast60('⚜ Chưa mặc được món nào của bộ này.' +
+        (skipped ? ' ' + skipped + ' món chưa đủ điều kiện.' : ''));
+    return { ok: equipped > 0, equipped: equipped, skipped: skipped, worn: wornNow, grp: grp };
+  }
+  function unequipFullSet(anchor) {
+    var S = gS();
+    if (!S || !anchor || !anchor.set || typeof anchor.set.grp !== 'number')
+      return { ok: false, removed: 0 };
+    var grp = anchor.set.grp;
+    var worn = wornOfGrp(S, grp);
+    if (!worn.length) { toast60('⚜ Không có món nào của bộ này đang mặc.'); return { ok: false, removed: 0, grp: grp }; }
+    var free = invMax() - (S.inv || []).length;
+    if (free < worn.length) {
+      toast60('Túi không đủ chỗ: cần ' + worn.length + ' ô trống, túi còn ' +
+        Math.max(0, free) + ' ô — chưa gỡ món nào.');
+      return { ok: false, removed: 0, need: worn.length, free: free, grp: grp };
+    }
+    worn.forEach(function (w) {
+      delete S.eq[w.slot];
+      S.inv.unshift(w.it);
+    });
+    try { if (typeof invDirty !== 'undefined') invDirty = true; } catch (e) {}
+    var cm = gFn('closeModal'); if (cm) { try { cm(); } catch (e) {} }
+    afterChange();
+    toast60('⚜ Đã gỡ full bộ ' + worn.length + ' món về túi.');
+    return { ok: true, removed: worn.length, grp: grp };
+  }
+  function injectBtn(it, slot, viewMode) {
+    try {
+      var S = gS(); if (!S || !it || !it.set || typeof it.set.grp !== 'number') return;
+      if (viewMode === 'worn') return;
+      var row = document.querySelector('#mBody .btnrow');
+      if (!row || row.querySelector('[data-fullset]')) return;
+      var worn = !!(slot && S.eq && S.eq[slot] === it);
+      var inBag = !slot && Array.isArray(S.inv) && S.inv.indexOf(it) >= 0;
+      if (!worn && !inBag) return;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn sm detail-count-btn';
+      btn.setAttribute('data-fullset', worn ? 'unequip' : 'equip');
+      btn.style.cssText = 'border-color:#f5c542;color:#ffd76a;font-weight:700;';
+      if (worn) {
+        var n = wornOfGrp(S, it.set.grp).length;
+        btn.textContent = '⚜ Gỡ full bộ (' + n + ')';
+        btn.onclick = function () { unequipFullSet(it); };
+      } else {
+        var bagN = (S.inv || []).filter(function (x) { return x && x.set && x.set.grp === it.set.grp; }).length;
+        var wornN = wornOfGrp(S, it.set.grp).length;
+        btn.textContent = '⚜ Mặc full bộ (' + Math.min(10, bagN + wornN) + '/10)';
+        btn.onclick = function () { equipFullSet(it); };
+      }
+      /* ngay sau nut Trang bi/Thao de thay lien, khong phai tim cuoi hang */
+      if (row.firstChild && row.firstChild.nextSibling) row.insertBefore(btn, row.firstChild.nextSibling);
+      else row.appendChild(btn);
+    } catch (e) {}
+  }
+  var hooked = false;
+  function install() {
+    if (hooked) return;
+    var orig = gFn('itemModal');
+    if (!orig) return;
+    hooked = true;
+    window.itemModal = function (it, slot, viewMode) {
+      var r = orig.apply(null, arguments);
+      injectBtn(it, slot, viewMode);
+      return r;
+    };
+  }
+  var iv = setInterval(function () { install(); if (hooked) clearInterval(iv); }, 500);
+  setTimeout(function () { clearInterval(iv); }, 120000);
+  window.__fullSet = { equipFullSet: equipFullSet, unequipFullSet: unequipFullSet, wornOfGrp: wornOfGrp };
 })();
