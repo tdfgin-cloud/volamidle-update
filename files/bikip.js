@@ -90,7 +90,10 @@
     { key:'set_ts_noi', kind:null, price:50000, name:'Bộ Bạch Kim Tinh Sương (nội công)', ic:'img/i/0_10.png', setFam:'Tinh Sương', setIdx:0, d:'Nguyên bộ 10 món Bạch Kim đúng phái — nội công' },
     { key:'set_ts_ngoai', kind:null, price:50000, name:'Bộ Bạch Kim Tinh Sương (ngoại công)', ic:'img/i/0_10.png', setFam:'Tinh Sương', setIdx:1, d:'Nguyên bộ 10 món Bạch Kim đúng phái — ngoại công' },
     { key:'set_tr_noi', kind:null, price:50000, name:'Bộ Bạch Kim Trung Hồn (nội công)', ic:'img/i/g2618.png', setFam:'Trung Hồn', setIdx:0, d:'Nguyên bộ 10 món Bạch Kim Vũ Hồn — Thuẫn nội công' },
-    { key:'set_ch_ngoai', kind:null, price:50000, name:'Bộ Bạch Kim Chiến Hồn (ngoại công)', ic:'img/i/g2618.png', setFam:'Chiến Hồn', setIdx:0, d:'Nguyên bộ 10 món Bạch Kim Vũ Hồn — Đao ngoại công' }
+    { key:'set_ch_ngoai', kind:null, price:50000, name:'Bộ Bạch Kim Chiến Hồn (ngoại công)', ic:'img/i/g2618.png', setFam:'Chiến Hồn', setIdx:0, d:'Nguyên bộ 10 món Bạch Kim Vũ Hồn — Đao ngoại công' },
+    /* v62 (Thanh 13/12 11:21): ngoc an vao tang chuyen sinh / cap */
+    { key:'ngoc_cs', kind:'ngoc_cs', price:20000, name:'Ngọc Chuyển Sinh', ic:'img/ep/mys.png', gem:'reborn', d:'Bấm Dùng: tăng ngay 10 chuyển sinh' },
+    { key:'ngoc_cap', kind:'ngoc_cap', price:10000, name:'Ngọc Tăng Cấp', ic:'img/ep/dnh.png', gem:'level', d:'Bấm Dùng: lên ngay cấp 180' }
   ];
   var ICON = 'img/ep/mt90.png'; /* game dùng chung icon này cho Bí Kíp 90 lẫn 150 */
 
@@ -380,6 +383,33 @@
     try { if (typeof save === 'function') save(); } catch (e) {}
     try { if (typeof ktcModal === 'function') ktcModal(); } catch (e) {}
   }
+  /* v62: Ngoc Chuyen Sinh (+10 CS) / Ngoc Tang Cap (len 180) */
+  function useGem(x) {
+    if (typeof S === 'undefined' || !S || have(x.kind) <= 0) return;
+    if (x.gem === 'level') {
+      if ((S.lvl | 0) >= 180) { if (typeof toast === 'function') toast('⚠️ Đã cấp 180 rồi, không cần dùng thêm'); return; }
+      addKind(x.kind, -1);
+      try {
+        var need = 0;
+        for (var l = S.lvl | 0; l < 180; l++) need += (typeof expFor === 'function' ? expFor(l) : 0);
+        need -= (S.xp || S.exp || 0);
+        if (typeof gainXp === 'function' && need > 0) gainXp(need);
+        if ((S.lvl | 0) < 180) { S.lvl = 180; }
+      } catch (e) { S.lvl = 180; }
+      if (typeof toast === 'function') toast('💎 Ngọc Tăng Cấp: lên cấp 180!');
+    } else {
+      addKind(x.kind, -1);
+      try {
+        S.rw = S.rw || {}; S.rw.stat = S.rw.stat || {};
+        S.rw.stat.reborn = (S.rw.stat.reborn | 0) + 10;
+        if (typeof S.reborn === 'number') S.reborn += 10;
+      } catch (e) {}
+      if (typeof toast === 'function') toast('💎 Ngọc Chuyển Sinh: +10 chuyển sinh!');
+    }
+    try { if (typeof recalc === 'function') recalc(); } catch (e) {}
+    try { if (typeof save === 'function') save(); } catch (e) {}
+    try { if (typeof ktcModal === 'function') ktcModal(); } catch (e) {}
+  }
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
@@ -391,7 +421,11 @@
       if (!btn || btn.disabled) continue;
       e.preventDefault(); e.stopPropagation();
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-      if (use) { if (typeof toast === 'function') toast(x.name + ': đang có ' + have(x.kind)); return; }
+      if (use) {
+        if (x.gem) { useGem(x); return; }
+        if (typeof toast === 'function') toast(x.name + ': đang có ' + have(x.kind));
+        return;
+      }
       var n = btn.hasAttribute('data-ktc100') ? 100 : btn.hasAttribute('data-ktc10') ? 10 : 1;
       buyExtra(x, n);
       return;
