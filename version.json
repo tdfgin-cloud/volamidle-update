@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: tối ưu lag đợt 5 ở cấu hình thấp — HUD nhẹ hơn, bot ở xa vẽ thưa lại, hiệu ứng/số sát thương có trần, tắt vòng hào quang/mưa ở cấu hình thấp. Thế giới vẫn đông như cũ.",
+ "changelog": "Bản mới: Tống Kim bỏ khung vuông, nút Chiến báo/Ra tiền tuyến nâng lên trên. KTC thêm Ngọc Chuyển Sinh (+10 chuyển sinh) và Ngọc Tăng Cấp (lên 180).",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-13",
- "version": "1.4.150"
+ "version": "1.4.151"
 }
