@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: Tống Kim bỏ khung vuông, nút Chiến báo/Ra tiền tuyến nâng lên trên. KTC thêm Ngọc Chuyển Sinh (+10 chuyển sinh) và Ngọc Tăng Cấp (lên 180).",
+ "changelog": "Bản mới: ai bật Đồ Sát đánh mình thì nhân vật tự quay lại phản đòn, không bỏ chạy nữa.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-13",
- "version": "1.4.151"
+ "version": "1.4.152"
 }
