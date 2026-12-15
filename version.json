@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: phím chiến thuật tổ đội bên trái đã đưa vào bảng chung ☰, màn chơi gọn lại.",
+ "changelog": "Bản mới: PC hành trang vừa một màn không cuộn, bảng nút bên phải dạng lưới có nút mở ra/mở vô, DoanhDoanh thêm ngân lượng.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-15",
- "version": "1.4.158"
+ "version": "1.4.159"
 }
