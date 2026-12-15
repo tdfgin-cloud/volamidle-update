@@ -1,11 +1,11 @@
 {
- "changelog": "Bản mới: chiến thuật tổ đội Chủ Công/Tập Trung/Hộ Vệ + Tập Hợp + preset, Tống Kim tự giảm bot theo FPS đỡ lag, nút giảm/ẩn hiệu ứng chiêu bot.",
+ "changelog": "Bản mới: phím chiến thuật tổ đội bên trái đã đưa vào bảng chung ☰, màn chơi gọn lại.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
   "minApkVersion": "1.0.6"
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
- "releaseDate": "2026-12-14",
- "version": "1.4.157"
+ "releaseDate": "2026-12-15",
+ "version": "1.4.158"
 }
