@@ -223,3 +223,68 @@
   V.setTactic = function (t) { st.tactic = t; saveSt(); if (V.paintUI) V.paintUI(); };
   V.setFx = function (f) { st.fx = f; saveSt(); if (V.paintUI) V.paintUI(); };
 })();
+
+/* ---- PC (localhost): hanh trang vua mot man khong cuon + bang nut phai
+ * dang luoi co nut mo ra/mo vo. Dien thoai (khong phai localhost) khong doi. */
+(function () {
+  try {
+    if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+    var css = document.createElement('style');
+    css.id = 'pcUiFix';
+    css.textContent = [
+      '#t-inv{overflow:hidden!important}',
+      'body.u20[data-u2t="inv"] #panel{width:478px!important;max-height:calc(100vh - 10px)!important}',
+      '#u2bagw .u2bag .invgrid,#t-inv .u2bag .invgrid{grid-template-columns:repeat(10,40px)!important}',
+      '#u2bagw .u2bag .it,#t-inv .u2bag .it{width:40px!important;height:40px!important}',
+      '#u2bagw{width:478px!important;max-height:calc(100vh - 10px)!important;overflow:hidden!important}',
+      '#u20r{display:grid!important;grid-template-columns:repeat(3,40px);justify-items:center;align-content:start;border-radius:14px!important}',
+      '#u20r.pcClosed{display:none!important}',
+      '#pcU20Toggle{position:fixed;top:4px;z-index:16;width:26px;height:40px;border-radius:8px;background:rgba(14,19,16,.94);border:1px solid #c8a356;color:#ffe9b0;font:700 14px Tahoma;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.85)}'
+    ].join('\n');
+    document.head.appendChild(css);
+    function buildToggle() {
+      var host = document.getElementById('u20r');
+      if (!host || document.getElementById('pcU20Toggle')) return;
+      var closed = false;
+      try { closed = localStorage.getItem('pcU20Closed') === '1'; } catch (e) {}
+      var b = document.createElement('button');
+      b.id = 'pcU20Toggle'; b.type = 'button';
+      function paint() {
+        host.classList.toggle('pcClosed', closed);
+        b.textContent = closed ? '◀' : '▶';
+        b.title = closed ? 'Mở bảng' : 'Thu bảng';
+        var r = host.getBoundingClientRect();
+        if (!closed && r.width) b.style.left = Math.max(2, r.left - 30) + 'px';
+        else if (closed) b.style.left = (innerWidth - 34) + 'px';
+        b.style.right = 'auto';
+      }
+      b.addEventListener('click', function () {
+        closed = !closed;
+        try { localStorage.setItem('pcU20Closed', closed ? '1' : '0'); } catch (e) {}
+        paint();
+      });
+      document.body.appendChild(b);
+      paint();
+      setInterval(paint, 1500);
+    }
+    setInterval(buildToggle, 700);
+  } catch (e) {}
+})();
+
+/* PC: DoanhDoanh them ngan luong nhieu nua (+99.999M, mot lan). */
+(function () {
+  try {
+    if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+    setInterval(function () {
+      try {
+        if (typeof S === 'undefined' || !S || String(S.name || '').toLowerCase() !== 'doanhdoanh') return;
+        if (S.pcGrantSilver9999) return;
+        S.gold = (S.gold || 0) + 99999000000;
+        S.pcGrantSilver9999 = 1;
+        if (typeof save === 'function') save();
+        if (typeof updateHud === 'function') updateHud();
+        if (typeof toast === 'function') toast('DoanhDoanh +99.999M ngân lượng');
+      } catch (e) {}
+    }, 1000);
+  } catch (e) {}
+})();
