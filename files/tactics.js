@@ -1,4 +1,4 @@
-/* MOD v68 (1.4.157) — Thanh 14/12 20:52: lay 3 cai tu ban ARPG (khong bay sap, PK la chinh):
+/* MOD v69 (1.4.158) — Thanh 15/12 10:28: may phim chon ben trai cho vao bang chung (☰), bo khoi man choi. Goc v68 (1.4.157) — Thanh 14/12 20:52: lay 3 cai tu ban ARPG (khong bay sap, PK la chinh):
    1) Chien thuat to doi: Chu Cong / Tap Trung / Ho Ve + Tap Hop + 3 preset.
    2) Tong Kim: so bot/phe tu co gian theo FPS (22/16/12/8).
    3) An/gian hieu ung chieu cua bot (giam lag), FX nhan vat chinh giu nguyen.
@@ -184,11 +184,13 @@
   var FXL = ['✨ Đầy', '✨ Giảm', '✨ Ẩn bot'];
   function buildUI() {
     if (document.getElementById('v68bar')) return;
+    var sheet = document.getElementById('minhudSheet');
+    if (!sheet) return; /* cho bang chung ☰ dung xong moi gan vao, khong de tren man choi */
     var bar = document.createElement('div'); bar.id = 'v68bar';
-    bar.style.cssText = 'position:fixed;left:4px;top:170px;z-index:60;display:flex;flex-direction:column;gap:3px;font-family:sans-serif';
+    bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;width:100%;box-sizing:border-box;font-family:sans-serif';
     function btn(label, title) {
       var b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = title || label;
-      b.style.cssText = 'min-width:52px;padding:4px 5px;font-size:10px;font-weight:700;color:#ffe9b0;background:rgba(30,20,8,.72);border:1px solid rgba(245,197,66,.55);border-radius:8px;cursor:pointer';
+      b.style.cssText = 'flex:1 1 auto;min-width:52px;padding:7px 5px;font-size:11px;font-weight:700;color:#ffe9b0;background:rgba(30,20,8,.72);border:1px solid rgba(245,197,66,.55);border-radius:8px;cursor:pointer';
       bar.appendChild(b); return b;
     }
     var tacBtns = {};
@@ -213,7 +215,9 @@
       presetBtns.forEach(function (b, i) { b.style.opacity = st.presets[i] ? '1' : '.55'; });
     }
     V.paintUI = paint;
-    document.body.appendChild(bar); paint();
+    var grid = document.getElementById('minhudGrid');
+    if (grid && grid.parentNode === sheet) sheet.insertBefore(bar, grid); else sheet.appendChild(bar);
+    paint();
   }
   var uiIv = setInterval(function () { try { if (document.body) { buildUI(); hookFx(); hookTk(); if (document.getElementById('v68bar')) clearInterval(uiIv); } } catch (e) {} }, 700);
   V.setTactic = function (t) { st.tactic = t; saveSt(); if (V.paintUI) V.paintUI(); };
