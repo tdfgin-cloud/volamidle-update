@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: bảng nút bên phải PC không bị hành trang che nữa. Mua đồ nâng cấp trong Kỳ Trân Các thêm nút ×100. Kinh mạch tỷ lệ thành công 100%.",
+ "changelog": "Bản mới: bot hiện phi phong Vô Cực giống nhân vật chính.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-17",
- "version": "1.4.161"
+ "version": "1.4.162"
 }
