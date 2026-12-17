@@ -448,3 +448,140 @@
   }, 500);
   window.__useBook100 = use100;
 })();
+
+/* ===== v74 (1.4.163) — Thanh 17/12 19:41: da cap nhat ma bot PC chua
+   di chuyen tan ra, chua phi phong Vo Cuc.
+   Root cause: ban PC giu nguyen guild.js + bundle 4.features (file
+   rieng PC, server.ps1 Test-Protected) nen va phi phong v73 nam trong
+   4.features khong bao gio toi PC; con v71 chi dat camp/wander roi cho
+   AI tu di — bot o thanh co target cu / camp snap ve cong thanh nen
+   van dung cuc. tactics.js KHONG bi bao ve, PC + dien thoai deu nap,
+   nen dua ca hai sua vao day o tang runtime:
+   - Phi phong: boc botGearLookSpec ep pp=10 + reborn>=50, xoa
+     _lookCache cua bot dang hien de ve lai ngay.
+   - Di chuyen: moi giay dat camp trai vong quanh thanh/bai, xoa
+     target cu trong thanh, tu buoc bot ve camp (botAiMove neu co),
+     bot thua o thanh rut departT de roi thanh di luyen cap som,
+     bot ngoai man hinh chia lai zone ngay (70% bai luyen cap,
+     15% thanh nhiem vu/Da Tau, 15% bai khac). Boss/instance giu nguyen. */
+(function () {
+  'use strict';
+  var V74 = window.__v74 = { capeWrapped: false, capeCleared: 0, moved: 0, spread: 0, departed: 0, rezoned: 0 };
+  function wrapCape() {
+    try {
+      if (typeof botGearLookSpec !== 'function' || botGearLookSpec.__v74) return;
+      var orig = botGearLookSpec;
+      var wrapped = function (bot, defWpn, horseP) {
+        var spec = orig(bot, defWpn, horseP) || {};
+        spec.pp = 10;
+        spec.reborn = Math.max(spec.reborn || 0, 50);
+        return spec;
+      };
+      wrapped.__v74 = true;
+      window.botGearLookSpec = wrapped;
+      try { botGearLookSpec = wrapped; } catch (e) {}
+      V74.capeWrapped = true;
+    } catch (e) {}
+  }
+  wrapCape();
+  function snap(x, y) {
+    try { if (typeof inWorld === 'function') { var p = inWorld(x, y); x = p[0]; y = p[1]; } } catch (e) {}
+    try { if (typeof obsWalk === 'function' && !obsWalk(x, y) && typeof obsSnap === 'function') { var q = obsSnap(x, y); x = q[0]; y = q[1]; } } catch (e) {}
+    return [x, y];
+  }
+  function campPoint(bot, i, total) {
+    var cx, cy;
+    try {
+      if (typeof R !== 'undefined' && R && R.town && typeof W !== 'undefined' && W && W.town && W.town.spawn) {
+        cx = W.town.spawn[0]; cy = W.town.spawn[1];
+      }
+    } catch (e) {}
+    if (cx === undefined) {
+      var Wd = (typeof WORLD !== 'undefined' && WORLD && WORLD.w) || 3072;
+      var Ht = (typeof WORLD !== 'undefined' && WORLD && WORLD.h) || 3072;
+      cx = Wd / 2; cy = Ht / 2;
+    }
+    var ang = i * 2.399963; /* golden angle theo thu tu: trai deu, khong trung diem */
+    var rad = 340 + (i % 4) * 230; /* 340..1030 */
+    return snap(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad * 0.72);
+  }
+  var lastT = Date.now();
+  function tick() {
+    wrapCape();
+    try {
+      if (typeof S === 'undefined' || !S || !S.fac) return;
+      if (typeof R === 'undefined' || !R) return;
+      if (R._gbRush || R.dg || R.tk || R.tkBattle || R.phBattle) return;
+      var now = Date.now();
+      var dt = Math.min(2, Math.max(0.2, (now - lastT) / 1000)); lastT = now;
+      var active = (R.aiBotsActive || []).filter(function (b) { return b && !b.removed && b.hp > 0; });
+      var activeIds = {};
+      active.forEach(function (b) { activeIds[b.id] = 1; });
+      /* phi phong: bot da ve voi cache cu thi xoa de ve lai tier 10 */
+      active.forEach(function (bot) {
+        if (!bot._cape74) {
+          if (bot._lookCache) { bot._lookCache = {}; V74.capeCleared++; }
+          bot._cape74 = 1;
+        }
+      });
+      /* trai + tu buoc ve camp */
+      var townKeep = 10;
+      active.forEach(function (bot, i) {
+        if (bot._party || bot.hostile || bot.departing) return;
+        if (R.town && bot.target) bot.target = null; /* target cu o thanh giu bot dung yen */
+        if (bot.target) return; /* dang danh quai o bai: giu nguyen */
+        if (!bot._camp74 || now - (bot._camp74T || 0) > 90000) {
+          var p = campPoint(bot, i, Math.max(active.length, 8));
+          bot._camp74 = p; bot._camp74T = now;
+          bot.campX = p[0]; bot.campY = p[1];
+          V74.spread++;
+        }
+        bot.wanderX = bot._camp74[0]; bot.wanderY = bot._camp74[1];
+        if (!(bot.wanderT > 5)) bot.wanderT = 30;
+        var dx = bot._camp74[0] - bot.x, dy = bot._camp74[1] - bot.y;
+        var dist = Math.hypot(dx, dy);
+        if (dist > 60) {
+          var step = Math.min(dist - 40, 110 * dt);
+          var nx = bot.x + dx / dist * step, ny = bot.y + dy / dist * step;
+          var moved = false;
+          try { if (typeof botAiMove === 'function') moved = botAiMove(bot, nx, ny); } catch (e) {}
+          if (!moved) {
+            try {
+              if (typeof obsWalk !== 'function' || obsWalk(nx, ny)) { bot.x = nx; bot.y = ny; moved = true; }
+            } catch (e) {}
+          }
+          if (moved) {
+            bot.act = 'run';
+            try { if (typeof botAiFace === 'function') botAiFace(bot, dx, dy); } catch (e) {}
+            V74.moved++;
+          }
+        }
+        /* thua bot o thanh: roi thanh di luyen cap som, giu lai 10 con */
+        if (R.town && i >= townKeep && !bot._dep74) {
+          bot._dep74 = 1;
+          if (typeof bot.departT !== 'number' || bot.departT > 8 + (i - townKeep) * 4)
+            bot.departT = 8 + (i - townKeep) * 4;
+          V74.departed++;
+        }
+      });
+      /* bot ngoai man hinh: chia zone ngay, khong cho 20-120 giay */
+      var entries = (S.aiBots && Array.isArray(S.aiBots)) ? S.aiBots : [];
+      var maxField = Math.max(3, S.stage || 1);
+      entries.forEach(function (e, idx) {
+        if (!e || activeIds[e.id] || e._zone74) return;
+        e._zone74 = 1;
+        var r = (idx * 37) % 100;
+        if (r < 70) e.zone = 'stage_' + (1 + (idx % maxField));
+        else if (r < 85) e.zone = 'town';
+        else e.zone = 'stage_' + (1 + ((idx * 7) % maxField));
+        e.homeZone = null;
+        V74.rezoned++;
+      });
+      V74.activeCount = active.length;
+      V74.zones = {};
+      entries.forEach(function (e) { if (e) V74.zones[e.zone] = (V74.zones[e.zone] || 0) + 1; });
+    } catch (e) {}
+  }
+  setInterval(tick, 1000);
+  V74.tick = tick;
+})();
