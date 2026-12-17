@@ -349,8 +349,8 @@
       var activeIds = {};
       active.forEach(function (b) { activeIds[b.id] = 1; });
       var now = Date.now();
-      /* 1) trai bot active: camp rieng tung con */
-      active.forEach(function (bot, i) {
+      /* 1) v77: tat camp cu, v77 walker la lop duy nhat */
+      if (false) active.forEach(function (bot, i) {
         if (bot._party || bot.hostile || bot.target) return;
         if (!bot._camp71 || now - (bot._camp71T || 0) > 150000) {
           var p = spreadPoint(i + (bot._seed71 || (bot._seed71 = Math.floor(Math.random() * 7))), Math.max(active.length, 8));
@@ -361,7 +361,7 @@
         }
       });
       /* 2) tach bot dung sat nhau */
-      for (var i = 0; i < active.length; i++) {
+      for (var i = 0; false && i < active.length; i++) {
         for (var j = i + 1; j < active.length; j++) {
           var a = active[i], b = active[j];
           if (a._party || b._party || a.hostile || b.hostile || a.target || b.target) continue;
@@ -526,7 +526,7 @@
       });
       /* trai + tu buoc ve camp */
       var townKeep = 10;
-      active.forEach(function (bot, i) {
+      if (false) active.forEach(function (bot, i) {
         if (bot._party || bot.hostile || bot.departing) return;
         if (R.town && bot.target) bot.target = null; /* target cu o thanh giu bot dung yen */
         if (bot.target) return; /* dang danh quai o bai: giu nguyen */
@@ -817,6 +817,373 @@
       });
     } catch (e) {}
   }
-  setInterval(walkTick, 100);
+  /* v77: walkTick cu tat, v77 walker thay */
   V76.walkTick = walkTick; V76.grantAll = grantAll;
+})();
+
+/* ===== v77 (1.4.166) — Thanh 17/12 20:22-20:26: bot chua tan ra,
+   khong co phi phong nua, Hoat dong mo trong, khung chung de duoi
+   canh nut cai dat, hanh trang thieu 1 o ben phai, ttk an 1 cuon.
+   - Bot: tat 3 lop di chuyen cu danh nhau (v71/v74/v76), mot walker
+     duy nhat: diem den theo goc vang + ban kinh so le, diem den cach
+     nhau >200px, di A* lien tuc, den nghi ngan roi di diem khac;
+     thua bot o thanh roi thanh luyen cap (giu 12).
+   - Phi phong: boc jxBuildLook ep rows.mantle=10 (qua ca cong le
+     phuc chan cape), bot nao cache mantle !=10 thi xoa ve lai.
+   - Hoat dong PC: nut ra thanh duoi cung ben phai (cung thanh Nhan
+     vat/Vo cong/Cai dat), bam mo u20Open('quest','dt') day du noi
+     dung nhu mobile (openQuest cu thieu class u20win nen panel an).
+   - Khung chung PC: bang nut phai + minhudSheet xuong duoi, tren
+     thanh duoi cung ben phai, khong che ban do nho nua.
+   - Hanh trang PC: khung rong 540, luoi 10x44 vua du, khong thieu o.
+   - Sach: dung mac dinh ttk/vlmt an 100 cuon (khong chi nut x100). */
+(function () {
+  'use strict';
+  var V77 = window.__v77 = { walked: 0, dests: 0, arrived: 0, capeFix: 0, actBtn: false };
+  var isPc = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+
+  /* ---- Phi phong Vo Cuc ben: ep mantle=10 o tang dung hinh ---- */
+  function wrapLook() {
+    try {
+      if (typeof jxBuildLook !== 'function' || jxBuildLook.__v77) return;
+      var orig = jxBuildLook;
+      var wrapped = function (sex, spec, riding) {
+        spec = spec || {};
+        spec.pp = 10;
+        spec.reborn = Math.max(spec.reborn || 0, 50);
+        var look = orig(sex, spec, riding);
+        if (look && look.rows && look.rows.mantle !== 10) {
+          look.rows.mantle = 10;
+          look.key = JSON.stringify([look.sx, look.rows, look.ride]);
+          V77.capeFix++;
+        }
+        return look;
+      };
+      wrapped.__v77 = true;
+      window.jxBuildLook = wrapped;
+      try { jxBuildLook = wrapped; } catch (e) {}
+    } catch (e) {}
+  }
+  wrapLook();
+  setInterval(function () {
+    wrapLook();
+    try {
+      var a = (typeof R !== 'undefined' && R && R.aiBotsActive) || [];
+      a.forEach(function (bot) {
+        if (!bot || !bot._lookCache) return;
+        var bad = false;
+        [0, 1].forEach(function (k) {
+          var l = bot._lookCache[k];
+          if (l && l.rows && l.rows.mantle !== 10) bad = true;
+        });
+        if (bad) { bot._lookCache = {}; V77.capeFix++; }
+      });
+    } catch (e) {}
+  }, 2000);
+
+  /* ---- Bot tan ra: mot walker duy nhat ---- */
+  function snap(x, y) {
+    try { if (typeof inWorld === 'function') { var p = inWorld(x, y); x = p[0]; y = p[1]; } } catch (e) {}
+    try { if (typeof obsWalk === 'function' && !obsWalk(x, y) && typeof obsSnap === 'function') { var q = obsSnap(x, y); x = q[0]; y = q[1]; } } catch (e) {}
+    return [x, y];
+  }
+  function newDest(bot, i, active) {
+    bot._cyc77 = (bot._cyc77 || 0) + 1;
+    var cx, cy;
+    try { if (R.town && typeof W !== 'undefined' && W && W.town && W.town.spawn) { cx = W.town.spawn[0]; cy = W.town.spawn[1]; } } catch (e) {}
+    if (cx === undefined) { try { cx = H.x; cy = H.y; } catch (e) { cx = bot.x; cy = bot.y; } }
+    var best = null, bestScore = -1;
+    for (var t = 0; t < 8; t++) {
+      var ang = (i + bot._cyc77 * 5 + t * 2.7) * 2.399963 + Math.random() * 0.5;
+      var rad = R.town ? 420 + ((i + bot._cyc77 + t) % 5) * 200 : 360 + ((i + bot._cyc77 + t) % 4) * 240;
+      var p = snap(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad * 0.72);
+      var minD = 1e9;
+      active.forEach(function (o) {
+        if (o === bot) return;
+        var ox = o._dest77 ? o._dest77.x : o.x, oy = o._dest77 ? o._dest77.y : o.y;
+        minD = Math.min(minD, Math.hypot(p[0] - ox, p[1] - oy));
+      });
+      if (minD > bestScore) { bestScore = minD; best = p; }
+      if (minD > 260) break;
+    }
+    bot._dest77 = { x: best[0], y: best[1], path: null, pi: 0, pauseUntil: 0 };
+    try { if (typeof obsPath === 'function') bot._dest77.path = obsPath(bot.x, bot.y, best[0], best[1]); } catch (e) {}
+    bot.campX = best[0]; bot.campY = best[1];
+    bot.wanderX = best[0]; bot.wanderY = best[1]; bot.wanderT = 30;
+    bot._stuck77 = { x: bot.x, y: bot.y, t: Date.now() };
+    V77.dests++;
+  }
+  var lastT = Date.now();
+  function walkTick() {
+    try {
+      if (typeof S === 'undefined' || !S || !S.fac) return;
+      if (typeof R === 'undefined' || !R) return;
+      if (R._gbRush || R.dg || R.tk || R.tkBattle || R.phBattle || R.arenaMatch) return;
+      var now = Date.now();
+      var dt = Math.min(0.5, Math.max(0.02, (now - lastT) / 1000)); lastT = now;
+      var active = (R.aiBotsActive || []).filter(function (b) { return b && !b.removed && b.hp > 0; });
+      V77.active = active.length;
+      for (var si = 0; si < active.length; si++) for (var sj = si + 1; sj < active.length; sj++) {
+        var sa = active[si], sb = active[sj];
+        if (sa._party || sb._party || sa.hostile || sb.hostile || sa.target || sb.target) continue;
+        if (Math.hypot(sa.x - sb.x, sa.y - sb.y) < 70 && now - (sb._sep77 || 0) > 4000) {
+          sb._sep77 = now; sb._dest77 = null;
+        }
+      }
+      active.forEach(function (bot, i) {
+        if (bot._party || bot.hostile || bot.departing || bot.fleeing) return;
+        if (R.town && bot.target) bot.target = null;
+        if (bot.target) return;
+        if (R.town && i >= 12) {
+          if (typeof bot.departT !== 'number' || bot.departT > 5 + (i - 12) * 3) bot.departT = 5 + (i - 12) * 3;
+          return;
+        }
+        if (!bot._dest77) newDest(bot, i, active);
+        var d = bot._dest77;
+        if (now < d.pauseUntil) { bot.act = 'st'; return; }
+        var tx = d.x, ty = d.y;
+        if (d.path && d.path.length) {
+          while (d.pi < d.path.length - 1 && Math.hypot(d.path[d.pi].x - bot.x, d.path[d.pi].y - bot.y) < 26) d.pi++;
+          var wp = d.path[Math.min(d.pi, d.path.length - 1)];
+          tx = wp.x; ty = wp.y;
+        }
+        var dx = tx - bot.x, dy = ty - bot.y, dist = Math.hypot(dx, dy);
+        if (Math.hypot(d.x - bot.x, d.y - bot.y) < 40) {
+          V77.arrived++;
+          d.pauseUntil = now + 1000 + Math.random() * 2000;
+          bot.act = 'st';
+          setTimeout(function () { try { bot._dest77 = null; } catch (e) {} }, d.pauseUntil - now);
+          return;
+        }
+        var step = Math.min(dist, (R.town ? 230 : 250) * dt);
+        if (dist > 1) {
+          var nx = bot.x + dx / dist * step, ny = bot.y + dy / dist * step, moved = false;
+          try { if (typeof obsMove === 'function') { var ox = bot.x, oy = bot.y; obsMove(bot, nx, ny); moved = Math.hypot(bot.x - ox, bot.y - oy) > 0.5; } } catch (e) {}
+          if (!moved) { try { if (typeof botAiMove === 'function') moved = botAiMove(bot, nx, ny); } catch (e) {} }
+          if (!moved && (typeof obsWalk !== 'function' || obsWalk(nx, ny))) { bot.x = nx; bot.y = ny; moved = true; }
+          if (moved) {
+            bot.act = 'run'; bot.actT = (bot.actT || 0) + dt;
+            try { if (typeof botAiFace === 'function') botAiFace(bot, dx, dy); } catch (e) {}
+            V77.walked++;
+          }
+        }
+        bot.wanderX = d.x; bot.wanderY = d.y; bot.wanderT = 30;
+        if (!bot._stuck77) bot._stuck77 = { x: bot.x, y: bot.y, t: now };
+        if (now - bot._stuck77.t > 3000) {
+          var md = Math.hypot(bot.x - bot._stuck77.x, bot.y - bot._stuck77.y);
+          bot._stuck77 = { x: bot.x, y: bot.y, t: now };
+          if (md < 24) {
+            try { var q = snap(bot.x, bot.y); bot.x = q[0]; bot.y = q[1]; } catch (e) {}
+            bot._dest77 = null;
+          }
+        }
+      });
+    } catch (e) {}
+  }
+  setInterval(walkTick, 100);
+  V77.walkTick = walkTick;
+
+  /* ---- Sach ttk/vlmt: dung mac dinh an 100 ---- */
+  var bookGuard = false;
+  function wrapBook() {
+    try {
+      if (typeof u2BagUse !== 'function' || u2BagUse.__v77) return;
+      var orig = u2BagUse;
+      var wrapped = function (key) {
+        if ((key === 'ttk' || key === 'vlmt') && !bookGuard && typeof window.__useBook100 === 'function') {
+          bookGuard = true;
+          try { return window.__useBook100(key); } finally { bookGuard = false; }
+        }
+        return orig.apply(null, arguments);
+      };
+      wrapped.__v77 = true;
+      window.u2BagUse = wrapped;
+      try { u2BagUse = wrapped; } catch (e) {}
+    } catch (e) {}
+  }
+  wrapBook(); setInterval(wrapBook, 1000);
+
+  /* ---- Hoat dong mo day du ca mobile + PC ---- */
+  setInterval(function () {
+    try {
+      var ua = document.getElementById('u20act');
+      if (ua && !ua.__v77) {
+        ua.__v77 = true;
+        ua.addEventListener('click', function (ev) {
+          ev.preventDefault(); ev.stopPropagation();
+          if (typeof u20Open === 'function') u20Open('quest', 'dt');
+          else if (typeof openQuest === 'function') openQuest('dt');
+        }, true);
+      }
+    } catch (e) {}
+  }, 800);
+
+  /* ---- PC: 59 bot + hero = 60, 4 bang max15, duoi 10 xoa bang (Thanh 20:30) ----
+     guild.js PC cu tu nap lai 100 bot moi tick va khong cap nhat qua
+     kenh (file bao ve), nen tactics giu tran 60 lien tuc: giu 4 bot
+     manh nhat moi phai, chia bang hero + 3 bang bot moi bang 15,
+     bot thua bi cat khoi roster/def/active. Bang rot duoi 15 duoc
+     bu tu pool/bang thua de khong bi giai tan o nguong cu 15; chi
+     khi tong bot thieu that thi bang duoi 10 moi de giai tan. */
+  if (isPc) {
+    var pc60 = function () {
+      try {
+        if (typeof S === 'undefined' || !S || !S.fac || !Array.isArray(S.aiBots)) return;
+        if (S.aiBots.length < 59) return;
+        function score(e) { return (e.lvl || 0) + (e.reborn || 0) * 20 + (e.gearTier || 0) * 5; }
+        if (!Array.isArray(S.pc60keep) || S.pc60keep.length !== 59) {
+          var byFac = {};
+          S.aiBots.forEach(function (e) { if (e && e.fac) (byFac[e.fac] = byFac[e.fac] || []).push(e); });
+          var keep = [];
+          Object.keys(byFac).forEach(function (fac) {
+            byFac[fac].slice().sort(function (a, b) { return score(b) - score(a); })
+              .slice(0, fac === S.fac ? 3 : 4).forEach(function (e) { keep.push(e); });
+          });
+          if (keep.length !== 59) return;
+          S.pc60keep = keep.map(function (e) { return e.id; });
+          /* chia 4 bang x15 ran theo suc manh, tranh trung phai */
+          keep.forEach(function (e) { e.guild = null; e.hguild = 0; e.glead = 0; });
+          var groups = ['hero', 0, 1, 2], counts = { hero: 0, 0: 0, 1: 0, 2: 0 };
+          keep.slice().sort(function (a, b) { return score(b) - score(a); }).forEach(function (e) {
+            var order = groups.slice().sort(function (a, b) { return counts[a] - counts[b]; });
+            var placed = false;
+            for (var i = 0; i < order.length && !placed; i++) {
+              var g = order[i];
+              if (counts[g] >= (g === 'hero' ? 14 : 15)) continue;
+              var same = keep.filter(function (x) {
+                return x.fac === e.fac && (g === 'hero' ? x.hguild : x.guild === g);
+              }).length;
+              if (same >= 2) continue;
+              if (g === 'hero') e.hguild = 1; else e.guild = g;
+              counts[g]++; placed = true;
+            }
+            if (!placed) { var g2 = order[0]; if (g2 === 'hero') e.hguild = 1; else e.guild = g2; counts[g2]++; }
+          });
+          [0, 1, 2].forEach(function (gid) {
+            var ms = keep.filter(function (e) { return e.guild === gid; })
+              .sort(function (a, b) { return score(b) - score(a); });
+            if (ms[0]) ms[0].glead = 1;
+          });
+          try { if (typeof save === 'function') save(); } catch (e) {}
+        }
+        var keepSet = {};
+        S.pc60keep.forEach(function (id) { keepSet[id] = 1; });
+        if (S.aiBots.length > 59)
+          S.aiBots = S.aiBots.filter(function (e) { return e && keepSet[e.id]; });
+        try {
+          var defs = (typeof AI_BOT_DEFS !== 'undefined') ? AI_BOT_DEFS : window.AI_BOT_DEFS;
+          if (Array.isArray(defs) && defs.length > 59) {
+            for (var i = defs.length - 1; i >= 0; i--)
+              if (!defs[i] || !keepSet[defs[i].id]) defs.splice(i, 1);
+          }
+        } catch (e) {}
+        try {
+          if (typeof R !== 'undefined' && R && Array.isArray(R.aiBotsActive))
+            R.aiBotsActive = R.aiBotsActive.filter(function (b) { return b && keepSet[b.id]; });
+        } catch (e) {}
+        /* bu bang thieu len 15 tu pool/bang thua (max 15, duoi 10 xoa) */
+        var counts2 = { hero: 0, 0: 0, 1: 0, 2: 0 };
+        S.aiBots.forEach(function (e) {
+          if (e.hguild) counts2.hero++;
+          else if (e.guild === 0 || e.guild === 1 || e.guild === 2) counts2[e.guild]++;
+        });
+        ['hero', 0, 1, 2].forEach(function (g) {
+          var capG = g === 'hero' ? 14 : 15;
+          while (counts2[g] < capG) {
+            var donor = S.aiBots.filter(function (e) {
+              if (e.hguild) return counts2.hero > 14;
+              if (e.guild === 0 || e.guild === 1 || e.guild === 2) return counts2[e.guild] > 15;
+              return true; /* pool / bang 3 cu */
+            })[0];
+            if (!donor) break;
+            if (donor.hguild) counts2.hero--;
+            else if (donor.guild === 0 || donor.guild === 1 || donor.guild === 2) counts2[donor.guild]--;
+            donor.hguild = g === 'hero' ? 1 : 0;
+            donor.guild = g === 'hero' ? null : g;
+            counts2[g]++;
+          }
+        });
+        V77.roster = S.aiBots.length;
+        V77.guilds = counts2;
+      } catch (e) {}
+    };
+    setInterval(pc60, 700); pc60();
+    V77.pc60 = pc60;
+  }
+
+  /* ---- PC: khung chung xuong duoi + Hoat dong ra thanh duoi phai
+     + hanh trang rong du o ---- */
+  if (isPc) {
+    var css = document.createElement('style'); css.id = 'pcUiFix77';
+    css.textContent = [
+      'body.u20 #u20r{position:fixed!important;right:6px!important;left:auto!important;top:auto!important;bottom:58px!important;z-index:90!important}',
+      '#pcU20Toggle{top:auto!important;bottom:58px!important}',
+      '#minhudSheet{top:auto!important;bottom:58px!important;right:6px!important;max-height:calc(100vh - 120px)!important}',
+      'body.u20.u2bagon #u2bagw,body.u2s.u2bagon #u2bagw{width:540px!important;max-width:calc(100vw - 8px)!important}',
+      'body.u20.u2bagon #u2bagw .u2bag,body.u2s.u2bagon #u2bagw .u2bag{width:492px!important;max-width:100%!important}',
+      'body.u20.u2bagon #u2bagw .invgrid,body.u2s.u2bagon #u2bagw .invgrid{grid-template-columns:repeat(10,44px)!important;gap:3px!important;width:467px!important;max-width:467px!important}',
+      'body.u20.u2bagon #u2bagw .invgrid .it,body.u2s.u2bagon #u2bagw .invgrid .it{width:44px!important;height:44px!important}',
+      'body.u20[data-u2t="inv"] #panel{width:540px!important}',
+      '#t-inv .invgrid{grid-template-columns:repeat(10,44px)!important;gap:3px!important}',
+      '#t-inv .invgrid .it{width:44px!important;height:44px!important}',
+      '#u20menu #actBtn,#u20menu #pcChungBtn{position:static!important;width:38px!important;height:38px!important;flex:0 0 auto!important;font-size:9px!important;line-height:1.1!important;white-space:normal!important;padding:1px!important}'
+    ].join('\n');
+    document.head.appendChild(css);
+    setInterval(function () {
+      try {
+        /* Hoat dong: ra thanh duoi cung ben phai, canh Nhan vat/Vo cong/Cai dat */
+        var bar = document.getElementById('u20menu');
+        var b = document.getElementById('actBtn');
+        if (bar && b) {
+          if (b.parentNode !== bar) bar.insertBefore(b, bar.children[Math.max(0, bar.children.length - 1)] || null);
+          b.className = 'u20mi'; b.textContent = 'Hoạt động'; b.title = 'Hoạt động';
+          b.style.display = ''; b.style.visibility = 'visible'; b.style.opacity = '1';
+          if (!b.__v77) {
+            b.__v77 = true;
+            b.addEventListener('click', function (ev) {
+              ev.preventDefault(); ev.stopPropagation();
+              if (typeof u20Open === 'function') u20Open('quest', 'dt');
+              else if (typeof openQuest === 'function') openQuest('dt');
+            }, true);
+          }
+          V77.actBtn = true;
+        }
+        /* nut Chung cung vao thanh duoi cung ben phai */
+        if (bar && !document.getElementById('pcChungBtn')) {
+          var cb = document.createElement('button');
+          cb.id = 'pcChungBtn'; cb.type = 'button'; cb.className = 'u20mi';
+          cb.textContent = '☰ Chung'; cb.title = 'Bảng chung';
+          cb.addEventListener('click', function (ev) {
+            ev.preventDefault(); ev.stopPropagation();
+            var sh = document.getElementById('minhudSheet');
+            if (sh) sh.style.display = sh.style.display === 'none' || !sh.style.display ? 'block' : 'none';
+            var bd = document.getElementById('u20r');
+            if (bd) bd.classList.toggle('pcClosed');
+          });
+          bar.insertBefore(cb, bar.children[Math.max(0, bar.children.length - 1)] || null);
+        }
+        /* nut Hoat Dong trong bang chung cung mo day du */
+        var ua = document.getElementById('u20act');
+        if (ua && !ua.__v77) {
+          ua.__v77 = true;
+          ua.addEventListener('click', function (ev) {
+            ev.preventDefault(); ev.stopPropagation();
+            if (typeof u20Open === 'function') u20Open('quest', 'dt');
+          }, true);
+        }
+        /* khung chung o duoi: ep toa do bang inline important */
+        var r = document.getElementById('u20r');
+        if (r) {
+          r.style.setProperty('top', 'auto', 'important');
+          r.style.setProperty('bottom', '58px', 'important');
+          r.style.setProperty('right', '6px', 'important');
+        }
+        var tg = document.getElementById('pcU20Toggle');
+        if (tg) {
+          tg.style.setProperty('top', 'auto', 'important');
+          tg.style.setProperty('bottom', '58px', 'important');
+        }
+      } catch (e) {}
+    }, 800);
+  }
 })();
