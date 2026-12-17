@@ -1,11 +1,11 @@
 {
- "changelog": "Bản mới: PC hành trang vừa một màn không cuộn, bảng nút bên phải dạng lưới có nút mở ra/mở vô, DoanhDoanh thêm ngân lượng.",
+ "changelog": "Bản mới: bot tản ra khắp map đi luyện cấp, làm nhiệm vụ, Dã Tẩu, không dồn cục ở Ba Lăng nữa. Tẩy Tủy Kinh và Võ Lâm Mật Tịch ăn 100 cuốn một lần.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
   "minApkVersion": "1.0.6"
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
- "releaseDate": "2026-12-15",
- "version": "1.4.159"
+ "releaseDate": "2026-12-17",
+ "version": "1.4.160"
 }
