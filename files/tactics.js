@@ -288,3 +288,162 @@
     }, 1000);
   } catch (e) {}
 })();
+
+/* ===== v71 (1.4.160) — Thanh 17/12 19:15: bot dung cuc o Ba Lang,
+   "cho chung di luyen cap lam nhiem vu cac kieu di ban".
+   - Moi bot active duoc gan diem trai rieng trai khap map (luoi +
+     jitter, snap walkable), camp/wander theo diem do thay vi quanh
+     cong thanh/nhan vat. Bot dung gan nhau (<150px, khong danh nhau)
+     thi mot con tu di cho khac.
+   - Bot ngoai man hinh luan phien hoat dong: luyen cap o bai stage
+     khac nhau (70%), ve thanh lam nhiem vu/Da Tau (15%), stage khac
+     (15%) — zone phan bo deu, khong don het ve town/hero zone.
+     Sim ngoai man hinh (botLifeSimEntry) van cong exp/loot nhu cu.
+   - Chi doi phan bo/di chuyen, khong doi suc manh. Boss rush giu
+     nguyen (bot van keo ve boss). */
+(function () {
+  'use strict';
+  var ACTS = [
+    { k: 'grind', w: 70, q: 'Đi luyện cấp thôi!' },
+    { k: 'quest', w: 15, q: 'Về thành làm nhiệm vụ, Dã Tẩu nào!' },
+    { k: 'roam',  w: 15, q: 'Qua bãi khác cày tiếp!' }
+  ];
+  var V71 = window.__v71 = { spread: 0, separated: 0, rotated: 0, acts: {} };
+  function pickAct() {
+    var r = Math.random() * 100, acc = 0;
+    for (var i = 0; i < ACTS.length; i++) { acc += ACTS[i].w; if (r < acc) return ACTS[i]; }
+    return ACTS[0];
+  }
+  function snap(x, y) {
+    try { if (typeof inWorld === 'function') { var p = inWorld(x, y); x = p[0]; y = p[1]; } } catch (e) {}
+    try { if (typeof obsWalk === 'function' && !obsWalk(x, y) && typeof obsSnap === 'function') { var q = obsSnap(x, y); x = q[0]; y = q[1]; } } catch (e) {}
+    return [x, y];
+  }
+  function spreadPoint(idx, total) {
+    var Wd = (typeof WORLD !== 'undefined' && WORLD && WORLD.w) || 3072;
+    var Ht = (typeof WORLD !== 'undefined' && WORLD && WORLD.h) || 3072;
+    var cols = Math.max(2, Math.ceil(Math.sqrt(total * Wd / Ht)));
+    var rows = Math.max(2, Math.ceil(total / cols));
+    var cx = idx % cols, cy = Math.floor(idx / cols) % rows;
+    var x = (cx + 0.5) * Wd / cols + (Math.random() * 240 - 120);
+    var y = (cy + 0.5) * Ht / rows + (Math.random() * 240 - 120);
+    /* trong thanh: trai quanh khu thanh, ban kinh 250-950 tu diem spawn */
+    try {
+      if (typeof R !== 'undefined' && R && R.town && typeof W !== 'undefined' && W && W.town && W.town.spawn) {
+        var ang = (idx / Math.max(1, total)) * Math.PI * 2 + Math.random() * 0.5;
+        var rad = 260 + (idx % 4) * 210 + Math.random() * 120;
+        x = W.town.spawn[0] + Math.cos(ang) * rad;
+        y = W.town.spawn[1] + Math.sin(ang) * rad * 0.72;
+      }
+    } catch (e) {}
+    return snap(x, y);
+  }
+  function tick() {
+    try {
+      if (typeof S === 'undefined' || !S || !S.fac) return;
+      if (typeof R === 'undefined' || !R) return;
+      if (R._gbRush || R.dg || R.tk || R.tkBattle || R.phBattle) return; /* boss/instance: giu nguyen */
+      var entries = (S.aiBots && Array.isArray(S.aiBots)) ? S.aiBots : [];
+      var active = (R.aiBotsActive || []).filter(function (b) { return b && !b.removed && b.hp > 0; });
+      var activeIds = {};
+      active.forEach(function (b) { activeIds[b.id] = 1; });
+      var now = Date.now();
+      /* 1) trai bot active: camp rieng tung con */
+      active.forEach(function (bot, i) {
+        if (bot._party || bot.hostile || bot.target) return;
+        if (!bot._camp71 || now - (bot._camp71T || 0) > 150000) {
+          var p = spreadPoint(i + (bot._seed71 || (bot._seed71 = Math.floor(Math.random() * 7))), Math.max(active.length, 8));
+          bot._camp71 = p; bot._camp71T = now;
+          bot.campX = p[0]; bot.campY = p[1];
+          bot.wanderX = p[0]; bot.wanderY = p[1]; bot.wanderT = 20;
+          V71.spread++;
+        }
+      });
+      /* 2) tach bot dung sat nhau */
+      for (var i = 0; i < active.length; i++) {
+        for (var j = i + 1; j < active.length; j++) {
+          var a = active[i], b = active[j];
+          if (a._party || b._party || a.hostile || b.hostile || a.target || b.target) continue;
+          if (Math.hypot(a.x - b.x, a.y - b.y) < 150) {
+            var p2 = spreadPoint(j + 3, Math.max(active.length, 8));
+            b._camp71 = p2; b._camp71T = now;
+            b.campX = p2[0]; b.campY = p2[1];
+            b.wanderX = p2[0]; b.wanderY = p2[1]; b.wanderT = 20;
+            V71.separated++;
+          }
+        }
+      }
+      /* 3) luan phien hoat dong bot ngoai man hinh */
+      var maxField = Math.max(3, S.stage || 1);
+      entries.forEach(function (e, idx) {
+        if (!e || activeIds[e.id]) return;
+        if (!e._act71T) { e._act71T = now + 20000 + Math.random() * 100000; return; }
+        if (now < e._act71T) return;
+        e._act71T = now + 90000 + Math.random() * 120000;
+        var act = pickAct();
+        e._act71 = act.k;
+        V71.acts[act.k] = (V71.acts[act.k] || 0) + 1;
+        if (act.k === 'quest') e.zone = 'town';
+        else e.zone = 'stage_' + (1 + Math.floor(Math.random() * maxField));
+        e.homeZone = null; /* bo diem cu don cuc, spawn lai trai ra */
+        V71.rotated++;
+      });
+      V71.activeCount = active.length;
+      V71.zones = {};
+      entries.forEach(function (e) { if (e) V71.zones[e.zone] = (V71.zones[e.zone] || 0) + 1; });
+    } catch (e) {}
+  }
+  setInterval(tick, 2000);
+  V71.tick = tick;
+})();
+
+/* ===== v71 — Thanh 17/12 19:15: "ttk vs vlmt an mot lan 100 cuon".
+   Chen nut "Dung x100" vao modal Tay Tuy Kinh / Vo Lam Mat Tich:
+   an lien tuc toi 100 cuon (dung som khi het sach hoac dat tran
+   useMax), bao so cuon da an. Dung ham goc bookUse/u2BagUse. */
+(function () {
+  'use strict';
+  function have(key) {
+    try { if (typeof matHave === 'function') return matHave('misc', key) | 0; } catch (e) {}
+    try { return (S.mats && S.mats.misc && S.mats.misc[key]) | 0; } catch (e) {}
+    return 0;
+  }
+  function use100(key) {
+    var before = have(key), used = 0;
+    for (var i = 0; i < 100; i++) {
+      if (have(key) <= 0) break;
+      var h0 = have(key);
+      try {
+        if (typeof bookUse === 'function') bookUse(key);
+        else if (typeof u2BagUse === 'function') u2BagUse(key);
+        else break;
+      } catch (e) { break; }
+      if (have(key) >= h0) break; /* dat tran / khong an duoc nua */
+      used++;
+    }
+    var name = key === 'ttk' ? 'Tẩy Tủy Kinh' : 'Võ Lâm Mật Tịch';
+    try { if (typeof toast === 'function') toast(used ? ('📖 Đã ăn ' + used + ' cuốn ' + name + ' (còn ' + have(key) + ')') : ('⚠️ Không ăn thêm được ' + name + ' (đã đạt trần hoặc hết sách)')); } catch (e) {}
+    try { if (typeof save === 'function') save(); } catch (e) {}
+    try { if (typeof renderInv === 'function') renderInv(); } catch (e) {}
+    try { if (typeof u2BagModal === 'function' && have(key) > 0) u2BagModal(key); } catch (e) {}
+    window.__v71book = { key: key, used: used, before: before, after: have(key) };
+    return used;
+  }
+  setInterval(function () {
+    try {
+      var x = document.getElementById('miX');
+      if (!x || document.getElementById('miUse100')) return;
+      var modalEl = x.closest ? (x.closest('.modal') || x.parentNode) : x.parentNode;
+      var txt = modalEl ? (modalEl.textContent || '') : '';
+      var key = txt.indexOf('Tẩy Tủy Kinh') >= 0 ? 'ttk' : (txt.indexOf('Võ Lâm Mật Tịch') >= 0 ? 'vlmt' : null);
+      if (!key) return;
+      var btn = document.createElement('button');
+      btn.className = x.className; btn.id = 'miUse100';
+      btn.textContent = 'Dùng ×100';
+      btn.title = 'Ăn 100 cuốn một lần';
+      btn.onclick = function () { use100(key); };
+      x.parentNode.insertBefore(btn, x);
+    } catch (e) {}
+  }, 500);
+  window.__useBook100 = use100;
+})();
