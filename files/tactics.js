@@ -612,3 +612,211 @@
   setInterval(grant, 1000);
   grant();
 })();
+
+/* ===== v76 (1.4.165) — Thanh 17/12 19:52-20:06, sau 1.4.164 van:
+   bot dung yen khong di lam nhiem vu/luyen cap, hanh trang cuon,
+   ttk x1, full ngua + cap ngua, full kinh mach, dong hanh khong
+   thay, nut Hoat dong mat.
+   Root causes do tren PC-staged build:
+   - Bot: v74 buoc thang 110px/1s ve camp, dap tuong nha o Ba Lang
+     thi botAiMove tra ve gan nhu 0 -> dung yen (do: 5/8 bot <30px
+     sau 15s). Nay di lien tuc 100ms theo obsPath A* cua engine toi
+     diem nhiem vu/luyen cap, den noi nghi ngan roi di diem khac.
+   - Hanh trang: theme body.u20.u2bagon #u2bagw width:262px thang
+     CSS #u2bagw cua v70 -> luoi 433px tran trong khung 262px, cuon
+     ngang. Nay selector manh hon, khung 478px vua luoi 10x40.
+   - Sach x100: nut doc text o hang nut (chi "Dung/Dong") nen khong
+     bao gio thay ten sach -> khong gan nut. Nay doc #modal.
+   - Dong hanh: S.rw.pet null / active=false -> khong ve. Cap/cho
+     xuat chien. Ngua: mo full mau ngoai trang + hlv20. Kinh mach:
+     15 mach cap 10. Hoat dong: actBtn nam trong #top bi an tren PC
+     -> chuyen vao bang nut phai #u20r. */
+(function () {
+  'use strict';
+  var V76 = window.__v76 = { walked: 0, dests: 0, arrived: 0, repath: 0, bookBtn: 0, horses: 0, km: 0, pet: null, actBtn: false };
+  var isPc = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+
+  /* ---- PC: hanh trang vua mot man + nut Hoat dong ---- */
+  if (isPc) {
+    var css = document.createElement('style'); css.id = 'pcUiFix76';
+    css.textContent = [
+      'body.u20.u2bagon #u2bagw,body.u2s.u2bagon #u2bagw{width:478px!important;max-width:calc(100vw - 8px)!important;max-height:calc(100vh - 8px)!important;overflow:hidden!important}',
+      'body.u20.u2bagon #u2bagw .u2bag,body.u2s.u2bagon #u2bagw .u2bag{width:433px!important;max-width:100%!important;overflow:hidden!important;box-sizing:border-box!important}',
+      '#u20r{top:218px!important}',
+      '#pcU20Toggle{top:218px!important}',
+      '#minhudSheet{top:218px!important;max-height:calc(100vh - 228px)!important;overflow:auto!important}',
+      'body.u20.u2bagon #u2bagw .invgrid,body.u2s.u2bagon #u2bagw .invgrid{grid-template-columns:repeat(10,40px)!important;gap:2px!important;width:433px!important;max-width:433px!important}',
+      'body.u20.u2bagon #u2bagw .invgrid .it,body.u2s.u2bagon #u2bagw .invgrid .it{width:40px!important;height:40px!important}',
+      'body.u20[data-u2t="inv"] #panel{width:478px!important;max-height:calc(100vh - 8px)!important;overflow:hidden!important}',
+      '#t-inv{overflow:hidden!important}',
+      '#t-inv .invgrid{grid-template-columns:repeat(10,40px)!important;gap:2px!important}',
+      '#t-inv .invgrid .it{width:40px!important;height:40px!important}'
+    ].join('\n');
+    document.head.appendChild(css);
+    setInterval(function () {
+      try {
+        var host = document.getElementById('u20r'), b = document.getElementById('actBtn');
+        if (!host || !b) return;
+        if (b.parentNode !== host) host.appendChild(b);
+        b.className = 'u20rb'; b.textContent = 'Hoạt động'; b.title = 'Nhiệm vụ · Hoạt động';
+        b.style.display = ''; b.style.visibility = 'visible'; b.style.opacity = '1';
+        V76.actBtn = true;
+      } catch (e) {}
+    }, 800);
+  }
+
+  /* ---- Sach x100: gan nut dung cho (doc text #modal) ---- */
+  setInterval(function () {
+    try {
+      var x = document.getElementById('miX');
+      if (!x || document.getElementById('miUse100')) return;
+      var modal = document.getElementById('modal');
+      var txt = modal ? (modal.textContent || '') : '';
+      var key = txt.indexOf('Tẩy Tủy Kinh') >= 0 ? 'ttk' : (txt.indexOf('Võ Lâm Mật Tịch') >= 0 ? 'vlmt' : null);
+      if (!key || typeof window.__useBook100 !== 'function') return;
+      var btn = document.createElement('button');
+      btn.className = x.className; btn.id = 'miUse100';
+      btn.textContent = 'Dùng ×100'; btn.title = 'Ăn 100 cuốn một lần';
+      btn.onclick = function () { window.__useBook100(key); };
+      x.parentNode.insertBefore(btn, x);
+      V76.bookBtn++;
+    } catch (e) {}
+  }, 400);
+
+  /* ---- Full ngua + cap ngua max, full kinh mach, dong hanh ---- */
+  function grantAll() {
+    try {
+      if (typeof S === 'undefined' || !S || !S.fac) return;
+      var changed = false;
+      S.ntOwned = S.ntOwned || {};
+      for (var r = 27; r <= 50; r++) if (!S.ntOwned['nt_h' + r]) { S.ntOwned['nt_h' + r] = 1; changed = true; }
+      var horses = [];
+      if (S.eq && S.eq.horse) horses.push(S.eq.horse);
+      (S.stable || []).forEach(function (h) { if (h) horses.push(h); });
+      (S.inv || []).forEach(function (h) { if (h && h.d === 10) horses.push(h); });
+      horses.forEach(function (h) { if ((h.hlv | 0) < 20) { h.hlv = 20; h.hxp = 0; changed = true; } });
+      V76.horses = horses.length;
+      if (typeof KINH_MACH_DEFS !== 'undefined' && Array.isArray(KINH_MACH_DEFS)) {
+        S.kinhmach = S.kinhmach || {};
+        KINH_MACH_DEFS.forEach(function (d) { if (d && d.k && (S.kinhmach[d.k] | 0) < 10) { S.kinhmach[d.k] = 10; changed = true; } });
+        V76.km = KINH_MACH_DEFS.filter(function (d) { return (S.kinhmach[d.k] | 0) >= 10; }).length;
+      }
+      S.rw = S.rw || {};
+      if (!S.rw.pet && typeof JX_PETS !== 'undefined' && Array.isArray(JX_PETS) && JX_PETS.length) {
+        var pool = JX_PETS.filter(function (p) { return p && p.fac === S.fac; });
+        if (!pool.length) pool = JX_PETS.slice();
+        pool.sort(function (a, b) { return (b.cap || 0) - (a.cap || 0); });
+        var cfg = pool[0];
+        S.rw.pet = { id: cfg.id, tid: cfg.tid, lvl: 24, xp: 0, active: true, points: 20, truyenCount: 0, truyenDate: '', onlineTime: 0, restCd: 0 };
+        changed = true;
+      }
+      if (S.rw.pet) {
+        if (S.rw.pet.active !== true) { S.rw.pet.active = true; changed = true; }
+        if (S.rw.pet.restCd) { S.rw.pet.restCd = 0; changed = true; }
+        V76.pet = { id: S.rw.pet.id, lvl: S.rw.pet.lvl, active: S.rw.pet.active };
+      }
+      if (changed) {
+        try { if (typeof recalc === 'function') recalc(); } catch (e) {}
+        try { if (typeof save === 'function') save(); } catch (e) {}
+        try { if (typeof updateHud === 'function') updateHud(); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  setInterval(grantAll, 2000); grantAll();
+
+  /* ---- Bot di bo that: A* toi diem nhiem vu / luyen cap ---- */
+  function snap(x, y) {
+    try { if (typeof inWorld === 'function') { var p = inWorld(x, y); x = p[0]; y = p[1]; } } catch (e) {}
+    try { if (typeof obsWalk === 'function' && !obsWalk(x, y) && typeof obsSnap === 'function') { var q = obsSnap(x, y); x = q[0]; y = q[1]; } } catch (e) {}
+    return [x, y];
+  }
+  function destPoint(bot, i) {
+    bot._cyc76 = (bot._cyc76 || 0) + 1;
+    var cx, cy;
+    try {
+      if (R.town && typeof W !== 'undefined' && W && W.town && W.town.spawn) { cx = W.town.spawn[0]; cy = W.town.spawn[1]; }
+    } catch (e) {}
+    if (cx === undefined) {
+      try { cx = H.x; cy = H.y; } catch (e) { cx = bot.x; cy = bot.y; }
+    }
+    var ang = (i + bot._cyc76 * 3) * 2.399963 + Math.random() * 0.6;
+    var rad = R.town ? 380 + ((i + bot._cyc76) % 5) * 190 : 300 + ((i + bot._cyc76) % 4) * 220;
+    return snap(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad * 0.72);
+  }
+  function newDest(bot, i) {
+    var p = destPoint(bot, i);
+    bot._dest76 = { x: p[0], y: p[1], path: null, pi: 0, pauseUntil: 0 };
+    try { if (typeof obsPath === 'function') bot._dest76.path = obsPath(bot.x, bot.y, p[0], p[1]); } catch (e) {}
+    bot.campX = p[0]; bot.campY = p[1];
+    bot.wanderX = p[0]; bot.wanderY = p[1]; bot.wanderT = 30;
+    bot._stuck76 = { x: bot.x, y: bot.y, t: Date.now() };
+    V76.dests++;
+    if (R.town && Math.random() < 0.25) { bot.bubbleText = Math.random() < 0.5 ? 'Đi làm nhiệm vụ đây!' : 'Ra bãi luyện cấp thôi!'; bot.bubbleT = 2.5; }
+  }
+  var lastT = Date.now();
+  function walkTick() {
+    try {
+      if (typeof S === 'undefined' || !S || !S.fac) return;
+      if (typeof R === 'undefined' || !R) return;
+      if (R._gbRush || R.dg || R.tk || R.tkBattle || R.phBattle || R.arenaMatch) return;
+      var now = Date.now();
+      var dt = Math.min(0.5, Math.max(0.02, (now - lastT) / 1000)); lastT = now;
+      var active = (R.aiBotsActive || []).filter(function (b) { return b && !b.removed && b.hp > 0; });
+      V76.active = active.length;
+      active.forEach(function (bot, i) {
+        if (bot._party || bot.hostile || bot.departing || bot.fleeing) return;
+        if (R.town && bot.target) bot.target = null;
+        if (bot.target) return; /* dang danh quai: engine tu di */
+        if (R.town && i >= 12) { /* thua o thanh: roi thanh luyen cap */
+          if (typeof bot.departT !== 'number' || bot.departT > 6 + (i - 12) * 3) bot.departT = 6 + (i - 12) * 3;
+          return;
+        }
+        if (!bot._dest76) newDest(bot, i);
+        var d = bot._dest76;
+        if (now < d.pauseUntil) { bot.act = 'st'; return; }
+        var tx = d.x, ty = d.y;
+        if (d.path && d.path.length) {
+          while (d.pi < d.path.length - 1 && Math.hypot(d.path[d.pi].x - bot.x, d.path[d.pi].y - bot.y) < 26) d.pi++;
+          var wp = d.path[Math.min(d.pi, d.path.length - 1)];
+          tx = wp.x; ty = wp.y;
+        }
+        var dx = tx - bot.x, dy = ty - bot.y, dist = Math.hypot(dx, dy);
+        var distDest = Math.hypot(d.x - bot.x, d.y - bot.y);
+        if (distDest < 36) {
+          V76.arrived++;
+          d.pauseUntil = now + 1200 + Math.random() * 2200;
+          bot.act = 'st';
+          setTimeout(function () { try { bot._dest76 = null; } catch (e) {} }, d.pauseUntil - now);
+          return;
+        }
+        var speed = R.town ? 200 : 230;
+        var step = Math.min(dist, speed * dt);
+        if (dist > 1) {
+          var nx = bot.x + dx / dist * step, ny = bot.y + dy / dist * step, moved = false;
+          try { if (typeof obsMove === 'function') { var ox = bot.x, oy = bot.y; obsMove(bot, nx, ny); moved = Math.hypot(bot.x - ox, bot.y - oy) > 0.5; } } catch (e) {}
+          if (!moved) { try { if (typeof botAiMove === 'function') moved = botAiMove(bot, nx, ny); } catch (e) {} }
+          if (!moved && (typeof obsWalk !== 'function' || obsWalk(nx, ny))) { bot.x = nx; bot.y = ny; moved = true; }
+          if (moved) {
+            bot.act = 'run'; bot.actT = (bot.actT || 0) + dt;
+            try { if (typeof botAiFace === 'function') botAiFace(bot, dx, dy); } catch (e) {}
+            V76.walked++;
+          }
+        }
+        bot.wanderX = d.x; bot.wanderY = d.y; bot.wanderT = 30;
+        /* ket tuong 3s: tim duong lai, van ket thi snap ra cho di duoc gan nhat */
+        if (!bot._stuck76) bot._stuck76 = { x: bot.x, y: bot.y, t: now };
+        if (now - bot._stuck76.t > 3000) {
+          var movedDist = Math.hypot(bot.x - bot._stuck76.x, bot.y - bot._stuck76.y);
+          bot._stuck76 = { x: bot.x, y: bot.y, t: now };
+          if (movedDist < 24) {
+            V76.repath++;
+            try { var q = snap(bot.x, bot.y); bot.x = q[0]; bot.y = q[1]; } catch (e) {}
+            bot._dest76 = null;
+          }
+        }
+      });
+    } catch (e) {}
+  }
+  setInterval(walkTick, 100);
+  V76.walkTick = walkTick; V76.grantAll = grantAll;
+})();
