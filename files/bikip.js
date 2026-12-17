@@ -534,3 +534,28 @@
   }, 700);
   window.__bk100 = { buy: buyBook };
 })();
+
+/* ===== v72 (Thanh 17/12 19:24: "chinh cho mua do nang cap len x100")
+   Nguyen lieu nang cap trong KTC (Da Ngu Hanh, Chan Khi Hoan, Than Bi
+   Khoang Thach, Tinh Chuy + goi An/Manh Boss) them nut x100 canh nut
+   Mua — handler EXTRA da xu ly data-ktc100 (tru KNB tong, bao thieu). */
+(function () {
+  'use strict';
+  var UP100 = ['dnh', 'ckh', 'mys', 'tinhchuy', 'anpack', 'shpack'];
+  setInterval(function () {
+    try {
+      UP100.forEach(function (key) {
+        var buy = document.querySelector('[data-ktc="' + key + '"]');
+        if (!buy) return;
+        if (document.querySelector('[data-ktc100="' + key + '"]')) return;
+        var btn = document.createElement('button');
+        btn.className = buy.className;
+        btn.setAttribute('data-ktc100', key);
+        btn.textContent = '×100';
+        btn.title = 'Mua 100';
+        buy.parentNode.insertBefore(btn, buy.nextSibling);
+      });
+    } catch (e) {}
+  }, 700);
+  window.__up100 = UP100;
+})();

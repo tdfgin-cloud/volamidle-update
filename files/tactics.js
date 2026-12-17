@@ -237,9 +237,10 @@
       '#u2bagw .u2bag .invgrid,#t-inv .u2bag .invgrid{grid-template-columns:repeat(10,40px)!important}',
       '#u2bagw .u2bag .it,#t-inv .u2bag .it{width:40px!important;height:40px!important}',
       '#u2bagw{width:478px!important;max-height:calc(100vh - 10px)!important;overflow:hidden!important}',
-      '#u20r{display:grid!important;grid-template-columns:repeat(3,40px);justify-items:center;align-content:start;border-radius:14px!important}',
+      /* v72: bang nut phai nam tren hanh trang/minimap, khong bi che mat ben kia */
+      '#u20r{display:grid!important;grid-template-columns:repeat(3,40px);justify-items:center;align-content:start;border-radius:14px!important;position:fixed!important;right:6px!important;top:148px!important;z-index:90!important}',
       '#u20r.pcClosed{display:none!important}',
-      '#pcU20Toggle{position:fixed;top:4px;z-index:16;width:26px;height:40px;border-radius:8px;background:rgba(14,19,16,.94);border:1px solid #c8a356;color:#ffe9b0;font:700 14px Tahoma;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.85)}'
+      '#pcU20Toggle{position:fixed;top:148px;z-index:91;width:26px;height:40px;border-radius:8px;background:rgba(14,19,16,.94);border:1px solid #c8a356;color:#ffe9b0;font:700 14px Tahoma;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.85)}'
     ].join('\n');
     document.head.appendChild(css);
     function buildToggle() {
