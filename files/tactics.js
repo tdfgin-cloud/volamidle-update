@@ -585,3 +585,30 @@
   setInterval(tick, 1000);
   V74.tick = tick;
 })();
+
+/* ===== v75 (1.4.164) — Thanh 17/12 19:44: "them diem tong kim de
+   minh lay quan ham luon". Quan ham cao nhat Nguyen Soai can
+   S.tk.totalPts >= 300000 (TK_MILITARY_RANKS). Cong bu mot lan qua
+   addQuanCong goc (tu bao thang ham + an quan an), co trong save. */
+(function () {
+  'use strict';
+  var TARGET = 300000;
+  function grant() {
+    try {
+      if (typeof S === 'undefined' || !S || !S.fac) return;
+      if (S.tkGrant75) return;
+      S.tk = S.tk || {};
+      var cur = S.tk.totalPts || 0;
+      if (cur < TARGET) {
+        if (typeof addQuanCong === 'function') addQuanCong(TARGET - cur, 'Tống Kim');
+        else S.tk.totalPts = TARGET;
+      }
+      S.tkGrant75 = 1;
+      try { if (typeof save === 'function') save(); } catch (e) {}
+      try { if (typeof updateHud === 'function') updateHud(); } catch (e) {}
+      window.__v75 = { totalPts: S.tk.totalPts, rank: (typeof getTkRank === 'function' && getTkRank()) ? getTkRank().name : null };
+    } catch (e) {}
+  }
+  setInterval(grant, 1000);
+  grant();
+})();
