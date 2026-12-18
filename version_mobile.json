@@ -1,5 +1,5 @@
 {
- "changelog": "Mobile: bot danh ra chieu, het nhap nhay.",
+ "changelog": "Mobile: 29 bot, 2 bang (bang Thanh 14 bot + Thanh, bang kia 15 bot du 15 phai), bo phim chien thuat.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest_mobile.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "",
  "releaseDate": "2026-12-18",
- "version": "1.4.180"
+ "version": "1.4.181"
 }
