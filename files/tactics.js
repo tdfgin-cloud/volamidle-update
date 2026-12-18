@@ -1456,3 +1456,88 @@
   }, true);
   V79.hook = hook;
 })();
+
+/* ===== v80 (1.4.169) — Thanh 18/12 10:57: bo Hoat dong + Chung
+   khoi thanh icon duoi phai (giu cum nut tron goc phai tren),
+   hanh trang sua lai y ban goc vua man khong cuon, het mat o.
+   - actBtn/pcChungBtn giu trong DOM nhung display:none !important:
+     interval v77/v78 chi ghi inline display='' (khong important)
+     nen khong keo lai duoc, khong nhap nhay, khong bom trung.
+   - Hanh trang mat o: .u2bag bi theme khoa flex 0 0 244px trong
+     khi luoi 10 cot 467px -> cot phai bi cat, khung 540px trong
+     rong. Nay khung om dung luoi 10x44, .u2bag gian het khung,
+     tien + nut cung be ngang luoi, khong cuon ngang/doc. */
+(function () {
+  'use strict';
+  if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  var V80 = window.__v80 = { hidden: 0 };
+  var css = document.createElement('style'); css.id = 'pcUiFix80';
+  css.textContent = [
+    '#u20menu #actBtn,#u20menu #pcChungBtn{display:none!important}',
+    'body.u20.u2bagon #u2bagw,body.u2s.u2bagon #u2bagw{width:512px!important;max-width:calc(100vw - 16px)!important;right:8px!important;left:auto!important;top:56px!important;max-height:calc(100vh - 64px)!important;overflow:hidden!important;box-sizing:border-box!important}',
+    'body.u20.u2bagon.u2rxon #u2bagw,body.u2s.u2bagon.u2rxon #u2bagw{width:min(1024px,calc(100vw - 16px))!important}',
+    '#u2bagw .u2bagrow{display:flex!important;gap:10px!important;width:100%!important;box-sizing:border-box!important}',
+    '#u2bagw .u2bagrow>.u2bag,#u2bagw .u2bag{flex:1 1 auto!important;width:auto!important;min-width:0!important;max-width:none!important;overflow:hidden!important;box-sizing:border-box!important}',
+    '#u2bagw #t-inv{padding:6px 8px 10px!important;overflow:hidden!important;box-sizing:border-box!important}',
+    'body.u20.u2bagon #u2bagw .invgrid,body.u2s.u2bagon #u2bagw .invgrid,#u2bagw .invgrid{display:grid!important;grid-template-columns:repeat(10,44px)!important;gap:3px!important;width:467px!important;max-width:467px!important;margin:4px auto!important;justify-content:center!important;overflow:hidden!important}',
+    '#u2bagw .invgrid .it{width:44px!important;height:44px!important;display:grid!important;place-items:center!important;box-sizing:border-box!important}',
+    '#u2bagw .invgrid .it.empty{display:block!important}',
+    '#u2bagw .u2money,#u2bagw #u2invB,#u2bagw #u2invB2{width:467px!important;max-width:100%!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important}'
+  ].join('\n');
+  (document.head || document.documentElement).appendChild(css);
+  function tick() {
+    ['actBtn', 'pcChungBtn'].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b && b.getAttribute('aria-hidden') !== 'true') {
+        b.setAttribute('aria-hidden', 'true'); b.tabIndex = -1; V80.hidden++;
+      }
+    });
+    var bd = document.getElementById('u20r');
+    if (bd && bd.classList.contains('pcClosed') && window.__v79) window.__v79.closed = false;
+  }
+  tick(); setInterval(tick, 1200); V80.tick = tick;
+
+  /* Phi phong bot chua hien (Thanh 18/12 11:00): rows.mantle=10
+     da dung nhung sprite tong hop cache theo look.key cu (nap
+     truoc khi cape san sang) nen cape khong lo ra; hao quang
+     phi phong engine chi ve cho hero. Nay: boc lai jxBuildLook
+     ep mantle=10 + doi key de ve lai, xoa cache bot 1 lan, boc
+     drawAiBot ve hao quang Vo Cuc duoi chan bot nhu hero. */
+  function wrapCape80() {
+    try {
+      if (typeof jxBuildLook === 'function' && !jxBuildLook.__v80) {
+        var origLook = jxBuildLook;
+        var wrappedLook = function (sex, spec, riding) {
+          spec = spec || {}; spec.pp = 10;
+          spec.reborn = Math.max(spec.reborn || 0, 50);
+          var look = origLook(sex, spec, riding);
+          if (look && look.rows) {
+            look.rows.mantle = 10;
+            if (look.key && look.key.indexOf('|cape80') < 0) look.key += '|cape80';
+          }
+          return look;
+        };
+        wrappedLook.__v80 = true; wrappedLook.__v77 = true;
+        window.jxBuildLook = wrappedLook;
+        try { jxBuildLook = wrappedLook; } catch (e) {}
+        V80.capeWrapped = true;
+      }
+      if (typeof drawAiBot === 'function' && !drawAiBot.__v80) {
+        var origDraw = drawAiBot;
+        var wrappedDraw = function (ctx, bot) {
+          if (bot && !bot._cape80) {
+            bot._cape80 = 1; bot._lookCache = null; V80.capeCleared = (V80.capeCleared || 0) + 1;
+          }
+          if (bot && !bot.removed && typeof drawPhiPhongAura === 'function') {
+            try { drawPhiPhongAura(ctx, bot.x, bot.y, bot.dir || 0, (performance.now() / 1000) + (bot.x % 7)); V80.aura = (V80.aura || 0) + 1; } catch (e) {}
+          }
+          return origDraw(ctx, bot);
+        };
+        wrappedDraw.__v80 = true;
+        window.drawAiBot = wrappedDraw;
+        try { drawAiBot = wrappedDraw; } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  wrapCape80(); setInterval(wrapCape80, 1500);
+})();
