@@ -41,7 +41,7 @@
         try {
           if (isBotCaster(caster)) {
             if (st.fx === 2) { V.fxHidden++; return; }
-            if (st.fx === 1) {
+            if (st.fx === 1 && !(caster.target && caster.target.ent && (caster.target.ent.goldBoss || caster.target.ent.isWb16 || caster.target.ent.guildBoss))) {
               var H = gH(), now = performance.now();
               var far = H && caster && Math.hypot(caster.x - H.x, caster.y - H.y) > 380;
               if (far || (caster._fx68 && now - caster._fx68 < 450)) { V.fxThrottled++; return; }
@@ -1566,9 +1566,7 @@
           if (bot && !bot._cape80) {
             bot._cape80 = 1; bot._lookCache = null; V80.capeCleared = (V80.capeCleared || 0) + 1;
           }
-          if (bot && !bot.removed && typeof drawPhiPhongAura === 'function') {
-            try { drawPhiPhongAura(ctx, bot.x, bot.y, bot.dir || 0, (performance.now() / 1000) + (bot.x % 7)); V80.aura = (V80.aura || 0) + 1; } catch (e) {}
-          }
+          /* v85: bo hao quang vang quanh bot (Thanh 18/12), giu phi phong */
           return origDraw(ctx, bot);
         };
         wrappedDraw.__v80 = true;
@@ -1712,7 +1710,7 @@
       rosterTick();
       if (typeof S === 'undefined' || !S || !S.fac || !Array.isArray(S.aiBots)) return;
       if (typeof R !== 'undefined' && R && (R.dg || R.tk || R.tkBattle || R.phBattle || R.arenaMatch)) return;
-      var bossRush = typeof R !== 'undefined' && R && R._gbRush && warOn();
+      var bossRush = typeof R !== 'undefined' && R && R._gbRush; /* v85 */
       var entries = S.aiBots.filter(function (e) { return e && e.id; });
       if (!entries.length) return;
       /* roster tran 59: lop khac bom lai 96, cat ngay theo pc60keep */
@@ -1773,14 +1771,7 @@
     try {
       var t = performance.now() / 1000 + (bot.x % 7);
       var pulse = 0.5 + 0.5 * Math.sin(t * 3.5);
-      ctx.save();
-      ctx.globalAlpha = 0.22 + 0.14 * pulse;
-      ctx.fillStyle = '#ffd24a';
-      ctx.beginPath(); ctx.ellipse(bot.x, bot.y, 30 + pulse * 5, 12 + pulse * 2, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 0.65 + 0.3 * pulse;
-      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 3.2;
-      ctx.beginPath(); ctx.ellipse(bot.x, bot.y, 30 + pulse * 5, 12 + pulse * 2, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore(); V81.aura++;
+      /* v85: bo hao quang vang, chi ve lop cape goc */
       var pack = window.JXSPR && window.JXSPR.pack;
       if (pack && pack.drawSheet) {
         var url = capeUrl(bot);
@@ -1991,6 +1982,14 @@
       if (typeof R === 'undefined' || !R || !Array.isArray(R.aiBotsActive)) return;
       if (R.tk || R.tkBattle || R.phBattle || R.arenaMatch || R.dg) return;
       try { if (typeof DUEL !== 'undefined' && DUEL && DUEL.active) return; } catch (e) {}
+      /* v85: vung boss = bang chien, solo 1vs1 khong keo bot khoi boss */
+      try {
+        var bs85 = [];
+        if (R.goldBoss && R.goldBoss.hp > 0) bs85.push(R.goldBoss);
+        (R.enemies || []).forEach(function (en) { if (en && (en.goldBoss || en.isWb16 || en.guildBoss) && en.hp > 0 && !en.dead) bs85.push(en); });
+        for (var bi85 = 0; bi85 < bs85.length; bi85++)
+          if (typeof H === 'undefined' || !H || Math.hypot(H.x - bs85[bi85].x, H.y - bs85[bi85].y) <= 1100) return;
+      } catch (e) {}
       var now = Date.now();
       var active = R.aiBotsActive.filter(function (b) {
         return b && !b.removed && b.hp > 0 && !b._party;
@@ -2041,7 +2040,7 @@
       if (typeof S === 'undefined' || !S || !S.fac || !Array.isArray(S.aiBots)) return;
       if (typeof R === 'undefined' || !R) return;
       if (R.dg || R.tk || R.tkBattle || R.phBattle || R.arenaMatch) return;
-      var bossRush = R._gbRush && warOn84();
+      var bossRush = R._gbRush; /* v85 */
       var entries = S.aiBots.filter(function (e) { return e && e.id; });
       if (!entries.length) return;
       /* roster tran 59: lop khac bom lai 96, cat ngay theo pc60keep */
@@ -2124,4 +2123,48 @@
   }
   townTick84(); setInterval(townTick84, 90);
   V84.townTick = townTick84;
+})();
+
+/* ===== v85 (1.4.174) — Thanh 18/12 12:42-12:44: bo hao quang
+   vang quanh bot (giu phi phong); bot khong danh boss, khong
+   thay xuat chieu. Root: solo 1vs1 + tran thanh 4 + tản cum keo
+   bot khoi boss, FX Giam an chieu bot xa hero >380px. Fix: vung
+   boss mien solo/tran thanh, khoa target boss cho bot tren san,
+   FX bot danh boss hien day du. ===== */
+(function () {
+  'use strict';
+  var V85 = window.__v85 = { boss: 0, driven: 0, casts: 0 };
+  function findBoss() {
+    try {
+      if (typeof R === 'undefined' || !R) return null;
+      if (R.goldBoss && R.goldBoss.hp > 0 && !R.goldBoss.dead) return R.goldBoss;
+      var list = R.enemies || [];
+      for (var i = 0; i < list.length; i++) {
+        var en = list[i];
+        if (en && (en.goldBoss || en.isWb16 || en.guildBoss) && en.hp > 0 && !en.dead) return en;
+      }
+    } catch (e) {}
+    return null;
+  }
+  V85.findBoss = findBoss;
+  function bossTick() {
+    try {
+      var boss = findBoss();
+      if (!boss) return;
+      if (typeof H !== 'undefined' && H && Math.hypot(H.x - boss.x, H.y - boss.y) > 1400) return;
+      R._gbRush = 1; V85.boss++;
+      (R.aiBotsActive || []).forEach(function (bot) {
+        if (!bot || bot.removed || bot.hp <= 0 || bot.fleeing) return;
+        if (Math.hypot(bot.x - boss.x, bot.y - boss.y) > 1300) return;
+        if (bot.hostile && bot.target && bot.target.type === 'hero') return; /* dang solo/PK hero */
+        bot._dest77 = null; bot._dest76 = null;
+        bot.departing = false; bot.wanderT = 0;
+        bot.target = { type: 'monster', ent: boss, x: boss.x, y: boss.y };
+        if (typeof bot.aiTimer === 'number' && bot.aiTimer > 0.15) bot.aiTimer = 0.15;
+        V85.driven++;
+      });
+    } catch (e) {}
+  }
+  bossTick(); setInterval(bossTick, 400);
+  V85.bossTick = bossTick;
 })();
