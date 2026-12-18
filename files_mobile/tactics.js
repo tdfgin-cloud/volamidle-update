@@ -36,6 +36,9 @@
   var LS = 'v68_tactics';
   var st = { tactic: 'chucong', fx: 1, presets: [null, null, null] };
   try { var raw = localStorage.getItem(LS); if (raw) { var p = JSON.parse(raw); if (p) { st.tactic = p.tactic || st.tactic; st.fx = (typeof p.fx === 'number') ? p.fx : st.fx; if (Array.isArray(p.presets)) st.presets = p.presets; } } } catch (e) {}
+  /* v91 mobile: FX bot day du (Giam an chieu xa hero >380px -> Thanh
+     khong thay bot tung chieu). Chi mobile, PC giu lua chon cu. */
+  if (!(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port) === '8765')) st.fx = 0;
   function saveSt() { try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) {} }
   function gR() { try { return (typeof R !== 'undefined') ? R : null; } catch (e) { return null; } }
   function gH() { try { return (typeof H !== 'undefined') ? H : null; } catch (e) { return null; } }
@@ -905,7 +908,7 @@
           var l = bot._lookCache[k];
           if (l && l.rows && l.rows.mantle !== 10) bad = true;
         });
-        if (bad) { bot._lookCache = {}; V77.capeFix++; }
+        if (bad && (isPc || !bot._capeClear91)) { bot._lookCache = {}; bot._capeClear91 = 1; V77.capeFix++; }
       });
     } catch (e) {}
   }, 2000);
@@ -2298,4 +2301,112 @@
     } catch (e) {}
   }
   tick(); setInterval(tick, 350); V.tick = tick;
+})();
+
+/* ===== v91 mobile (1.4.180) — Thanh 18/12 14:38: khong thay bot
+   danh ra chieu + bot nhap nhay lien tuc.
+   Root do staged mobile: roster phinh 63 (getAiBotsState nap lai
+   du AI_BOT_DEFS moi lan spawn) roi v88 cat ve 44 + loc active
+   moi 900ms -> bot bi thay lien tuc (nhap nhay), khong kip dung
+   danh; FX Giam an chieu bot xa hero >380px; v90 khoa quai toi
+   850px nen bot chay mai khong vao tam.
+   Fix mobile-only: cat AI_BOT_DEFS ve dung 44 keep + guildV59=1
+   de roster on dinh; khoa quai gan (<=560px bot, <=760px hero),
+   giu target den khi quai chet/qua xa, tick 200ms. ===== */
+(function () {
+  'use strict';
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port) === '8765') return;
+  var V = window.__v91mob = { trimmed: 0, driven: 0, ticks: 0, roster: 0, defs: 0 };
+  function keepIds() {
+    try {
+      if (typeof S === 'undefined' || !S || !Array.isArray(S.aiBots)) return null;
+      if (Array.isArray(S.guildV59keep) && S.guildV59keep.length === 44) return S.guildV59keep.slice();
+      if (S.aiBots.length <= 44) return S.aiBots.map(function (e) { return e && e.id; }).filter(Boolean);
+      var byFac = {};
+      S.aiBots.forEach(function (e) { if (e && e.fac) (byFac[e.fac] = byFac[e.fac] || []).push(e); });
+      var keep = [];
+      Object.keys(byFac).forEach(function (fac) {
+        byFac[fac].slice(0, fac === S.fac ? 2 : 3).forEach(function (e) { keep.push(e.id); });
+      });
+      if (keep.length !== 44) return null;
+      S.guildV59keep = keep.slice();
+      return keep;
+    } catch (e) { return null; }
+  }
+  function trimTick() {
+    try {
+      var keep = keepIds(); if (!keep || keep.length !== 44) return;
+      var ks = {}; keep.forEach(function (id) { ks[id] = 1; });
+      var defs = null;
+      try { defs = (typeof AI_BOT_DEFS !== 'undefined') ? AI_BOT_DEFS : window.AI_BOT_DEFS; } catch (e) {}
+      if (Array.isArray(defs) && defs.length > 44) {
+        for (var i = defs.length - 1; i >= 0; i--) if (!defs[i] || !ks[defs[i].id]) { defs.splice(i, 1); V.trimmed++; }
+      }
+      if (S.aiBots.length > 44) S.aiBots = S.aiBots.filter(function (e) { return e && ks[e.id]; });
+      if (!S.guildV59) S.guildV59 = 1;
+      V.roster = S.aiBots.length; V.defs = Array.isArray(defs) ? defs.length : 0;
+    } catch (e) {}
+  }
+  function fightTick() {
+    try {
+      if (typeof R === 'undefined' || !R || R.town) return;
+      if (R.dg || R.tk || R.tkBattle || R.phBattle || R.arenaMatch) return;
+      var foes = (R.enemies || []).filter(function (e) { return e && e.hp > 0 && !e.dead; });
+      if (!foes.length) return;
+      V.ticks++;
+      (R.aiBotsActive || []).forEach(function (bot) {
+        if (!bot || bot.removed || bot.hp <= 0 || bot._party || bot.hostile || bot.fleeing || bot.departing) return;
+        /* chong nhap nhay: bot dang hien khong roi bai/thay bot */
+        if (typeof bot.departT !== 'number' || bot.departT < 240) bot.departT = 240 + Math.random() * 120;
+        bot.departing = false;
+        try {
+          var zk = R.town ? 'town' : 'stage_' + ((typeof S !== 'undefined' && S && S.stage) || 1);
+          var ent91 = (S.aiBots || []).filter(function (e) { return e && e.id === bot.id; })[0];
+          if (ent91) { ent91.zone = zk; ent91.nextZoneT = (R._botGameT || 0) + 600; }
+        } catch (e) {}
+        var cur = bot.target && bot.target.type === 'monster' && bot.target.ent;
+        if (cur && cur.hp > 0 && !cur.dead &&
+            Math.hypot(cur.x - bot.x, cur.y - bot.y) <= 560) {
+          bot.target.x = cur.x; bot.target.y = cur.y;
+          bot._dest77 = null; bot._dest76 = null;
+          /* trong tam ma engine chua cast: cast truc tiep de thay chieu + sat thuong */
+          var dd91 = Math.hypot(cur.x - bot.x, cur.y - bot.y);
+          var range91 = bot.type === 'melee' ? 115 : 265;
+          if (dd91 <= range91 && (bot.atkCd || 0) <= 0 && typeof botExecuteAttack === 'function') {
+            try { if (typeof botAiFace === 'function') botAiFace(bot, cur.x - bot.x, cur.y - bot.y); } catch (e) {}
+            botExecuteAttack(bot, bot.target);
+            bot.atkCd = bot.type === 'melee' ? 0.5 : 0.8;
+            bot.act = 'at'; bot.actT = 0; V.cast91 = (V.cast91 || 0) + 1;
+          }
+          /* chua vao tam: lai thang toi quai, khong de walker keo di */
+          if (dd91 > range91) {
+            var step91 = Math.min(dd91 - range91 * 0.8, (bot.spd || 200) * 0.34);
+            var nx91 = bot.x + (cur.x - bot.x) / dd91 * step91;
+            var ny91 = bot.y + (cur.y - bot.y) / dd91 * step91;
+            var moved91 = false;
+            try { if (typeof botAiMove === 'function') moved91 = botAiMove(bot, nx91, ny91); } catch (e) {}
+            if (!moved91) { bot.x = nx91; bot.y = ny91; }
+            bot.act = 'run';
+            try { if (typeof botAiFace === 'function') botAiFace(bot, cur.x - bot.x, cur.y - bot.y); } catch (e) {}
+          }
+          return;
+        }
+        var best = null, bd = 560;
+        foes.forEach(function (e) {
+          var d = Math.hypot(e.x - bot.x, e.y - bot.y);
+          var dh = (typeof H !== 'undefined' && H) ? Math.hypot(e.x - H.x, e.y - H.y) : 0;
+          if (d < bd && dh <= 760) { bd = d; best = e; }
+        });
+        if (!best) return;
+        bot._dest77 = null; bot._dest76 = null;
+        bot.wanderT = 0; bot.lootStepT = 0;
+        bot.target = { type: 'monster', ent: best, x: best.x, y: best.y };
+        if (typeof bot.aiTimer === 'number' && bot.aiTimer > 0.15) bot.aiTimer = 0.15;
+        V.driven++;
+      });
+    } catch (e) {}
+  }
+  trimTick(); setInterval(trimTick, 1500);
+  fightTick(); setInterval(fightTick, 200);
+  V.trimTick = trimTick; V.fightTick = fightTick;
 })();
