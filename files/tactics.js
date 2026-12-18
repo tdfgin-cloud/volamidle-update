@@ -1,3 +1,31 @@
+/* ===== v88 (1.4.177) — tach kenh cap nhat PC / mobile (Thanh 18/12):
+   PC (localhost:8765) -> version.json + files/; mobile (Capacitor,
+   khong cong 8765) -> version_mobile.json + files_mobile/.
+   Chan fetch version de hai ben khong con dung chung kenh. ===== */
+(function () {
+  try {
+    if (window.__chan88) return; window.__chan88 = 1;
+    var isPc = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port) === '8765';
+    window.__chan88pc = isPc;
+    var origFetch = window.fetch;
+    if (typeof origFetch !== 'function') return;
+    window.fetch = function (input, init) {
+      try {
+        var url = typeof input === 'string' ? input : (input && input.url) || '';
+        if (url.indexOf('volamidle-update') >= 0 && /version(_mobile)?\.json/.test(url)) {
+          var nu = isPc ? url.replace('version_mobile.json', 'version.json')
+                        : url.replace(/version\.json/, 'version_mobile.json');
+          if (nu !== url) input = typeof input === 'string' ? nu : new Request(nu, input);
+        } else if (!isPc && url.indexOf('1OliaSg1fnDMNxeHycOH1BPqSj6CwQaUz') >= 0) {
+          /* guong Drive la kenh PC: mobile khong dung, de guong mobile tra loi */
+          return Promise.reject(new Error('mobile channel'));
+        }
+      } catch (e) {}
+      return origFetch.call(this, input, init);
+    };
+  } catch (e) {}
+})();
+
 /* MOD v69 (1.4.158) — Thanh 15/12 10:28: may phim chon ben trai cho vao bang chung (☰), bo khoi man choi. Goc v68 (1.4.157) — Thanh 14/12 20:52: lay 3 cai tu ban ARPG (khong bay sap, PK la chinh):
    1) Chien thuat to doi: Chu Cong / Tap Trung / Ho Ve + Tap Hop + 3 preset.
    2) Tong Kim: so bot/phe tu co gian theo FPS (22/16/12/8).
@@ -41,7 +69,7 @@
         try {
           if (isBotCaster(caster)) {
             if (st.fx === 2) { V.fxHidden++; return; }
-            if (st.fx === 1 && !(caster.target && caster.target.ent && (caster.target.ent.goldBoss || caster.target.ent.isWb16 || caster.target.ent.guildBoss))) {
+            if (st.fx === 1 && !((/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765') && caster.target && caster.target.ent && (caster.target.ent.goldBoss || caster.target.ent.isWb16 || caster.target.ent.guildBoss))) {
               var H = gH(), now = performance.now();
               var far = H && caster && Math.hypot(caster.x - H.x, caster.y - H.y) > 380;
               if (far || (caster._fx68 && now - caster._fx68 < 450)) { V.fxThrottled++; return; }
@@ -655,7 +683,7 @@
     document.head.appendChild(css);
     setInterval(function () {
       try {
-        if (window.__v78) return; /* v78: nut Hoat dong o thanh duoi phai, khong tranh nhau gay nhap nhay */
+        if (window.__v78 && isPc) return; /* v78: nut Hoat dong o thanh duoi phai, khong tranh nhau gay nhap nhay */
         var host = document.getElementById('u20r'), b = document.getElementById('actBtn');
         if (!host || !b) return;
         if (b.parentNode !== host) host.appendChild(b);
@@ -898,24 +926,6 @@
       var ang = (i + bot._cyc77 * 5 + t * 2.7) * 2.399963 + Math.random() * 0.5;
       var rad = R.town ? 420 + ((i + bot._cyc77 + t) % 5) * 200 : 360 + ((i + bot._cyc77 + t) % 4) * 240;
       var p = snap(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad * 0.72);
-      active.forEach(function (bot) {
-        if (!bot._pos84 || Math.hypot(bot.x - bot._pos84[0], bot.y - bot._pos84[1]) > 12) {
-          bot._pos84 = [bot.x, bot.y]; bot._pos84T = now; return;
-        }
-        if (now - (bot._pos84T || now) > 5000 && bot._dest77 &&
-            Math.hypot(bot._dest77.x - bot.x, bot._dest77.y - bot.y) > 220) {
-          var dx84 = bot._dest77.x - bot.x, dy84 = bot._dest77.y - bot.y;
-          var dd84 = Math.hypot(dx84, dy84) || 1;
-          var np84 = snap84(bot.x + dx84 / dd84 * 110, bot.y + dy84 / dd84 * 110);
-          if (Math.hypot(np84[0] - bot.x, np84[1] - bot.y) < 40) {
-            /* ket trong hoc tuong o cong thanh: dua thang toi diem den
-               (diem den da snap walkable, cach cac bot khac) */
-            np84 = [bot._dest77.x, bot._dest77.y];
-          }
-          bot.x = np84[0]; bot.y = np84[1];
-          bot._pos84 = [bot.x, bot.y]; bot._pos84T = now; V84.nudged = (V84.nudged || 0) + 1;
-        }
-      });
       var minD = 1e9;
       active.forEach(function (o) {
         if (o === bot) return;
@@ -953,8 +963,9 @@
         if (bot._party || bot.hostile || bot.departing || bot.fleeing) return;
         if (R.town && bot.target) bot.target = null;
         if (bot.target) return;
-        if (R.town && i >= 8) {
-          if (typeof bot.departT !== 'number' || bot.departT > 2 + (i - 8) * 2) bot.departT = 2 + (i - 8) * 2;
+        var townCap77 = isPc ? 8 : 12;
+        if (R.town && i >= townCap77) {
+          if (typeof bot.departT !== 'number' || bot.departT > 2 + (i - townCap77) * 2) bot.departT = 2 + (i - townCap77) * 2;
           return;
         }
         if (!bot._dest77) newDest(bot, i, active);
@@ -1160,7 +1171,7 @@
         var b = document.getElementById('actBtn');
         if (bar && b) {
           if (b.parentNode !== bar) bar.insertBefore(b, bar.children[Math.max(0, bar.children.length - 1)] || null);
-          b.className = 'u20mi'; if (!window.__v78) b.textContent = 'Hoạt động'; b.title = 'Hoạt động';
+          b.className = 'u20mi'; if (!(window.__v78 && isPc)) b.textContent = 'Hoạt động'; b.title = 'Hoạt động';
           b.style.display = ''; b.style.visibility = 'visible'; b.style.opacity = '1';
           if (!b.__v77) {
             b.__v77 = true;
@@ -1176,7 +1187,7 @@
         if (bar && !document.getElementById('pcChungBtn')) {
           var cb = document.createElement('button');
           cb.id = 'pcChungBtn'; cb.type = 'button'; cb.className = 'u20mi';
-          if (!window.__v78) cb.textContent = '☰ Chung'; cb.title = 'Bảng chung';
+          if (!(window.__v78 && isPc)) cb.textContent = '☰ Chung'; cb.title = 'Bảng chung';
           cb.addEventListener('click', function (ev) {
             ev.preventDefault(); ev.stopPropagation();
             var sh = document.getElementById('minhudSheet');
@@ -1307,6 +1318,7 @@
 
   /* ---- Bot tan khoi Ba Lang: quota zone ---- */
   function zoneTick() {
+    if (!isPc) return; /* v88 rollback mobile: quota zone chi PC */
     try {
       if (typeof S === 'undefined' || !S || !S.fac || !Array.isArray(S.aiBots)) return;
       if (typeof R !== 'undefined' && R && (R._gbRush || R.dg || R.tk || R.tkBattle || R.phBattle || R.arenaMatch)) return;
@@ -1622,6 +1634,7 @@
     warBtnTick();
   }
   function warBtnTick() {
+    if (!(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765')) return; /* v88: bang chien/giao dich chi PC */
     try {
       /* bo nut bang chien o cum goc phai tren + nut Giao Dich */
       var old = document.getElementById('v81WarBtn');
@@ -1706,6 +1719,7 @@
 
   /* ---- Bot tan khoi Ba Lang: thanh giu 6, con lai bai luyen cap ---- */
   function zoneTick81() {
+    if (!(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765')) return;
     try {
       rosterTick();
       if (typeof S === 'undefined' || !S || !S.fac || !Array.isArray(S.aiBots)) return;
@@ -1786,7 +1800,8 @@
     } catch (e) {}
   }
   function wrapDraw81() {
-    try {
+    if (!(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765')) return;
+      try {
       if (typeof drawAiBot !== 'function' || drawAiBot.__v81) return;
       var orig = drawAiBot;
       var wrapped = function (ctx, bot) {
@@ -1805,7 +1820,8 @@
 
   /* ---- Sach ttk/vlmt: dung mac dinh an 100 o moi duong bam ---- */
   function wrapBook81() {
-    try {
+    if (!(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765')) return;
+      try {
       if (typeof bookUse === 'function' && !bookUse.__v81) {
         var origBook = bookUse;
         var wrappedBook = function (key) {
@@ -1882,6 +1898,7 @@
   'use strict';
   var V84 = window.__v84 = { book: 0, relabel: 0, town: 0, departed: 0,
     spread: 0, soloHeld: 0, champion: null, attackers: 0, maxAttackers: 0 };
+  if (!(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765')) return; /* v88 rollback mobile: solo/book/town4 chi PC */
   function warOn84() { try { return !S || S.guildWar !== 0; } catch (e) { return true; } }
 
   /* ---------- (1) Sach ttk/vlmt: nut chinh "Dung 100" ---------- */
@@ -2137,6 +2154,7 @@
 (function () {
   'use strict';
   var V85 = window.__v85 = { boss: 0, driven: 0, casts: 0 };
+  if (!(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765')) return; /* v88: boss drive chi PC, mobile ve cu */
   function findBoss() {
     try {
       if (typeof R === 'undefined' || !R) return null;
@@ -2172,157 +2190,9 @@
   V85.bossTick = bossTick;
 })();
 
-/* ===== v86 (1.4.175) — Thanh 18/12 12:48 mobile: sua khung chung
-   gon gang. Anh chup: sheet tran cao (hang tren + Giang Ho/Save/
-   Suu Tam bi cat), nut chien thuat/P phinh to, icon tron lech co.
-   Chi mobile (khong localhost): sheet vua man, chip/town gon 1-2
-   hang, v68bar luoi deu 5+3 nut cao 30px, icon grid 7 o 48px
-   vien vang dam sac net, tracker gon. Khong doi chuc nang. */
-(function () {
-  'use strict';
-  if ((/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765')) return;
-  var V86 = window.__v86 = { css: 0 };
-  var css = document.createElement('style'); css.id = 'mobSheet86';
-  css.textContent = [
-    '#minhudSheet{width:min(560px,96vw)!important;max-height:calc(100dvh - 14px)!important;top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;padding:8px!important;gap:5px!important;overflow-y:auto!important;overflow-x:hidden!important;border:2px solid #c9a959!important;border-radius:14px!important;box-sizing:border-box!important}',
-    'body.u20 #minhudSheet #topCtl{gap:5px!important}',
-    'body.u20 #minhudSheet #topCtl .chip,body.u20 #minhudSheet #topCtl #mswBtn{height:29px!important;min-height:29px!important;padding:0 8px!important;font-size:11.5px!important;font-weight:700!important;flex:1 1 30%!important;width:auto!important;white-space:nowrap!important}',
-    'body.u20 #minhudSheet #topCtl #modeSw{flex:1 1 30%!important}',
-    'body.u20 #minhudSheet #townBar{gap:5px!important}',
-    'body.u20 #minhudSheet #townBar .btn{height:29px!important;min-height:29px!important;font-size:11.5px!important;font-weight:700!important;padding:0 6px!important}',
-    '#v68bar{display:grid!important;grid-template-columns:repeat(5,1fr)!important;gap:5px!important;width:100%!important}',
-    '#v68bar button{min-width:0!important;width:100%!important;height:31px!important;padding:2px 3px!important;font-size:11px!important;font-weight:800!important;white-space:nowrap!important;overflow:hidden!important;border:1.5px solid rgba(245,197,66,.8)!important;border-radius:9px!important;color:#ffe9b0!important;text-shadow:0 1px 2px #000!important;box-sizing:border-box!important}',
-    '#v68bar button:nth-child(6),#v68bar button:nth-child(7),#v68bar button:nth-child(8){grid-column:span 1}',
-    '#v68bar button:nth-child(6){grid-column:1/3}#v68bar button:nth-child(7){grid-column:3/4}#v68bar button:nth-child(8){grid-column:4/6}',
-    '#minhudGrid{gap:5px!important;justify-content:center!important;align-content:start!important}',
-    'body.u20 #minhudGrid .u20rb{width:48px!important;height:48px!important;font-size:9px!important;font-weight:800!important;line-height:1.1!important;border:2px solid #c9a959!important;box-shadow:0 2px 6px rgba(0,0,0,.75),inset 0 0 0 1px #000!important;color:#ffe9a8!important;text-shadow:0 1px 2px #000!important;filter:saturate(1.25) contrast(1.08)!important}',
-    'body.u20 #minhudGrid #u20mail,body.u20 #minhudGrid #u20stb,body.u20 #minhudGrid #u20tt,body.u20 #minhudGrid #u20pt,body.u20 #minhudGrid #u20ride,body.u20 #minhudGrid .u20sq{zoom:1.84!important;filter:saturate(1.3) contrast(1.1) drop-shadow(0 2px 3px rgba(0,0,0,.8))!important}',
-    'body.u20.u2s #minhudGrid #u20mail,body.u20.u2s #minhudGrid #u20stb,body.u20.u2s #minhudGrid #u20tt,body.u20.u2s #minhudGrid #u20pt,body.u20.u2s #minhudGrid #u20ride,body.u20.u2s #minhudGrid .u20sq{zoom:1.65!important}',
-    'body.u20 #minhudGrid .u20mi{zoom:1.6!important;filter:saturate(1.3) contrast(1.1) drop-shadow(0 2px 3px rgba(0,0,0,.8))!important}',
-    'body.u20.u2s #minhudGrid .u20mi{zoom:1.41!important}',
-    '#minhudTrk{padding:4px 6px!important;font-size:11px!important}',
-    '#minhudSheet::-webkit-scrollbar{width:0!important;height:0!important}',
-    '#minhudSheet #u20act,#minhudSheet #actBtn,#minhudSheet #pcChungBtn{display:none!important}'
-  ].join('\n');
-  (document.head || document.documentElement).appendChild(css);
-  V86.css = 1;
-  /* Thanh 18/12 12:49: bo icon Hoat dong + ☰ trong khung chung
-     (giu nut ngoai man choi/top row). An theo id + text ☰/Chung/
-     Hoat dong trong sheet, quet nhe khi sheet mo. */
-  V86.hidden = 0;
-  function hide86() {
-    try {
-      var sh = document.getElementById('minhudSheet');
-      if (!sh) return;
-      sh.querySelectorAll('button,a,[role="button"]').forEach(function (b) {
-        if (b.id === 'v68bar') return;
-        var t = (b.textContent || '').replace(/\s+/g, ' ').trim();
-        var ti = b.title || '';
-        if (b.id === 'u20act' || b.id === 'actBtn' || b.id === 'pcChungBtn' ||
-            t === '☰' || t.indexOf('☰') >= 0 || t === 'Chung' ||
-            t === 'Hoạt động' || t === 'Hoạt Động' || ti === 'Hoạt động' || ti === 'Bảng chung') {
-          if (b.style.display !== 'none') { b.style.setProperty('display', 'none', 'important'); V86.hidden++; }
-        }
-      });
-    } catch (e) {}
-  }
-  hide86(); setInterval(hide86, 900); V86.hide = hide86;
-})();
-
-/* ===== v87 (1.4.176) — Thanh 18/12 13:00 mobile: khung chung
-   van y nguyen + bot khong danh quai.
-   Root khung chung: app mobile Capacitor cung hostname
-   "localhost" (khong cong, https) nen v86 tuong PC va return.
-   PC that = localhost:8765. Nay nhan dien PC theo cong 8765,
-   mobile (localhost khong cong / Capacitor bridge) nhan CSS
-   khung chung gon + bo Hoat dong/☰ trong sheet (ke ca icon
-   khien khong chu, data-mhkey more).
-   Bot khong danh quai: lop tan cum/walker xoa target + gan
-   diem den lien tuc. Nay ngoai thanh (co quai song), bot
-   khong hostile/party khoa quai gan nhat <=1000px, xoa
-   _dest77/_dest76 de walker khong keo di, aiTimer rut ngan. */
-(function () {
-  'use strict';
-  var isPc87 = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765') && String(location.port) === '8765';
-  var V87 = window.__v87 = { pc: isPc87, css: 0, hidden: 0, driven: 0, targeting: 0 };
-  if (!isPc87) {
-    var old = document.getElementById('mobSheet87'); if (old) old.remove();
-    var css = document.createElement('style'); css.id = 'mobSheet87';
-    css.textContent = [
-      '#minhudSheet{width:min(640px,97vw)!important;max-height:calc(100dvh - 10px)!important;top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%)!important;padding:7px!important;gap:4px!important;overflow-y:auto!important;overflow-x:hidden!important;border:2px solid #c9a959!important;border-radius:14px!important;box-sizing:border-box!important;z-index:9999!important}',
-      'body.u20 #minhudSheet #topCtl{gap:4px!important}',
-      'body.u20 #minhudSheet #topCtl .chip,body.u20 #minhudSheet #topCtl #mswBtn{height:27px!important;min-height:27px!important;padding:0 7px!important;font-size:11px!important;font-weight:700!important;flex:1 1 22%!important;width:auto!important;white-space:nowrap!important}',
-      'body.u20 #minhudSheet #topCtl #modeSw{flex:1 1 22%!important}',
-      'body.u20 #minhudSheet #townBar{gap:4px!important}',
-      'body.u20 #minhudSheet #townBar .btn{height:27px!important;min-height:27px!important;font-size:11px!important;font-weight:700!important;padding:0 5px!important}',
-      '#v68bar{display:grid!important;grid-template-columns:repeat(5,1fr)!important;gap:4px!important;width:100%!important}',
-      '#v68bar button{min-width:0!important;width:100%!important;height:29px!important;padding:2px 3px!important;font-size:11px!important;font-weight:800!important;white-space:nowrap!important;overflow:hidden!important;border:1.5px solid rgba(245,197,66,.85)!important;border-radius:9px!important;color:#ffe9b0!important;text-shadow:0 1px 2px #000!important;box-sizing:border-box!important}',
-      '#v68bar button:nth-child(6){grid-column:1/3}#v68bar button:nth-child(7){grid-column:3/4}#v68bar button:nth-child(8){grid-column:4/6}',
-      '#minhudGrid{gap:4px!important;justify-content:center!important;align-content:start!important}',
-      'body.u20 #minhudGrid .u20rb{width:44px!important;height:44px!important;font-size:8.5px!important;font-weight:800!important;line-height:1.1!important;border:2px solid #c9a959!important;box-shadow:0 2px 6px rgba(0,0,0,.75),inset 0 0 0 1px #000!important;color:#ffe9a8!important;text-shadow:0 1px 2px #000!important;filter:saturate(1.3) contrast(1.1)!important}',
-      'body.u20 #minhudGrid #u20mail,body.u20 #minhudGrid #u20stb,body.u20 #minhudGrid #u20tt,body.u20 #minhudGrid #u20pt,body.u20 #minhudGrid #u20ride,body.u20 #minhudGrid .u20sq{zoom:1.69!important;filter:saturate(1.35) contrast(1.12) drop-shadow(0 2px 3px rgba(0,0,0,.8))!important}',
-      'body.u20.u2s #minhudGrid #u20mail,body.u20.u2s #minhudGrid #u20stb,body.u20.u2s #minhudGrid #u20tt,body.u20.u2s #minhudGrid #u20pt,body.u20.u2s #minhudGrid #u20ride,body.u20.u2s #minhudGrid .u20sq{zoom:1.52!important}',
-      'body.u20 #minhudGrid .u20mi{zoom:1.47!important;filter:saturate(1.35) contrast(1.12) drop-shadow(0 2px 3px rgba(0,0,0,.8))!important}',
-      'body.u20.u2s #minhudGrid .u20mi{zoom:1.29!important}',
-      '#minhudTrk{padding:3px 5px!important;font-size:10.5px!important}',
-      '#minhudSheet::-webkit-scrollbar{width:0!important;height:0!important}',
-      '#minhudSheet #u20act,#minhudSheet #actBtn,#minhudSheet #pcChungBtn,#minhudGrid [data-mhkey="u:u20menu:more"]{display:none!important}'
-    ].join('\n');
-    (document.head || document.documentElement).appendChild(css);
-    V87.css = 1;
-    function hide87() {
-      try {
-        var sh = document.getElementById('minhudSheet'); if (!sh) return;
-        sh.querySelectorAll('button,a,[role="button"],[data-mhkey]').forEach(function (b) {
-          var t = (b.textContent || '').replace(/\s+/g, ' ').trim();
-          var ti = b.title || '', mk = b.getAttribute && b.getAttribute('data-mhkey') || '';
-          if (b.id === 'u20act' || b.id === 'actBtn' || b.id === 'pcChungBtn' ||
-              mk === 'u:u20menu:more' || t === '☰' || t.indexOf('☰') >= 0 ||
-              t === 'Chung' || t === 'Hoạt động' || t === 'Hoạt Động' ||
-              ti === 'Hoạt động' || ti === 'Bảng chung') {
-            if (b.style.display !== 'none') { b.style.setProperty('display', 'none', 'important'); V87.hidden++; }
-          }
-        });
-      } catch (e) {}
-    }
-    hide87(); setInterval(hide87, 700); V87.hide = hide87;
-  }
-  /* Bot danh quai: khoa quai gan nhat, walker khong keo di */
-  function hunt87() {
-    try {
-      if (typeof R === 'undefined' || !R || !Array.isArray(R.aiBotsActive)) return;
-      if (R.tk || R.tkBattle || R.phBattle || R.arenaMatch || R.dg) return;
-      var foes = (R.enemies || []).filter(function (en) {
-        return en && !en.dead && en.hp > 0 && typeof en.x === 'number';
-      });
-      if (!foes.length) { V87.targeting = 0; return; }
-      var n = 0;
-      R.aiBotsActive.forEach(function (bot) {
-        if (!bot || bot.removed || bot.hp <= 0 || bot._party || bot.hostile || bot.fleeing) return;
-        if (bot.target && bot.target.type === 'hero') return;
-        var best = null, bd = 1e18;
-        foes.forEach(function (en) {
-          var d = Math.hypot(en.x - bot.x, en.y - bot.y);
-          if (d < bd) { bd = d; best = en; }
-        });
-        if (!best || bd > 1100) return;
-        bot._dest77 = null; bot._dest76 = null;
-        bot.departing = false;
-        if (!bot.target || bot.target.type !== 'monster' || bot.target.ent !== best) {
-          bot.target = { type: 'monster', ent: best, x: best.x, y: best.y };
-          V87.driven++;
-        } else { bot.target.x = best.x; bot.target.y = best.y; }
-        if (typeof bot.aiTimer === 'number' && bot.aiTimer > 0.12) bot.aiTimer = 0.12;
-        n++;
-      });
-      V87.targeting = n;
-    } catch (e) {}
-  }
-  hunt87(); setInterval(hunt87, 250); V87.hunt = hunt87;
-})();
-
-/* ===== v87b mobile restore: PC layers gated by port 8765 above;
-   mobile roster ve 44, Ba Lang 8 bot, nut KTC/Kho chung hien lai */
+/* ===== v88 rollback mobile ve truoc dot sua PC (1.4.166): PC layers
+   gated port 8765; mobile chi don save bi tran (roster 44,
+   xoa pc60keep, hien lai nut KTC/Kho chung), khong doi hanh vi cu */
 (function () {
   'use strict';
   var isPc = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port) === '8765';
@@ -2366,17 +2236,6 @@
         }
       }
       V.roster = S.aiBots.length;
-      /* Ba Lang mobile 8 bot: zone town cho 8 bot luan phien */
-      var sorted = S.aiBots.slice().sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; });
-      var n = sorted.length; if (!n) return;
-      var offset = Math.floor(Date.now() / 180000) % n, townIds = {};
-      for (var k = 0; k < Math.min(8, n); k++) townIds[sorted[(offset + k) % n].id] = 1;
-      var maxField = Math.min(12, Math.max(6, S.stage || 1));
-      sorted.forEach(function (e, idx) {
-        var want = townIds[e.id] ? 'town' : 'stage_' + (1 + (idx % maxField));
-        if (e.zone !== want) { e.zone = want; e.homeZone = null; }
-      });
-      V.town = Math.min(8, n);
     } catch (e) {}
   }
   tick(); setInterval(tick, 900); V.tick = tick;
