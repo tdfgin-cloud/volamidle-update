@@ -1,0 +1,80 @@
+/* Võ Lâm Idle mod — touch controls graft.
+ *
+ * Loaded after all stock stylesheets (see index.html), so these rules win
+ * over the game's own HUD CSS at equal specificity; !important is used
+ * only where the stock rules themselves use it or set inline-ish values.
+ *
+ *  1. Virtual joystick: move the stock 180px pad from bottom-centre to
+ *     the bottom-left corner (MOBA layout) so it never collides with the
+ *     enlarged skill cluster on the right.
+ *  2. Skill pad (#pad): skill buttons 68px, main skill 74px, potions
+ *     46px — up from the stock 34px — kept as a bottom-right cluster.
+ *  3. Top control chips (PK / Xoay chiêu / Chế độ / Auto): taller tap
+ *     targets.
+ */
+
+/* 1. Joystick — bottom-left, comfortable size */
+#vliJoyPad {
+  left: 22px !important;
+  right: auto !important;
+  bottom: 22px !important;
+  transform: none !important;
+  width: 188px !important;
+  height: 188px !important;
+  opacity: 0.6;
+}
+#vliJoyPad.active { opacity: 0.9; }
+
+/* 2. Skill pad — bottom-right cluster with big buttons */
+#pad {
+  width: auto !important;
+  max-width: 78vw;
+  right: 10px !important;
+  bottom: 10px !important;
+  gap: 8px !important;
+}
+#pad .pbtn.sk,
+#pad .pbtn.khinh-cong {
+  width: 68px !important;
+  height: 68px !important;
+}
+#pad .pbtn.mn {
+  width: 74px !important;
+  height: 74px !important;
+}
+#pad .pbtn.pot {
+  width: 46px !important;
+  height: 46px !important;
+  margin-top: 0 !important;
+}
+#pad .pbtn b { font-size: 11px !important; }
+#pad .pbtn em { font-size: 11px !important; }
+#pad .pbtn .sklv { font-size: 12px !important; }
+#pad .hb { gap: 6px !important; align-items: flex-end !important; }
+
+/* 3. Top control chips — modestly larger tap targets */
+#topCtl .chip {
+  min-height: 38px !important;
+  padding: 6px 13px !important;
+  font-size: 13px !important;
+}
+#inBtn {
+  min-height: 38px !important;
+  padding: 6px 13px !important;
+  font-size: 13px !important;
+}
+
+/* The stock theme hides the joystick unless <body> has a "tablog" class
+   that this build of the game never sets, so the pad stays invisible
+   even when the engine turns it on. controls.js mirrors the engine's
+   own show condition (mobile mode + S.joyOn) into a "vljoy" class;
+   while it is present the pad is shown (the modal-open hide in the
+   theme has higher specificity and still wins). */
+body.vljoy #vliJoyPad {
+  display: block !important;
+  pointer-events: auto !important;
+}
+body.vljoy.u20win #vliJoyPad {
+  display: none !important;
+  pointer-events: none !important;
+}
