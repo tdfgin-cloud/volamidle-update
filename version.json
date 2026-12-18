@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: bỏ nút Hoạt động + Chung ở thanh icon dưới phải (Hoạt Động vẫn ở cụm nút tròn góc phải trên như bản gốc); hành trang sửa lại vừa màn hình, đủ 10 cột 60 ô, không cuộn, không mất ô; bot hiện phi phong Vô Cực + hào quang như nhân vật chính.",
+ "changelog": "Bản mới: bot tản khỏi Ba Lăng (thành giữ 6, còn lại đi luyện cấp/làm nhiệm vụ), thêm nút Bật/Tắt Bang Chiến ở cụm nút góc phải trên, bot hiện phi phong Vô Cực + hào quang vàng như nhân vật chính, Tẩy Tủy Kinh/Võ Lâm Mật Tịch bấm Dùng ăn 100 cuốn, bỏ hàng nút Ba Lăng huyện/Cửa hàng/Kỳ Trân Các/Kho chung/Trở lại bãi.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-18",
- "version": "1.4.169"
+ "version": "1.4.170"
 }
