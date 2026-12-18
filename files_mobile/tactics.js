@@ -2240,3 +2240,24 @@
   }
   tick(); setInterval(tick, 900); V.tick = tick;
 })();
+
+/* ===== v89 mobile (1.4.178) — Thanh 18/12: Nhiem vu va Hoat dong
+   y chang nhau. Nguyen nhan: v77 cuop click #u20act mo
+   u20Open('quest','dt') giong nut Nhiem vu. Mobile: Hoat dong
+   mo Su Gia Hoat Dong goc actModal(), Nhiem vu giu panel quest.
+   Chi mobile (khong cong 8765), kenh mobile rieng. */
+(function () {
+  'use strict';
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port) === '8765') return;
+  var last = 0;
+  window.addEventListener('click', function (ev) {
+    var t = ev.target;
+    var btn = t && t.closest ? t.closest('#u20act,#actBtn,.mtslot[data-k="act"]') : null;
+    if (!btn) return;
+    ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+    var now = Date.now(); if (now - last < 600) return; last = now;
+    if (typeof actModal === 'function') actModal();
+    else if (typeof u20Open === 'function') u20Open('quest', 'dt');
+  }, true);
+  window.__v89 = { mobileAct: true };
+})();
