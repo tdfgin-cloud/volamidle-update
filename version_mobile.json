@@ -1,0 +1,11 @@
+{
+ "changelog": "Mobile: khôi phục về cũ trước đợt sửa PC tràn sang; kênh mobile tách riêng khỏi PC.",
+ "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest_mobile.json",
+ "mobile": {
+  "apkUrl": "",
+  "minApkVersion": "1.0.6"
+ },
+ "patchUrl": "",
+ "releaseDate": "2026-12-18",
+ "version": "1.4.177"
+}
