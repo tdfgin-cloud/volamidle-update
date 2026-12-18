@@ -228,7 +228,7 @@
  * dang luoi co nut mo ra/mo vo. Dien thoai (khong phai localhost) khong doi. */
 (function () {
   try {
-    if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+    if (!(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765')) return;
     var css = document.createElement('style');
     css.id = 'pcUiFix';
     css.textContent = [
@@ -275,7 +275,7 @@
 /* PC: DoanhDoanh them ngan luong nhieu nua (+99.999M, mot lan). */
 (function () {
   try {
-    if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+    if (!(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765')) return;
     setInterval(function () {
       try {
         if (typeof S === 'undefined' || !S || String(S.name || '').toLowerCase() !== 'doanhdoanh') return;
@@ -634,7 +634,7 @@
 (function () {
   'use strict';
   var V76 = window.__v76 = { walked: 0, dests: 0, arrived: 0, repath: 0, bookBtn: 0, horses: 0, km: 0, pet: null, actBtn: false };
-  var isPc = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  var isPc = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765');
 
   /* ---- PC: hanh trang vua mot man + nut Hoat dong ---- */
   if (isPc) {
@@ -841,7 +841,7 @@
 (function () {
   'use strict';
   var V77 = window.__v77 = { walked: 0, dests: 0, arrived: 0, capeFix: 0, actBtn: false };
-  var isPc = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  var isPc = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765');
 
   /* ---- Phi phong Vo Cuc ben: ep mantle=10 o tang dung hinh ---- */
   function wrapLook() {
@@ -1228,7 +1228,7 @@
 (function () {
   'use strict';
   var V78 = window.__v78 = { icons: 0, rezoned: 0, departed: 0, zones: {} };
-  var isPc = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  var isPc = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765');
 
   /* ---- Icon Chung + Hoat dong (PC, thanh duoi cung ben phai) ---- */
   var ICON_CHUNG = '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true">'
@@ -1313,7 +1313,7 @@
       var entries = S.aiBots.filter(function (e) { return e && e.id; });
       if (!entries.length) return;
       /* roster tran 59: lop khac bom lai 96, cat ngay theo pc60keep */
-      if (entries.length > 59 && Array.isArray(S.pc60keep) && S.pc60keep.length === 59) {
+      if ((/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765') && entries.length > 59 && Array.isArray(S.pc60keep) && S.pc60keep.length === 59) {
         var ks84 = {}; S.pc60keep.forEach(function (id) { ks84[id] = 1; });
         var kept84 = entries.filter(function (e) { return ks84[e.id]; });
         if (kept84.length === 59) {
@@ -1380,7 +1380,7 @@
      thay board nhay, va chi ghi khi gia tri that su sai. */
 (function () {
   'use strict';
-  if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  if (!(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765')) return;
   var V79 = window.__v79 = { enforced: 0, closed: false };
   try { localStorage.removeItem('pcU20Closed'); } catch (e) {}
   var css = document.createElement('style'); css.id = 'pcUiFix79';
@@ -1507,7 +1507,7 @@
      tien + nut cung be ngang luoi, khong cuon ngang/doc. */
 (function () {
   'use strict';
-  if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  if (!(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765')) return;
   var V80 = window.__v80 = { hidden: 0 };
   var css = document.createElement('style'); css.id = 'pcUiFix80';
   css.textContent = [
@@ -1665,7 +1665,7 @@
   /* ---- Roster PC tran 59 ke ca khi phan bo phai lech ---- */
   function rosterTick() {
     try {
-      if (!/^(localhost|127\.0\.0\.1|)$/.test(location.hostname)) return;
+      if (!(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765')) return;
       if (typeof S === 'undefined' || !S || !S.fac || !Array.isArray(S.aiBots)) return;
       if (S.aiBots.length <= 59) { V81.roster = S.aiBots.length; return; }
       function score(e) { return (e.lvl || 0) + (e.reborn || 0) * 20 + (e.gearTier || 0) * 5; }
@@ -1714,7 +1714,7 @@
       var entries = S.aiBots.filter(function (e) { return e && e.id; });
       if (!entries.length) return;
       /* roster tran 59: lop khac bom lai 96, cat ngay theo pc60keep */
-      if (entries.length > 59 && Array.isArray(S.pc60keep) && S.pc60keep.length === 59) {
+      if ((/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765') && entries.length > 59 && Array.isArray(S.pc60keep) && S.pc60keep.length === 59) {
         var ks84 = {}; S.pc60keep.forEach(function (id) { ks84[id] = 1; });
         var kept84 = entries.filter(function (e) { return ks84[e.id]; });
         if (kept84.length === 59) {
@@ -1730,7 +1730,7 @@
       }
       var maxField = Math.min(12, Math.max(6, S.stage || 1));
       var sorted = entries.slice().sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; });
-      var n = sorted.length, townN = Math.min(6, n);
+      var n = sorted.length, townN = Math.min((/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765') ? 6 : 8, n);
       var offset = Math.floor(Date.now() / 180000) % n;
       var townIds = {};
       for (var k = 0; k < townN; k++) townIds[sorted[(offset + k) % n].id] = 1;
@@ -1746,10 +1746,11 @@
       if (!bossRush && typeof R !== 'undefined' && R && R.town && Array.isArray(R.aiBotsActive)) {
         var active = R.aiBotsActive.filter(function (b) { return b && !b.removed && b.hp > 0 && !b._party && !b.hostile; });
         active.sort(function (a, b) { return (townIds[b.id] ? 1 : 0) - (townIds[a.id] ? 1 : 0); });
-        V81.town = Math.min(active.length, 6);
-        if (active.length > 6) {
+        V81.town = Math.min(active.length, (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765') ? 6 : 8);
+        var cap81 = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765') ? 6 : 8;
+        if (active.length > cap81) {
           var excess = {};
-          active.slice(6).forEach(function (bot) { excess[bot.id] = 1; bot.removed = true; V81.departed++; });
+          active.slice(cap81).forEach(function (bot) { excess[bot.id] = 1; bot.removed = true; V81.departed++; });
           R.aiBotsActive = R.aiBotsActive.filter(function (b) { return b && !excess[b.id]; });
         }
       }
@@ -1841,6 +1842,7 @@
 
   /* ---- Bo khung Ba Lang/Cua hang/KTC/Kho chung/Tro lai bai ---- */
   function hideTop81() {
+    if (!(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765')) return;
     try {
       var names = ['Ba Lăng huyện', 'Cửa hàng', 'Kỳ Trân Các', 'Kho chung', 'Trở lại bãi'];
       document.querySelectorAll('button,select,div,span,a').forEach(function (b) {
@@ -2044,7 +2046,7 @@
       var entries = S.aiBots.filter(function (e) { return e && e.id; });
       if (!entries.length) return;
       /* roster tran 59: lop khac bom lai 96, cat ngay theo pc60keep */
-      if (entries.length > 59 && Array.isArray(S.pc60keep) && S.pc60keep.length === 59) {
+      if ((/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765') && entries.length > 59 && Array.isArray(S.pc60keep) && S.pc60keep.length === 59) {
         var ks84 = {}; S.pc60keep.forEach(function (id) { ks84[id] = 1; });
         var kept84 = entries.filter(function (e) { return ks84[e.id]; });
         if (kept84.length === 59) {
@@ -2060,7 +2062,7 @@
       }
       var maxField = Math.min(12, Math.max(6, S.stage || 1));
       var sorted = entries.slice().sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; });
-      var n = sorted.length, townN = Math.min(4, n);
+      var n = sorted.length, townN = Math.min((/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765') ? 4 : 8, n);
       var offset = Math.floor(Date.now() / 180000) % n;
       var townIds = {};
       for (var k = 0; k < townN; k++) townIds[sorted[(offset + k) % n].id] = 1;
@@ -2080,13 +2082,14 @@
         return b && !b.removed && b.hp > 0 && !b._party && !b.hostile;
       });
       active.sort(function (a, b) { return (townIds[b.id] ? 1 : 0) - (townIds[a.id] ? 1 : 0); });
-      if (active.length > 4) {
+      var cap84 = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765') ? 4 : 8;
+      if (active.length > cap84) {
         var excess = {};
-        active.slice(4).forEach(function (bot) {
+        active.slice(cap84).forEach(function (bot) {
           excess[bot.id] = 1; bot.removed = true; V84.departed++;
         });
         R.aiBotsActive = R.aiBotsActive.filter(function (b) { return b && !excess[b.id]; });
-        active = active.slice(0, 4);
+        active = active.slice(0, cap84);
       }
       V84.town = active.length;
       /* tach cum: bot nao dung gan bot khac <200px (hoac diem den
@@ -2177,7 +2180,7 @@
    vien vang dam sac net, tracker gon. Khong doi chuc nang. */
 (function () {
   'use strict';
-  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  if ((/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765')) return;
   var V86 = window.__v86 = { css: 0 };
   var css = document.createElement('style'); css.id = 'mobSheet86';
   css.textContent = [
@@ -2240,7 +2243,7 @@
    _dest77/_dest76 de walker khong keo di, aiTimer rut ngan. */
 (function () {
   'use strict';
-  var isPc87 = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port) === '8765';
+  var isPc87 = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port)==='8765') && String(location.port) === '8765';
   var V87 = window.__v87 = { pc: isPc87, css: 0, hidden: 0, driven: 0, targeting: 0 };
   if (!isPc87) {
     var old = document.getElementById('mobSheet87'); if (old) old.remove();
@@ -2316,4 +2319,65 @@
     } catch (e) {}
   }
   hunt87(); setInterval(hunt87, 250); V87.hunt = hunt87;
+})();
+
+/* ===== v87b mobile restore: PC layers gated by port 8765 above;
+   mobile roster ve 44, Ba Lang 8 bot, nut KTC/Kho chung hien lai */
+(function () {
+  'use strict';
+  var isPc = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port) === '8765';
+  if (isPc) return;
+  var V = window.__v87mob = { roster: 0, town: 0, unhidden: 0 };
+  function tick() {
+    try {
+      /* hien lai nut bi hideTop81 an tren mobile */
+      var names = ['Ba Lăng huyện', 'Cửa hàng', 'Kỳ Trân Các', 'Kho chung', 'Trở lại bãi'];
+      document.querySelectorAll('button,select,div,span,a').forEach(function (b) {
+        var t = (b.textContent || '').trim().replace(/\s+/g, ' ');
+        if (names.indexOf(t) >= 0 && b.children.length === 0 && b.style.display === 'none') {
+          b.style.removeProperty('display'); b.removeAttribute('aria-hidden'); V.unhidden++;
+        }
+      });
+      if (typeof S === 'undefined' || !S || !Array.isArray(S.aiBots)) return;
+      if (S.pc60keep) delete S.pc60keep;
+      if (S.aiBots.length > 44) {
+        var keep = null;
+        if (Array.isArray(S.guildV59keep) && S.guildV59keep.length === 44) {
+          var ks = {}; S.guildV59keep.forEach(function (id) { ks[id] = 1; });
+          keep = S.aiBots.filter(function (e) { return e && ks[e.id]; });
+          if (keep.length !== 44) keep = null;
+        }
+        if (!keep) {
+          var byFac = {};
+          S.aiBots.forEach(function (e) { if (e && e.fac) (byFac[e.fac] = byFac[e.fac] || []).push(e); });
+          keep = [];
+          Object.keys(byFac).forEach(function (fac) {
+            byFac[fac].slice(0, fac === S.fac ? 2 : 3).forEach(function (e) { keep.push(e); });
+          });
+          if (keep.length > 44) keep = keep.slice(0, 44);
+          if (keep.length === 44) S.guildV59keep = keep.map(function (e) { return e.id; });
+        }
+        if (keep && keep.length === 44) {
+          var kset = {}; keep.forEach(function (e) { kset[e.id] = 1; });
+          S.aiBots = keep;
+          if (typeof R !== 'undefined' && R && Array.isArray(R.aiBotsActive))
+            R.aiBotsActive = R.aiBotsActive.filter(function (b) { return b && kset[b.id]; });
+          try { if (typeof save === 'function') save(); } catch (e) {}
+        }
+      }
+      V.roster = S.aiBots.length;
+      /* Ba Lang mobile 8 bot: zone town cho 8 bot luan phien */
+      var sorted = S.aiBots.slice().sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; });
+      var n = sorted.length; if (!n) return;
+      var offset = Math.floor(Date.now() / 180000) % n, townIds = {};
+      for (var k = 0; k < Math.min(8, n); k++) townIds[sorted[(offset + k) % n].id] = 1;
+      var maxField = Math.min(12, Math.max(6, S.stage || 1));
+      sorted.forEach(function (e, idx) {
+        var want = townIds[e.id] ? 'town' : 'stage_' + (1 + (idx % maxField));
+        if (e.zone !== want) { e.zone = want; e.homeZone = null; }
+      });
+      V.town = Math.min(8, n);
+    } catch (e) {}
+  }
+  tick(); setInterval(tick, 900); V.tick = tick;
 })();
