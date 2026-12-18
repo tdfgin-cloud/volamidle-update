@@ -1071,6 +1071,11 @@
         S.pc60keep.forEach(function (id) { keepSet[id] = 1; });
         if (S.aiBots.length > 59)
           S.aiBots = S.aiBots.filter(function (e) { return e && keepSet[e.id]; });
+      try {
+        var defs = (typeof AI_BOT_DEFS !== 'undefined') ? AI_BOT_DEFS : window.AI_BOT_DEFS;
+        if (Array.isArray(defs)) for (var di = defs.length - 1; di >= 0; di--)
+          if (!defs[di] || !keepSet[defs[di].id]) defs.splice(di, 1);
+      } catch (e) {}
         try {
           var defs = (typeof AI_BOT_DEFS !== 'undefined') ? AI_BOT_DEFS : window.AI_BOT_DEFS;
           if (Array.isArray(defs) && defs.length > 59) {
@@ -1540,4 +1545,247 @@
     } catch (e) {}
   }
   wrapCape80(); setInterval(wrapCape80, 1500);
+})();
+
+/* ===== v81 (1.4.170) — Thanh 18/12 11:14-11:18: bot van ket Ba
+   Lang rat nhieu, them bat/tat bang chien, bot chua hien phi
+   phong nhu minh, tay tuy kinh van dung 1 lan 1 cuon.
+   Root causes: (1) pc60keep khong du 59 (phan bo phai lech) thi
+   pc60 return mai, roster PC o lai 100 bot + rush 44; scheduler
+   engine keo zone town ve 24 moi 20s, quota v78 2.5s moi rut.
+   (2) Bang chien da co S.guildWar trong bang Bang Hoi nhung nut
+   bi disable khi chua chon phe + kho thay. (3) rows.mantle=10
+   nhung lop cape bi than/ngua che, hao quang chi theo tier hero.
+   (4) Wrap u2BagUse chua du: modal dung thang bookUse. */
+(function () {
+  'use strict';
+  var V81 = window.__v81 = { town: 0, departed: 0, cape: 0, aura: 0, book: 0 };
+  function warOn() { try { return !S || S.guildWar !== 0; } catch (e) { return true; } }
+  V81.warOn = warOn;
+
+  /* ---- Bat/tat bang chien: nut tron trong cum goc phai tren ---- */
+  function warBtnTick() {
+    try {
+      var bd = document.getElementById('u20r');
+      if (!bd) return;
+      var b = document.getElementById('v81WarBtn');
+      if (!b) {
+        b = document.createElement('button');
+        b.id = 'v81WarBtn'; b.type = 'button';
+        var row = bd.querySelector('.u20r-row:last-child') || bd;
+        row.appendChild(b);
+        b.addEventListener('click', function (ev) {
+          ev.preventDefault(); ev.stopPropagation();
+          if (typeof S === 'undefined' || !S) return;
+          S.guildWar = warOn() ? 0 : 1;
+          if (!S.guildWar) {
+            try {
+              if (typeof R !== 'undefined' && R) {
+                R._gbRush = 0;
+                (R.aiBotsActive || []).forEach(function (bot) {
+                  if (!bot) return;
+                  bot._warHostile = 0; bot._warTarget = null;
+                  if (!bot._grudgeHostile && !bot._revenge) { bot.hostile = false; bot.pkMode = 0; }
+                  if (bot.target && (bot.target.type === 'hero' || bot.target.type === 'bot')) bot.target = null;
+                });
+              }
+            } catch (e) {}
+          }
+          try { if (typeof save === 'function') save(); } catch (e) {}
+          try { if (typeof toast === 'function') toast(S.guildWar ? '⚔️ Bang Chiến: ĐANG BẬT' : '🕊️ Bang Chiến: ĐÃ TẮT'); } catch (e) {}
+          warBtnTick();
+        }, true);
+      }
+      var on = warOn();
+      var label = on ? 'Bang Chiến\nBật' : 'Bang Chiến\nTắt'; b.style.whiteSpace = 'pre-line'; b.style.fontSize = '9px'; b.style.lineHeight = '1.1';
+      if (b.textContent !== label) b.textContent = label;
+      b.title = on ? 'Bấm để tắt bang chiến' : 'Bấm để bật bang chiến';
+      b.style.opacity = on ? '1' : '0.55';
+    } catch (e) {}
+  }
+  warBtnTick(); setInterval(warBtnTick, 1200);
+
+  /* ---- Roster PC tran 59 ke ca khi phan bo phai lech ---- */
+  function rosterTick() {
+    try {
+      if (!/^(localhost|127\.0\.0\.1|)$/.test(location.hostname)) return;
+      if (typeof S === 'undefined' || !S || !S.fac || !Array.isArray(S.aiBots)) return;
+      if (S.aiBots.length <= 59) { V81.roster = S.aiBots.length; return; }
+      function score(e) { return (e.lvl || 0) + (e.reborn || 0) * 20 + (e.gearTier || 0) * 5; }
+      var keep = [];
+      if (Array.isArray(S.pc60keep) && S.pc60keep.length === 59) {
+        var ks = {}; S.pc60keep.forEach(function (id) { ks[id] = 1; });
+        keep = S.aiBots.filter(function (e) { return e && ks[e.id]; });
+      }
+      if (keep.length !== 59) {
+        var byFac = {};
+        S.aiBots.forEach(function (e) { if (e && e.fac) (byFac[e.fac] = byFac[e.fac] || []).push(e); });
+        keep = [];
+        Object.keys(byFac).forEach(function (fac) {
+          byFac[fac].slice().sort(function (a, b) { return score(b) - score(a); })
+            .slice(0, fac === S.fac ? 3 : 4).forEach(function (e) { keep.push(e); });
+        });
+        if (keep.length > 59) keep = keep.slice().sort(function (a, b) { return score(b) - score(a); }).slice(0, 59);
+        if (keep.length < 59) {
+          var have = {}; keep.forEach(function (e) { have[e.id] = 1; });
+          S.aiBots.slice().sort(function (a, b) { return score(b) - score(a); })
+            .forEach(function (e) { if (keep.length < 59 && e && !have[e.id]) { keep.push(e); have[e.id] = 1; } });
+        }
+        S.pc60keep = keep.map(function (e) { return e.id; });
+      }
+      var keepSet = {}; keep.forEach(function (e) { keepSet[e.id] = 1; });
+      S.aiBots = S.aiBots.filter(function (e) { return e && keepSet[e.id]; });
+      try {
+        var defs = (typeof AI_BOT_DEFS !== 'undefined') ? AI_BOT_DEFS : window.AI_BOT_DEFS;
+        if (Array.isArray(defs)) for (var di = defs.length - 1; di >= 0; di--)
+          if (!defs[di] || !keepSet[defs[di].id]) defs.splice(di, 1);
+      } catch (e) {}
+      if (typeof R !== 'undefined' && R && Array.isArray(R.aiBotsActive))
+        R.aiBotsActive = R.aiBotsActive.filter(function (b) { return b && keepSet[b.id]; });
+      V81.roster = S.aiBots.length;
+      try { if (typeof save === 'function') save(); } catch (e) {}
+    } catch (e) {}
+  }
+
+  /* ---- Bot tan khoi Ba Lang: thanh giu 6, con lai bai luyen cap ---- */
+  function zoneTick81() {
+    try {
+      rosterTick();
+      if (typeof S === 'undefined' || !S || !S.fac || !Array.isArray(S.aiBots)) return;
+      if (typeof R !== 'undefined' && R && (R.dg || R.tk || R.tkBattle || R.phBattle || R.arenaMatch)) return;
+      var bossRush = typeof R !== 'undefined' && R && R._gbRush && warOn();
+      var entries = S.aiBots.filter(function (e) { return e && e.id; });
+      if (!entries.length) return;
+      var maxField = Math.min(12, Math.max(6, S.stage || 1));
+      var sorted = entries.slice().sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; });
+      var n = sorted.length, townN = Math.min(6, n);
+      var offset = Math.floor(Date.now() / 180000) % n;
+      var townIds = {};
+      for (var k = 0; k < townN; k++) townIds[sorted[(offset + k) % n].id] = 1;
+      sorted.forEach(function (e, idx) {
+        var want = townIds[e.id] ? 'town' : 'stage_' + (1 + (idx % maxField));
+        if (!bossRush && e.zone !== want) { e.zone = want; e.homeZone = null; }
+        e._act71 = townIds[e.id] ? 'quest' : 'grind';
+        if (e.nextZoneT != null && typeof R !== 'undefined' && R && R._botGameT != null)
+          e.nextZoneT = Math.max(e.nextZoneT, R._botGameT + 240);
+      });
+      V81.zones = {};
+      entries.forEach(function (e) { V81.zones[e.zone] = (V81.zones[e.zone] || 0) + 1; });
+      if (!bossRush && typeof R !== 'undefined' && R && R.town && Array.isArray(R.aiBotsActive)) {
+        var active = R.aiBotsActive.filter(function (b) { return b && !b.removed && b.hp > 0 && !b._party && !b.hostile; });
+        active.sort(function (a, b) { return (townIds[b.id] ? 1 : 0) - (townIds[a.id] ? 1 : 0); });
+        V81.town = Math.min(active.length, 6);
+        if (active.length > 6) {
+          var excess = {};
+          active.slice(6).forEach(function (bot) { excess[bot.id] = 1; bot.removed = true; V81.departed++; });
+          R.aiBotsActive = R.aiBotsActive.filter(function (b) { return b && !excess[b.id]; });
+        }
+      }
+    } catch (e) {}
+  }
+  zoneTick81(); setInterval(zoneTick81, 700);
+  V81.zoneTick = zoneTick81;
+
+  /* ---- Phi phong Vo Cuc ve truc tiep lop cape goc + hao quang ---- */
+  function capeUrl(bot) {
+    var sx = bot.sex ? 'f' : 'm';
+    var act = bot.act || 'st', code;
+    if (bot.mounted !== false) code = act === 'run' ? 'hr01' : (act === 'at' ? 'ha01' : 'ha01');
+    else code = act === 'run' ? 'rn01' : (act === 'at' ? 'at01' : 'st03');
+    var prefix = sx === 'f' ? 'pifeng10_' : '20100607010_';
+    return 'spr/jxchar/' + sx + '/' + prefix + code + '.spr';
+  }
+  function drawCape81(ctx, bot) {
+    try {
+      var t = performance.now() / 1000 + (bot.x % 7);
+      var pulse = 0.5 + 0.5 * Math.sin(t * 3.5);
+      ctx.save();
+      ctx.globalAlpha = 0.22 + 0.14 * pulse;
+      ctx.fillStyle = '#ffd24a';
+      ctx.beginPath(); ctx.ellipse(bot.x, bot.y, 30 + pulse * 5, 12 + pulse * 2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.65 + 0.3 * pulse;
+      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.ellipse(bot.x, bot.y, 30 + pulse * 5, 12 + pulse * 2, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore(); V81.aura++;
+      var pack = window.JXSPR && window.JXSPR.pack;
+      if (pack && pack.drawSheet) {
+        var url = capeUrl(bot);
+        if (pack.loadSheet && !bot._capeLoad81) { bot._capeLoad81 = url; try { pack.loadSheet(url); } catch (e) {} }
+        var sh = pack.getSheet ? pack.getSheet(url) : null;
+        var per = sh && sh.per ? sh.per : 8;
+        var frame = Math.floor(t * 8) % per;
+        var scale = (typeof HERO_SCALE !== 'undefined' ? HERO_SCALE : 0.9) * 0.9 * 0.6;
+        if (pack.drawSheet(ctx, url, { dir: bot.dir || 0, frame: frame, per: per, x: bot.x, y: bot.y, scale: scale, cx: 160, cy: 202 })) V81.cape++;
+      }
+    } catch (e) {}
+  }
+  function wrapDraw81() {
+    try {
+      if (typeof drawAiBot !== 'function' || drawAiBot.__v81) return;
+      var orig = drawAiBot;
+      var wrapped = function (ctx, bot) {
+        if (bot && !bot.removed && bot.hp > 0) {
+          if (!bot._cape81) { bot._cape81 = 1; bot._lookCache = null; }
+          drawCape81(ctx, bot);
+        }
+        return orig(ctx, bot);
+      };
+      wrapped.__v81 = true;
+      window.drawAiBot = wrapped;
+      try { drawAiBot = wrapped; } catch (e) {}
+    } catch (e) {}
+  }
+  wrapDraw81(); setInterval(wrapDraw81, 1200);
+
+  /* ---- Sach ttk/vlmt: dung mac dinh an 100 o moi duong bam ---- */
+  function wrapBook81() {
+    try {
+      if (typeof bookUse === 'function' && !bookUse.__v81) {
+        var origBook = bookUse;
+        var wrappedBook = function (key) {
+          if ((key === 'ttk' || key === 'vlmt') && !window.__v81bookGuard &&
+              typeof window.__useBook100 === 'function') {
+            window.__v81bookGuard = true; V81.book++;
+            try { return window.__useBook100(key); }
+            finally { window.__v81bookGuard = false; }
+          }
+          return origBook.apply(null, arguments);
+        };
+        wrappedBook.__v81 = true;
+        window.bookUse = wrappedBook;
+        try { bookUse = wrappedBook; } catch (e) {}
+      }
+      if (typeof u2BagUse === 'function' && !u2BagUse.__v81) {
+        var origBag = u2BagUse;
+        var wrappedBag = function (key) {
+          if ((key === 'ttk' || key === 'vlmt') && !window.__v81bookGuard &&
+              typeof window.__useBook100 === 'function') {
+            window.__v81bookGuard = true; V81.book++;
+            try { return window.__useBook100(key); }
+            finally { window.__v81bookGuard = false; }
+          }
+          return origBag.apply(null, arguments);
+        };
+        wrappedBag.__v81 = true;
+        window.u2BagUse = wrappedBag;
+        try { u2BagUse = wrappedBag; } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  wrapBook81(); setInterval(wrapBook81, 800);
+
+  /* ---- Bo khung Ba Lang/Cua hang/KTC/Kho chung/Tro lai bai ---- */
+  function hideTop81() {
+    try {
+      var names = ['Ba Lăng huyện', 'Cửa hàng', 'Kỳ Trân Các', 'Kho chung', 'Trở lại bãi'];
+      document.querySelectorAll('button,select,div,span,a').forEach(function (b) {
+        var t = (b.textContent || '').trim().replace(/\s+/g, ' ');
+        if (names.indexOf(t) >= 0 && b.id !== 'v81WarBtn' && b.children.length === 0) {
+          b.style.setProperty('display', 'none', 'important');
+          b.setAttribute('aria-hidden', 'true');
+        }
+      });
+    } catch (e) {}
+  }
+  hideTop81(); setInterval(hideTop81, 900);
 })();
