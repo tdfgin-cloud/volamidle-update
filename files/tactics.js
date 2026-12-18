@@ -655,6 +655,7 @@
     document.head.appendChild(css);
     setInterval(function () {
       try {
+        if (window.__v78) return; /* v78: nut Hoat dong o thanh duoi phai, khong tranh nhau gay nhap nhay */
         var host = document.getElementById('u20r'), b = document.getElementById('actBtn');
         if (!host || !b) return;
         if (b.parentNode !== host) host.appendChild(b);
@@ -934,8 +935,8 @@
         if (bot._party || bot.hostile || bot.departing || bot.fleeing) return;
         if (R.town && bot.target) bot.target = null;
         if (bot.target) return;
-        if (R.town && i >= 12) {
-          if (typeof bot.departT !== 'number' || bot.departT > 5 + (i - 12) * 3) bot.departT = 5 + (i - 12) * 3;
+        if (R.town && i >= 8) {
+          if (typeof bot.departT !== 'number' || bot.departT > 2 + (i - 8) * 2) bot.departT = 2 + (i - 8) * 2;
           return;
         }
         if (!bot._dest77) newDest(bot, i, active);
@@ -1136,7 +1137,7 @@
         var b = document.getElementById('actBtn');
         if (bar && b) {
           if (b.parentNode !== bar) bar.insertBefore(b, bar.children[Math.max(0, bar.children.length - 1)] || null);
-          b.className = 'u20mi'; b.textContent = 'Hoạt động'; b.title = 'Hoạt động';
+          b.className = 'u20mi'; if (!window.__v78) b.textContent = 'Hoạt động'; b.title = 'Hoạt động';
           b.style.display = ''; b.style.visibility = 'visible'; b.style.opacity = '1';
           if (!b.__v77) {
             b.__v77 = true;
@@ -1152,7 +1153,7 @@
         if (bar && !document.getElementById('pcChungBtn')) {
           var cb = document.createElement('button');
           cb.id = 'pcChungBtn'; cb.type = 'button'; cb.className = 'u20mi';
-          cb.textContent = '☰ Chung'; cb.title = 'Bảng chung';
+          if (!window.__v78) cb.textContent = '☰ Chung'; cb.title = 'Bảng chung';
           cb.addEventListener('click', function (ev) {
             ev.preventDefault(); ev.stopPropagation();
             var sh = document.getElementById('minhudSheet');
@@ -1186,4 +1187,141 @@
       } catch (e) {}
     }, 800);
   }
+})();
+
+/* ===== v78 (1.4.167) — Thanh 18/12 10:19: lam icon bang Chung +
+   Hoat dong, sao no cu nhap nhay, bot van tap trung o Ba Lang.
+   - Nhap nhay: v76 interval keo actBtn vao #u20r, v77 interval keo
+     nguoc ra thanh duoi phai + reset textContent moi 800ms -> nut
+     nhay qua lai. Da chan v76 khi __v78, v77 khong reset text nua.
+     v78 chi cham DOM khi icon/parent chua dung, khong ghi lai lien tuc.
+   - Icon: SVG ve tay kieu VLTK (khien do-vang Chung, song kiem
+     Hoat dong), sac net, kem nhan nho duoi icon.
+   - Bot Ba Lang: engine giu toi 24 bot/map, o thanh dwell 45-120s
+     roi scheduler lai keo bot khac ve thanh nen thanh luon dong.
+     v78 giu quota zone: chi 8 bot o town (nhiem vu/Da Tau, luan
+     phien moi 3 phut), con lai chia deu stage_1..N di luyen cap;
+     bot thua dang hien o thanh thi departT rut ngan roi thanh. */
+(function () {
+  'use strict';
+  var V78 = window.__v78 = { icons: 0, rezoned: 0, departed: 0, zones: {} };
+  var isPc = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+
+  /* ---- Icon Chung + Hoat dong (PC, thanh duoi cung ben phai) ---- */
+  var ICON_CHUNG = '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true">'
+    + '<path d="M24 3 L42 9 V24 C42 35 34 42 24 45 C14 42 6 35 6 24 V9 Z" fill="#7a1010" stroke="#f5c542" stroke-width="3"/>'
+    + '<path d="M24 7 L38 12 V24 C38 32 32 38 24 41 C16 38 10 32 10 24 V12 Z" fill="#a31a1a"/>'
+    + '<rect x="14" y="15" width="20" height="4.5" rx="1" fill="#ffd968"/>'
+    + '<rect x="14" y="22" width="20" height="4.5" rx="1" fill="#ffd968"/>'
+    + '<rect x="14" y="29" width="20" height="4.5" rx="1" fill="#ffd968"/></svg>'
+    + '<span class="pcIconLbl">Chung</span>';
+  var ICON_ACT = '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true">'
+    + '<path d="M24 3 L42 9 V24 C42 35 34 42 24 45 C14 42 6 35 6 24 V9 Z" fill="#0d3a5c" stroke="#f5c542" stroke-width="3"/>'
+    + '<path d="M24 7 L38 12 V24 C38 32 32 38 24 41 C16 38 10 32 10 24 V12 Z" fill="#14507e"/>'
+    + '<g stroke="#e8f4ff" stroke-width="3.4" stroke-linecap="round">'
+    + '<path d="M14 12 L33 34"/><path d="M34 12 L15 34"/></g>'
+    + '<g stroke="#ffd968" stroke-width="3" stroke-linecap="round">'
+    + '<path d="M11 29 L17 35"/><path d="M37 29 L31 35"/></g>'
+    + '<circle cx="24" cy="15" r="3.2" fill="#ffdf6b" stroke="#b8860b" stroke-width="1.4"/></svg>'
+    + '<span class="pcIconLbl">Hoạt động</span>';
+  if (isPc) {
+    var css = document.createElement('style'); css.id = 'pcIcon78';
+    css.textContent = [
+      '#u20menu #actBtn,#u20menu #pcChungBtn{width:42px!important;height:46px!important;padding:1px 0 0!important;background:transparent!important;border:none!important;box-shadow:none!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:0!important;cursor:pointer}',
+      '#u20menu #actBtn svg,#u20menu #pcChungBtn svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.8));flex:0 0 auto}',
+      '#u20menu .pcIconLbl{font-size:8.5px;line-height:1;color:#ffe9a8;text-shadow:0 1px 2px #000;font-weight:700;white-space:nowrap}',
+      '#u20menu #actBtn:active svg,#u20menu #pcChungBtn:active svg{transform:scale(.92)}',
+      /* 2 bang nhan vat + hanh trang khong tran mep phai */
+      '#panel,#u2bagw,#u20r,#minhudSheet{max-width:calc(100vw - 16px)!important;box-sizing:border-box!important}',
+      '#u20r{right:8px!important}',
+      /* bang Vo cong vua man, khong keo qua lai */
+      'body.u20[data-u2t="skill"] #panel{width:min(860px,calc(100vw - 16px))!important;overflow-x:hidden!important}',
+      '#t-skill{zoom:.8;overflow-x:hidden!important;max-width:100%!important}',
+      'body.u2bagon #u2bagw{right:8px!important;left:auto!important}',
+      'body.u2bagon.u20win #panel{left:auto!important;right:556px!important;transform:none!important;max-width:calc(100vw - 572px)!important}'
+    ].join('\n');
+    document.head.appendChild(css);
+    var iconTick = function () {
+      try {
+        var bar = document.getElementById('u20menu');
+        if (!bar) return;
+        var b = document.getElementById('actBtn');
+        if (b) {
+          if (b.parentNode !== bar) bar.insertBefore(b, bar.children[Math.max(0, bar.children.length - 1)] || null);
+          if (!b.__icon78) { b.innerHTML = ICON_ACT; b.__icon78 = true; V78.icons++; }
+          if (b.style.display === 'none') b.style.display = '';
+        }
+        var cb = document.getElementById('pcChungBtn');
+        if (cb && !cb.__icon78) { cb.innerHTML = ICON_CHUNG; cb.__icon78 = true; V78.icons++; }
+      } catch (e) {}
+    };
+    iconTick(); setInterval(iconTick, 1500);
+    /* kep panel trong man hinh: chi cham khi tran mep (khong nhap nhay) */
+    var fitTick = function () {
+      try {
+        ['panel', 'u2bagw', 'u20r', 'minhudSheet'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (!el || getComputedStyle(el).display === 'none') return;
+          var r = el.getBoundingClientRect();
+          if (!r.width) return;
+          var over = r.right - (window.innerWidth - 8);
+          if (over > 2) {
+            el.style.setProperty('left', Math.max(8, r.left - over) + 'px', 'important');
+            el.style.setProperty('right', 'auto', 'important');
+            el.style.setProperty('transform', 'none', 'important');
+            V78.panelFit = (V78.panelFit || 0) + 1;
+          } else if (r.left < 4) {
+            el.style.setProperty('left', '8px', 'important');
+            el.style.setProperty('right', 'auto', 'important');
+            el.style.setProperty('transform', 'none', 'important');
+            V78.panelFit = (V78.panelFit || 0) + 1;
+          }
+        });
+      } catch (e) {}
+    };
+    fitTick(); setInterval(fitTick, 700); V78.fitTick = fitTick;
+  }
+
+  /* ---- Bot tan khoi Ba Lang: quota zone ---- */
+  function zoneTick() {
+    try {
+      if (typeof S === 'undefined' || !S || !S.fac || !Array.isArray(S.aiBots)) return;
+      if (typeof R !== 'undefined' && R && (R._gbRush || R.dg || R.tk || R.tkBattle || R.phBattle || R.arenaMatch)) return;
+      var entries = S.aiBots.filter(function (e) { return e && e.id; });
+      if (!entries.length) return;
+      var maxField = Math.max(3, S.stage || 1);
+      var sorted = entries.slice().sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; });
+      var n = sorted.length;
+      var townN = Math.min(8, n);
+      var offset = Math.floor(Date.now() / 180000) % n; /* luan phien doi nhiem vu moi 3 phut */
+      var townIds = {};
+      for (var k = 0; k < townN; k++) townIds[sorted[(offset + k) % n].id] = 1;
+      sorted.forEach(function (e, idx) {
+        var want = townIds[e.id] ? 'town' : 'stage_' + (1 + (idx % maxField));
+        if (e.zone !== want) {
+          e.zone = want; e.homeZone = null; V78.rezoned++;
+        }
+        e._act71 = townIds[e.id] ? 'quest' : 'grind';
+        if (e._act71T) e._act71T = Date.now() + 240000; /* khong de v71 keo ve town */
+      });
+      V78.zones = {};
+      entries.forEach(function (e) { V78.zones[e.zone] = (V78.zones[e.zone] || 0) + 1; });
+      /* bot thua dang hien o thanh: rut khoi thanh di luyen cap.
+         Chi rut departT khong du (engine reset dwell + fill lai toi
+         24), nen bot ngoai quota town bi go khoi active, entry da
+         o zone stage nen fill khong keo lai Ba Lang. */
+      if (typeof R !== 'undefined' && R && R.town && Array.isArray(R.aiBotsActive)) {
+        var active = R.aiBotsActive.filter(function (b) { return b && !b.removed && b.hp > 0 && !b._party && !b.hostile; });
+        active.sort(function (a, b) { return (townIds[b.id] ? 1 : 0) - (townIds[a.id] ? 1 : 0); });
+        V78.townActive = Math.min(active.length, 8);
+        if (active.length > 8) {
+          var excess = {};
+          active.slice(8).forEach(function (bot) { excess[bot.id] = 1; bot.removed = true; V78.departed++; });
+          R.aiBotsActive = R.aiBotsActive.filter(function (b) { return b && !excess[b.id]; });
+        }
+      }
+    } catch (e) {}
+  }
+  zoneTick(); setInterval(zoneTick, 2500);
+  V78.zoneTick = zoneTick;
 })();
