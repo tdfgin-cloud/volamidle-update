@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: nút Dùng Tẩy Tủy Kinh/Võ Lâm Mật Tịch thành Dùng 100 (ăn 100 cuốn một lần), Ba Lăng chỉ giữ 4 bot tản xa nhau, bot PK solo 1vs1 không đánh hội đồng (tắt Bang Chiến thì không bot nào đánh).",
+ "changelog": "Bản mới: bỏ hào quang vàng quanh bot (giữ phi phong Vô Cực), bot khóa đánh Boss Hoàng Kim/Thế Giới và hiện chiêu khi đánh boss.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-18",
- "version": "1.4.173"
+ "version": "1.4.174"
 }
