@@ -1325,3 +1325,134 @@
   zoneTick(); setInterval(zoneTick, 2500);
   V78.zoneTick = zoneTick;
 })();
+
+/* ===== v79 (1.4.168) — Thanh 18/12: giao dien PC y nhu ban goc
+   (jx-offline.pages.dev/play), trong tam cai Hoat dong.
+   - Cum nut tron #u20r tro ve goc phai tren canh minimap theo
+     ui/vltk_pc_theme.css goc: fixed top:4px right:160px, flex
+     column, .u20r-row hang ngang nut tron (Phan thuong/KTC/Tai
+     lieu/Ty Vo/Hoat Dong/Thuong Hoi/Giao Dich/Bang Hoi).
+   - Bo mui ten pcU20Toggle, board mac dinh hien; nut Chung o
+     thanh duoi phai bat/tat board (+ sheet chung nhu cu).
+   - Giu icon Chung/Hoat dong thanh duoi phai (v78), clamp panel,
+     vo cong vua man, bot tan khoi Ba Lang.
+   - Chong nhap nhay: interval v77 van ghi inline bottom:58px moi
+     800ms va toggle cu ghi pcClosed moi 1500ms; MutationObserver
+     sua lai trong microtask truoc khi ve khung hinh nen khong
+     thay board nhay, va chi ghi khi gia tri that su sai. */
+(function () {
+  'use strict';
+  if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  var V79 = window.__v79 = { enforced: 0, closed: false };
+  try { localStorage.removeItem('pcU20Closed'); } catch (e) {}
+  var css = document.createElement('style'); css.id = 'pcUiFix79';
+  css.textContent = [
+    'body.u20 #u20r{position:fixed!important;top:4px!important;right:160px!important;bottom:auto!important;left:auto!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;grid-template-columns:none!important;justify-items:initial!important;align-content:initial!important;gap:5px!important;padding:6px 8px!important;border-radius:18px!important;z-index:15!important;transform:none!important}',
+    'body.u20 #u20r.pcClosed{display:none!important}',
+    '#u20r .u20r-row{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:5px!important}',
+    '#u20r .u20rb{border-radius:50%!important;flex:none!important}',
+    '#pcU20Toggle{display:none!important}'
+  ].join('\n');
+  (document.head || document.documentElement).appendChild(css);
+  var WANT = { top: '4px', right: '160px', bottom: 'auto', left: 'auto' };
+  function enforce(el) {
+    var dirty = false;
+    for (var k in WANT) {
+      if (el.style.getPropertyValue(k) !== WANT[k] || el.style.getPropertyPriority(k) !== 'important') {
+        el.style.setProperty(k, WANT[k], 'important'); dirty = true;
+      }
+    }
+    if (el.classList.contains('pcClosed') !== V79.closed) {
+      el.classList.toggle('pcClosed', V79.closed); dirty = true;
+    }
+    if (dirty) V79.enforced++;
+  }
+  var hooked = null;
+  function hook() {
+    var el = document.getElementById('u20r');
+    if (!el) return;
+    if (hooked !== el) {
+      hooked = el;
+      try {
+        new MutationObserver(function () { enforce(el); })
+          .observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
+      } catch (e) {}
+    }
+    enforce(el);
+    var tg = document.getElementById('pcU20Toggle');
+    if (tg && tg.style.display !== 'none') tg.style.display = 'none';
+  }
+  /* Nut le do MOD bom thang vao #u20r (Giang Ho/Suu Tam/Save/Bang
+     Hoi/Chien thuat/Cap nhat) xep lai thanh hang 3 nut tron nhu
+     cum goc, board khong keo dai che tracker. Chi gom khi con
+     nut truc tiep, cac poller bom nut deu check id nen khong
+     bom trung sau khi doi cho. */
+  function regroup(el) {
+    var direct = [];
+    for (var i = 0; i < el.children.length; i++) {
+      var c = el.children[i];
+      if (c.tagName === 'BUTTON') direct.push(c);
+    }
+    /* game dung lai #u20r dinh ky: nut bi xoa de lai hang rong,
+       poller bom lai nut truc tiep. Don hang rong + tai dung
+       hang chua du 3 nut, khong de board dai dan/nhap nhay. */
+    var rows = el.querySelectorAll('.u20r-row');
+    for (var j = rows.length - 1; j >= 0; j--) {
+      if (!rows[j].querySelector('button')) rows[j].remove();
+    }
+    if (!direct.length) return;
+    direct.sort(function (a, b) { return (b.id === 'u20guild') - (a.id === 'u20guild'); });
+    direct.forEach(function (b) {
+      var target = null, rs = el.querySelectorAll('.u20r-row');
+      for (var k = 0; k < rs.length; k++) {
+        if (rs[k].querySelectorAll('button').length < 3) { target = rs[k]; break; }
+      }
+      if (!target) { target = document.createElement('div'); target.className = 'u20r-row'; el.appendChild(target); }
+      target.appendChild(b);
+    });
+    V79.regrouped = (V79.regrouped || 0) + direct.length;
+  }
+  var hook0 = hook, regroupHooked = null;
+  hook = function () {
+    hook0();
+    var el = document.getElementById('u20r');
+    if (!el) return;
+    if (regroupHooked !== el) {
+      regroupHooked = el;
+      try {
+        new MutationObserver(function () { regroup(el); })
+          .observe(el, { childList: true });
+      } catch (e) {}
+    }
+    regroup(el);
+  };
+  hook(); setInterval(hook, 1200);
+  /* Cai Hoat dong: nut cum goc (#u20act, title Su Gia Hoat Dong)
+     va icon Hoat dong thanh duoi phai mo panel Su Gia Hoat Dong
+     goc actModal() (tab Pho ban/Tong Kim/Phong Hoa/Di thuyen/
+     Thap/...), khong mo Chi nam nhiem vu nhu v77 cuop click.
+     Capture o window chay truoc handler v77 tren nut. */
+  window.addEventListener('click', function (ev) {
+    var t = ev.target;
+    var btn = t && t.closest ? t.closest('#u20act,#actBtn') : null;
+    if (!btn) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (typeof actModal === 'function') actModal();
+    else if (typeof u20Open === 'function') u20Open('quest', 'dt');
+  }, true);
+  /* Nut Chung: bat/tat board goc phai tren + sheet chung.
+     Capture o window de thay handler v77 (v77 toggle pcClosed
+     theo trang thai cu, observer se keo nguoc gay nhap nhay). */
+  window.addEventListener('click', function (ev) {
+    var t = ev.target;
+    var btn = t && t.closest ? t.closest('#pcChungBtn') : null;
+    if (!btn) return;
+    ev.preventDefault(); ev.stopPropagation();
+    V79.closed = !V79.closed;
+    var bd = document.getElementById('u20r');
+    if (bd) enforce(bd);
+    var sh = document.getElementById('minhudSheet');
+    if (sh) sh.style.display = (sh.style.display === 'none' || !sh.style.display) ? 'block' : 'none';
+  }, true);
+  V79.hook = hook;
+})();
