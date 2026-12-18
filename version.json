@@ -1,5 +1,5 @@
 {
- "changelog": "Bản mới: icon Chung + Hoạt động khiên vàng song kiếm ở thanh dưới phải, hết nhấp nháy; bot tản khỏi Ba Lăng đi luyện cấp/làm nhiệm vụ (thành giữ 8 bot); bảng nhân vật/hành trang/võ công vừa màn hình không tràn phải, không kéo qua lại.",
+ "changelog": "Bản mới: giao diện PC chỉnh lại y như bản gốc — cụm nút tròn Phần thưởng/KTC/Tài liệu/Tỷ Võ/Hoạt Động/Thương Hội/Giao Dịch/Bang Hội về góc phải trên cạnh bản đồ nhỏ, bỏ mũi tên thu bảng; nút Hoạt Động mở đúng bảng Sứ Giả Hoạt Động đầy đủ tab như bản gốc. Icon Chung/Hoạt động, bot tản Ba Lăng, bảng vừa màn hình giữ nguyên.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
  "releaseDate": "2026-12-18",
- "version": "1.4.167"
+ "version": "1.4.168"
 }
