@@ -1563,47 +1563,73 @@
   function warOn() { try { return !S || S.guildWar !== 0; } catch (e) { return true; } }
   V81.warOn = warOn;
 
-  /* ---- Bat/tat bang chien: nut tron trong cum goc phai tren ---- */
+  /* ---- v82: Bat/tat bang chien TRONG bang Bang Hoi (Thanh
+     18/12 11:31: "bang chien bat tat trong bang hoi", "bo cai
+     kia di", "go bo giao dich luon"). Khong con nut tron o cum
+     goc phai tren; thanh bat/tat nam tren dau #ghBox trong
+     #ghPanel, hien o moi tab Bang Hoi, luon bam duoc (nut cu
+     trong guild.js bi disable khi chua chon phe + nam sau).
+     Nut Giao Dich trong #u20r bi go bo. ---- */
+  function warToggle82() {
+    if (typeof S === 'undefined' || !S) return;
+    S.guildWar = warOn() ? 0 : 1;
+    if (!S.guildWar) {
+      try {
+        if (typeof R !== 'undefined' && R) {
+          R._gbRush = 0;
+          (R.aiBotsActive || []).forEach(function (bot) {
+            if (!bot) return;
+            bot._warHostile = 0; bot._warTarget = null;
+            if (!bot._grudgeHostile && !bot._revenge) { bot.hostile = false; bot.pkMode = 0; }
+            if (bot.target && (bot.target.type === 'hero' || bot.target.type === 'bot')) bot.target = null;
+          });
+        }
+      } catch (e) {}
+    }
+    try { if (typeof save === 'function') save(); } catch (e) {}
+    try { if (typeof toast === 'function') toast(S.guildWar ? '⚔️ Bang Chiến: ĐANG BẬT' : '🕊️ Bang Chiến: ĐÃ TẮT'); } catch (e) {}
+    warBtnTick();
+  }
   function warBtnTick() {
     try {
+      /* bo nut bang chien o cum goc phai tren + nut Giao Dich */
+      var old = document.getElementById('v81WarBtn');
+      if (old) old.remove();
       var bd = document.getElementById('u20r');
-      if (!bd) return;
-      var b = document.getElementById('v81WarBtn');
-      if (!b) {
-        b = document.createElement('button');
-        b.id = 'v81WarBtn'; b.type = 'button';
-        var row = bd.querySelector('.u20r-row:last-child') || bd;
-        row.appendChild(b);
-        b.addEventListener('click', function (ev) {
-          ev.preventDefault(); ev.stopPropagation();
-          if (typeof S === 'undefined' || !S) return;
-          S.guildWar = warOn() ? 0 : 1;
-          if (!S.guildWar) {
-            try {
-              if (typeof R !== 'undefined' && R) {
-                R._gbRush = 0;
-                (R.aiBotsActive || []).forEach(function (bot) {
-                  if (!bot) return;
-                  bot._warHostile = 0; bot._warTarget = null;
-                  if (!bot._grudgeHostile && !bot._revenge) { bot.hostile = false; bot.pkMode = 0; }
-                  if (bot.target && (bot.target.type === 'hero' || bot.target.type === 'bot')) bot.target = null;
-                });
-              }
-            } catch (e) {}
-          }
-          try { if (typeof save === 'function') save(); } catch (e) {}
-          try { if (typeof toast === 'function') toast(S.guildWar ? '⚔️ Bang Chiến: ĐANG BẬT' : '🕊️ Bang Chiến: ĐÃ TẮT'); } catch (e) {}
-          warBtnTick();
+      if (bd) bd.querySelectorAll('button').forEach(function (b) {
+        var t = (b.textContent || '').replace(/\s+/g, ' ').trim();
+        if (t.replace(/[^A-Za-z\u00C0-\u1EF9]/g, '') === 'GiaoDịch') b.remove();
+      });
+      /* thanh bat/tat trong bang Bang Hoi */
+      var box = document.getElementById('ghBox');
+      if (!box) return;
+      var bar = document.getElementById('v82WarBar');
+      if (!bar) {
+        bar = document.createElement('div'); bar.id = 'v82WarBar';
+        bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 8px;padding:8px 12px;border:1px solid #8a6d2f;border-radius:10px;background:rgba(75,52,16,.35)';
+        bar.innerHTML = '<b id="v82WarLbl" style="font-size:14px"></b>' +
+          '<button id="v82WarBtn" type="button" style="padding:8px 16px;font-weight:800;border-radius:8px;border:1px solid #d49b35;background:#7f1d1d;color:#fff;cursor:pointer"></button>';
+        box.insertBefore(bar, box.firstChild);
+        bar.querySelector('#v82WarBtn').addEventListener('click', function (ev) {
+          ev.preventDefault(); ev.stopPropagation(); warToggle82();
         }, true);
       }
       var on = warOn();
-      var label = on ? 'Bang Chiến\nBật' : 'Bang Chiến\nTắt'; b.style.whiteSpace = 'pre-line'; b.style.fontSize = '9px'; b.style.lineHeight = '1.1';
-      if (b.textContent !== label) b.textContent = label;
-      b.title = on ? 'Bấm để tắt bang chiến' : 'Bấm để bật bang chiến';
-      b.style.opacity = on ? '1' : '0.55';
+      var lbl = bar.querySelector('#v82WarLbl'), btn = bar.querySelector('#v82WarBtn');
+      var lt = on ? '⚔️ Bang Chiến: ĐANG BẬT' : '🕊️ Bang Chiến: ĐÃ TẮT';
+      if (lbl.textContent !== lt) { lbl.textContent = lt; lbl.style.color = on ? '#f87171' : '#94a3b8'; }
+      var bt = on ? '🕊️ Tắt Bang Chiến' : '⚔️ Bật Bang Chiến';
+      if (btn.textContent !== bt) btn.textContent = bt;
+      btn.style.background = on ? '#7f1d1d' : '#14532d';
+      bar.style.borderColor = on ? '#ef4444' : '#8a6d2f';
+      /* an nut trung lap trong the cu (giu trang thai + checkbox) */
+      box.querySelectorAll('button[data-act="warToggle"]').forEach(function (b) {
+        if (b.style.display !== 'none') b.style.display = 'none';
+      });
+      V81.warInGuild = true;
     } catch (e) {}
   }
-  warBtnTick(); setInterval(warBtnTick, 1200);
+  warBtnTick(); setInterval(warBtnTick, 600);
 
   /* ---- Roster PC tran 59 ke ca khi phan bo phai lech ---- */
   function rosterTick() {
