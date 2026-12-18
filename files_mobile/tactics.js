@@ -224,26 +224,11 @@
       b.style.cssText = 'flex:1 1 auto;min-width:52px;padding:7px 5px;font-size:11px;font-weight:700;color:#ffe9b0;background:rgba(30,20,8,.72);border:1px solid rgba(245,197,66,.55);border-radius:8px;cursor:pointer';
       bar.appendChild(b); return b;
     }
-    var tacBtns = {};
-    TAC.forEach(function (t) {
-      var b = btn(t[1] + ' ' + t[2]); tacBtns[t[0]] = b;
-      b.onclick = function () { st.tactic = t[0]; saveSt(); paint(); toast68(t[1] + ' ' + t[2]); };
-    });
-    var rallyB = btn('📣 Tập Hợp'); rallyB.onclick = function () { V.rally(); };
+    /* v92 mobile: Thanh bo phim keu goi chien thuat (Chu Cong/Tap
+       Trung/Ho Ve/Tap Hop/P1-P3) khoi khung chung — chi giu nut FX */
     var fxB = btn(FXL[st.fx]); fxB.onclick = function () { st.fx = (st.fx + 1) % 3; saveSt(); paint(); toast68(FXL[st.fx] + ' hiệu ứng bot'); };
-    var presetBtns = [];
-    [0, 1, 2].forEach(function (i) {
-      var b = btn('P' + (i + 1)); presetBtns.push(b);
-      b.onclick = function () {
-        if (!st.presets[i]) { st.presets[i] = { tactic: st.tactic, fx: st.fx }; saveSt(); paint(); toast68('Đã lưu preset ' + (i + 1)); }
-        else { st.tactic = st.presets[i].tactic; st.fx = st.presets[i].fx; saveSt(); paint(); toast68('Preset ' + (i + 1)); }
-      };
-      b.oncontextmenu = function (ev) { ev.preventDefault(); st.presets[i] = { tactic: st.tactic, fx: st.fx }; saveSt(); paint(); toast68('Đã ghi đè preset ' + (i + 1)); };
-    });
     function paint() {
-      TAC.forEach(function (t) { tacBtns[t[0]].style.background = st.tactic === t[0] ? 'rgba(146,96,10,.92)' : 'rgba(30,20,8,.72)'; });
       fxB.textContent = FXL[st.fx];
-      presetBtns.forEach(function (b, i) { b.style.opacity = st.presets[i] ? '1' : '.55'; });
     }
     V.paintUI = paint;
     var grid = document.getElementById('minhudGrid');
@@ -2409,4 +2394,85 @@
   trimTick(); setInterval(trimTick, 1500);
   fightTick(); setInterval(fightTick, 200);
   V.trimTick = trimTick; V.fightTick = fightTick;
+})();
+
+/* ===== v92 mobile (1.4.181) — Thanh 18/12 15:00: xuong 30 bot,
+   chia 2 bang, moi bang du 15 phai; chot lai: bang Thanh 14 bot
+   + Thanh = 15 (14 phai khac), bang kia 15 bot du 15 phai.
+   Tong 29 bot + hero. Chi mobile, kenh mobile rieng, PC khong dung.
+   Giu bot dang o bang Thanh lam thanh vien bang Thanh, bot bang 0
+   lam doi thu; cat phan con lai (bang 1 cu + thua moi phai). ===== */
+(function () {
+  'use strict';
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port) === '8765') return;
+  var V = window.__v92mob = { roster: 0, heroGuild: 0, rival: 0, sectsHero: 0, sectsRival: 0, ticks: 0 };
+  function score(e) {
+    return (e.hguild ? 1000 : 0) + (e.guild === 0 ? 500 : 0) +
+      (e.lvl || 0) + (e.reborn || 0) * 20 + (e.gearTier || 0) * 5;
+  }
+  function tick() {
+    try {
+      if (typeof S === 'undefined' || !S || !Array.isArray(S.aiBots) || !S.fac) return;
+      S.guildV92 = 1;
+      var byFac = {};
+      S.aiBots.forEach(function (e) { if (e && e.fac) (byFac[e.fac] = byFac[e.fac] || []).push(e); });
+      var facs = Object.keys(byFac);
+      if (facs.length < 15) return; /* cho du 15 phai (Vu Hon) */
+      var keep = [], heroBots = [], rivalBots = [];
+      /* hero chua vao phai (vo0): phai dau tien chi 1 bot doi thu,
+         14 phai con lai 1+1 — van dung 29, bang Thanh 14 */
+      var soloFac = byFac[S.fac] ? S.fac : facs.slice().sort()[0];
+      facs.forEach(function (fac) {
+        var list = byFac[fac].slice().sort(function (a, b) { return score(b) - score(a); });
+        if (fac === soloFac) {
+          /* phai cua Thanh: 1 bot, vao bang doi thu */
+          if (list[0]) { rivalBots.push(list[0]); keep.push(list[0]); }
+        } else {
+          /* 14 phai khac: 1 bot bang Thanh + 1 bot doi thu */
+          var mates = list.filter(function (e) { return e.hguild; });
+          var foes = list.filter(function (e) { return !e.hguild; });
+          var mate = mates[0] || list[0];
+          var foe = foes.filter(function (e) { return e !== mate; })[0] ||
+                    list.filter(function (e) { return e !== mate; })[0];
+          if (mate) { heroBots.push(mate); keep.push(mate); }
+          if (foe) { rivalBots.push(foe); keep.push(foe); }
+        }
+      });
+      if (keep.length !== 29 || heroBots.length !== 14 || rivalBots.length !== 15) return;
+      var changed = S.aiBots.length !== 29;
+      keep.forEach(function (e) { e.gdraft = 1; });
+      heroBots.forEach(function (e) {
+        if (!e.hguild || e.guild !== null && e.guild !== undefined || e.glead) changed = true;
+        e.hguild = 1; e.guild = null; e.glead = 0;
+      });
+      rivalBots.forEach(function (e) {
+        if (e.hguild || e.guild !== 0) changed = true;
+        e.hguild = 0; e.guild = 0; e.glead = 0;
+      });
+      var lead = rivalBots.slice().sort(function (a, b) { return score(b) - score(a); })[0];
+      if (lead) lead.glead = 1;
+      var ks = {}; keep.forEach(function (e) { ks[e.id] = 1; });
+      S.aiBots = keep;
+      S.guildV59keep = keep.map(function (e) { return e.id; });
+      S.guildV59 = 1; S.guildV56 = 1;
+      S.guildDyn = { next: 5, list: [] };
+      S.guildGone = [1, 2, 3, 4]; /* chi con 1 bang bot doi thu (gid 0) */
+      if (S.pc60keep) delete S.pc60keep;
+      var defs = null;
+      try { defs = (typeof AI_BOT_DEFS !== 'undefined') ? AI_BOT_DEFS : window.AI_BOT_DEFS; } catch (e) {}
+      if (Array.isArray(defs) && defs.length > 29) {
+        for (var i = defs.length - 1; i >= 0; i--)
+          if (!defs[i] || !ks[defs[i].id]) defs.splice(i, 1);
+      }
+      if (typeof R !== 'undefined' && R && Array.isArray(R.aiBotsActive))
+        R.aiBotsActive = R.aiBotsActive.filter(function (b) { return b && ks[b.id]; });
+      V.roster = S.aiBots.length;
+      V.heroGuild = heroBots.length; V.rival = rivalBots.length;
+      V.sectsHero = Object.keys(heroBots.reduce(function (o, e) { o[e.fac] = 1; return o; }, {})).length;
+      V.sectsRival = Object.keys(rivalBots.reduce(function (o, e) { o[e.fac] = 1; return o; }, {})).length;
+      V.ticks++;
+      if (changed) { try { if (typeof save === 'function') save(); } catch (e) {} }
+    } catch (e) {}
+  }
+  tick(); setInterval(tick, 900); V.tick = tick;
 })();

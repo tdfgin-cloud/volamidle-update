@@ -5251,6 +5251,16 @@
   }
   function v59Roster() {
     var S = gameS(); if (!S || !Array.isArray(S.aiBots) || !S.fac) return 0;
+    /* v92 mobile: 29 bot / 2 bang (bang Thanh 14 bot + hero, doi thu
+       15 bot du 15 phai) — tactics v92 quan roster, khong dung lai 44 */
+    if (S.guildV92) {
+      var defs92 = null; try { defs92 = eval('AI_BOT_DEFS'); } catch (e) { defs92 = window.AI_BOT_DEFS || null; }
+      if (Array.isArray(S.guildV59keep) && S.guildV59keep.length === 29 && Array.isArray(defs92) && defs92.length > 29) {
+        var ks92 = {}; S.guildV59keep.forEach(function (id) { ks92[id] = 1; });
+        for (var i92 = defs92.length - 1; i92 >= 0; i92--) if (!ks92[defs92[i92].id]) defs92.splice(i92, 1);
+      }
+      return 0;
+    }
     var defs = null; try { defs = eval('AI_BOT_DEFS'); } catch (e) { defs = window.AI_BOT_DEFS || null; }
     function trimDefs(keepIds) {
       if (!Array.isArray(defs)) return;
