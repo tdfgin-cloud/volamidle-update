@@ -869,8 +869,10 @@
             if (H) {
               var dx = bot.x - H.x, dy = bot.y - H.y, d2 = dx * dx + dy * dy;
               var f = window.__perf61.frame;
-              if (d2 > 1150 * 1150 && f % 3 !== 0) { window.__perf61.botSkip++; return; }
-              if (d2 > 700 * 700 && f % 2 !== 0) { window.__perf61.botSkip++; return; }
+              /* v93 mobile: bo ve cach frame bot xa (450/700/1150px
+                 ve 1/2-1/3 frame = nhap nhay lien tuc o cau hinh
+                 thap, Thanh 18/12). Chi bo bot ngoai man >1400px. */
+              if (d2 > 1400 * 1400) { window.__perf61.botSkip++; return; }
             }
           }
         } catch (e) {}
@@ -951,7 +953,7 @@
             if (H) {
               var dx = bot.x - H.x, dy = bot.y - H.y, d2 = dx * dx + dy * dy;
               if (d2 > 1400 * 1400) { window.__perf65.botOffSkip++; return; }
-              if (d2 > 450 * 450 && (window.__perf61.frame % 2 !== 0)) { window.__perf65.botFarSkip++; return; }
+              /* v93: khong ve cach frame nua (nhap nhay) */
             }
           }
         } catch (e) {}

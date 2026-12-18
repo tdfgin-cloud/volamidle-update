@@ -2257,7 +2257,7 @@
    Chi mobile (khong cong 8765), kenh mobile rieng. ===== */
 (function () {
   'use strict';
-  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port) === '8765') return;
+  return; /* v93: tat v90, v91 la lop danh quai duy nhat mobile */
   var V = window.__v90mob = { driven: 0, ticks: 0 };
   function tick() {
     try {
@@ -2361,11 +2361,11 @@
             try { if (typeof botAiFace === 'function') botAiFace(bot, cur.x - bot.x, cur.y - bot.y); } catch (e) {}
             botExecuteAttack(bot, bot.target);
             bot.atkCd = bot.type === 'melee' ? 0.5 : 0.8;
-            bot.act = 'at'; bot.actT = 0; V.cast91 = (V.cast91 || 0) + 1;
+            bot.act = 'at'; V.cast91 = (V.cast91 || 0) + 1;
           }
           /* chua vao tam: lai thang toi quai, khong de walker keo di */
           if (dd91 > range91) {
-            var step91 = Math.min(dd91 - range91 * 0.8, (bot.spd || 200) * 0.34);
+            var step91 = Math.min(dd91 - range91 * 0.8, (bot.spd || 200) * 0.18);
             var nx91 = bot.x + (cur.x - bot.x) / dd91 * step91;
             var ny91 = bot.y + (cur.y - bot.y) / dd91 * step91;
             var moved91 = false;
@@ -2455,7 +2455,7 @@
       S.aiBots = keep;
       S.guildV59keep = keep.map(function (e) { return e.id; });
       S.guildV59 = 1; S.guildV56 = 1;
-      S.guildDyn = { next: 5, list: [] };
+      if (!S.guildDyn || (S.guildDyn.list && S.guildDyn.list.length)) S.guildDyn = { next: 5, list: [] }; /* v93: khong reset moi tick */
       S.guildGone = [1, 2, 3, 4]; /* chi con 1 bang bot doi thu (gid 0) */
       if (S.pc60keep) delete S.pc60keep;
       var defs = null;
@@ -2475,4 +2475,102 @@
     } catch (e) {}
   }
   tick(); setInterval(tick, 900); V.tick = tick;
+})();
+
+/* ===== v93 mobile (1.4.182) — Thanh 18/12 15:12: bot van nhap
+   nhay sau 1.4.181.
+   Root do staged mobile: (1) cau hinh thap ve bot xa cach frame
+   (v61/v65 trong small.js: >450px ve 1/2 frame, >700px 1/3) =
+   nhap nhay dung nghia — da bo trong small.js, chi bo >1400px
+   ngoai man. (2) syncBotStats xoa _lookCache moi lan (an Vo Cuc
+   + stampBotGear) -> sprite dung lai, chớp hinh khi package
+   hero troi/buff doi. (3) active churn khi doi zone/stage:
+   scheduler 20s moi fill zone moi, bot pop-in/pop-out.
+   Fix mobile-only: giu _lookCache qua sync neu gear look khong
+   doi that; pin bot dang hien (departT dai, entry zone hien tai,
+   nextZoneT xa); prefill 10 entry vao zone hien tai de doi
+   stage spawn ngay khong cho scheduler. PC khong dung. ===== */
+(function () {
+  'use strict';
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port) === '8765') return;
+  var V = window.__v93mob = { sync: 0, lookKept: 0, pinned: 0, prefilled: 0, ticks: 0 };
+  function lookSig(bot) {
+    try {
+      var g = bot && bot.gearLook;
+      if (!g) return '';
+      function r(x) { return x ? (x.d + ':' + x.k + ':' + (x.n || '')) : ''; }
+      return r(g.weapon) + '|' + r(g.armor) + '|' + r(g.helm) + '|' +
+        (bot.horse || '') + '|' + (bot.sex || 0) + '|' +
+        (bot.an ? bot.an.tier + ':' + bot.an.star : '');
+    } catch (e) { return ''; }
+  }
+  function hookSync() {
+    try {
+      if (typeof syncBotStats !== 'function' || syncBotStats.__v93) return;
+      var orig = syncBotStats;
+      var wrapped = function (bot) {
+        var cache = bot && bot._lookCache, sig = lookSig(bot);
+        var r = orig.apply(null, arguments);
+        V.sync++;
+        try {
+          if (bot && cache && !bot._lookCache && lookSig(bot) === sig) {
+            bot._lookCache = cache; V.lookKept++;
+          }
+        } catch (e) {}
+        return r;
+      };
+      wrapped.__v93 = true;
+      window.syncBotStats = wrapped;
+      try { syncBotStats = wrapped; } catch (e) {}
+    } catch (e) {}
+  }
+  function zoneKey93() {
+    try {
+      if (typeof botAiZoneKey === 'function') return botAiZoneKey();
+    } catch (e) {}
+    return (typeof R !== 'undefined' && R && R.town) ? 'town'
+      : 'stage_' + ((typeof S !== 'undefined' && S && S.stage) || 1);
+  }
+  function tick() {
+    hookSync();
+    try {
+      if (typeof S === 'undefined' || !S || !Array.isArray(S.aiBots)) return;
+      if (typeof R === 'undefined' || !R) return;
+      if (R.dg || R.tk || R.tkBattle || R.phBattle || R.arenaMatch) return;
+      V.ticks++;
+      var zk = zoneKey93(), nowG = R._botGameT || 0;
+      var activeIds = {};
+      (R.aiBotsActive || []).forEach(function (bot) {
+        if (!bot || bot.removed || bot.hp <= 0) return;
+        activeIds[bot.id] = 1;
+        if (bot._party || bot.hostile) return;
+        /* pin: bot dang hien khong roi bai/thay bot giua chung */
+        if (typeof bot.departT !== 'number' || bot.departT < 900) bot.departT = 900;
+        if (bot.departing) { bot.departing = false; bot.exitPt = null; }
+        var e = null;
+        for (var i = 0; i < S.aiBots.length; i++)
+          if (S.aiBots[i] && S.aiBots[i].id === bot.id) { e = S.aiBots[i]; break; }
+        if (e) {
+          if (e.zone !== zk) e.zone = zk;
+          e.nextZoneT = nowG + 900;
+          e.homeZone = zk;
+          if (typeof e.homeX !== 'number') { e.homeX = bot.x; e.homeY = bot.y; }
+        }
+        V.pinned++;
+      });
+      /* prefill: du 10 entry o zone hien tai de spawn ngay khi
+         doi stage/thanh, khong cho scheduler 20s (pop-in cham) */
+      var zoned = 0;
+      S.aiBots.forEach(function (e) { if (e && e.zone === zk) zoned++; });
+      if (zoned < 10) {
+        for (var j = 0; j < S.aiBots.length && zoned < 10; j++) {
+          var e2 = S.aiBots[j];
+          if (!e2 || activeIds[e2.id] || e2.zone === zk) continue;
+          e2.zone = zk; e2.nextZoneT = nowG + 900; e2.homeZone = null;
+          zoned++; V.prefilled++;
+        }
+      }
+    } catch (e) {}
+  }
+  tick(); setInterval(tick, 500); V.tick = tick;
 })();
