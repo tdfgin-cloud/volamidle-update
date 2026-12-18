@@ -1,11 +1,11 @@
 {
- "changelog": "Bản mới: bot tản khắp thành/bãi đi luyện cấp làm nhiệm vụ, phi phong Vô Cực cho bot, nút Hoạt động + Chung ở thanh dưới phải mở đầy đủ, khung chung để dưới không che bản đồ nhỏ, hành trang đủ ô không cuộn, sách ăn mặc định 100 cuốn, PC 59 bot + bạn = 60, 4 bang tối đa 15 dưới 10 xoá bang.",
+ "changelog": "Bản mới: icon Chung + Hoạt động khiên vàng song kiếm ở thanh dưới phải, hết nhấp nháy; bot tản khỏi Ba Lăng đi luyện cấp/làm nhiệm vụ (thành giữ 8 bot); bảng nhân vật/hành trang/võ công vừa màn hình không tràn phải, không kéo qua lại.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest.json",
  "mobile": {
   "apkUrl": "",
   "minApkVersion": "1.0.6"
  },
  "patchUrl": "https://drive.usercontent.google.com/download?id=1jCGN7D3KFC8uTpVVaU4CHhiNc9KZUIMR&export=download",
- "releaseDate": "2026-12-17",
- "version": "1.4.166"
+ "releaseDate": "2026-12-18",
+ "version": "1.4.167"
 }
