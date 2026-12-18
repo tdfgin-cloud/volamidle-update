@@ -2168,3 +2168,60 @@
   bossTick(); setInterval(bossTick, 400);
   V85.bossTick = bossTick;
 })();
+
+/* ===== v86 (1.4.175) — Thanh 18/12 12:48 mobile: sua khung chung
+   gon gang. Anh chup: sheet tran cao (hang tren + Giang Ho/Save/
+   Suu Tam bi cat), nut chien thuat/P phinh to, icon tron lech co.
+   Chi mobile (khong localhost): sheet vua man, chip/town gon 1-2
+   hang, v68bar luoi deu 5+3 nut cao 30px, icon grid 7 o 48px
+   vien vang dam sac net, tracker gon. Khong doi chuc nang. */
+(function () {
+  'use strict';
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  var V86 = window.__v86 = { css: 0 };
+  var css = document.createElement('style'); css.id = 'mobSheet86';
+  css.textContent = [
+    '#minhudSheet{width:min(560px,96vw)!important;max-height:calc(100dvh - 14px)!important;top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;padding:8px!important;gap:5px!important;overflow-y:auto!important;overflow-x:hidden!important;border:2px solid #c9a959!important;border-radius:14px!important;box-sizing:border-box!important}',
+    'body.u20 #minhudSheet #topCtl{gap:5px!important}',
+    'body.u20 #minhudSheet #topCtl .chip,body.u20 #minhudSheet #topCtl #mswBtn{height:29px!important;min-height:29px!important;padding:0 8px!important;font-size:11.5px!important;font-weight:700!important;flex:1 1 30%!important;width:auto!important;white-space:nowrap!important}',
+    'body.u20 #minhudSheet #topCtl #modeSw{flex:1 1 30%!important}',
+    'body.u20 #minhudSheet #townBar{gap:5px!important}',
+    'body.u20 #minhudSheet #townBar .btn{height:29px!important;min-height:29px!important;font-size:11.5px!important;font-weight:700!important;padding:0 6px!important}',
+    '#v68bar{display:grid!important;grid-template-columns:repeat(5,1fr)!important;gap:5px!important;width:100%!important}',
+    '#v68bar button{min-width:0!important;width:100%!important;height:31px!important;padding:2px 3px!important;font-size:11px!important;font-weight:800!important;white-space:nowrap!important;overflow:hidden!important;border:1.5px solid rgba(245,197,66,.8)!important;border-radius:9px!important;color:#ffe9b0!important;text-shadow:0 1px 2px #000!important;box-sizing:border-box!important}',
+    '#v68bar button:nth-child(6),#v68bar button:nth-child(7),#v68bar button:nth-child(8){grid-column:span 1}',
+    '#v68bar button:nth-child(6){grid-column:1/3}#v68bar button:nth-child(7){grid-column:3/4}#v68bar button:nth-child(8){grid-column:4/6}',
+    '#minhudGrid{gap:5px!important;justify-content:center!important;align-content:start!important}',
+    'body.u20 #minhudGrid .u20rb{width:48px!important;height:48px!important;font-size:9px!important;font-weight:800!important;line-height:1.1!important;border:2px solid #c9a959!important;box-shadow:0 2px 6px rgba(0,0,0,.75),inset 0 0 0 1px #000!important;color:#ffe9a8!important;text-shadow:0 1px 2px #000!important;filter:saturate(1.25) contrast(1.08)!important}',
+    'body.u20 #minhudGrid #u20mail,body.u20 #minhudGrid #u20stb,body.u20 #minhudGrid #u20tt,body.u20 #minhudGrid #u20pt,body.u20 #minhudGrid #u20ride,body.u20 #minhudGrid .u20sq{zoom:1.84!important;filter:saturate(1.3) contrast(1.1) drop-shadow(0 2px 3px rgba(0,0,0,.8))!important}',
+    'body.u20.u2s #minhudGrid #u20mail,body.u20.u2s #minhudGrid #u20stb,body.u20.u2s #minhudGrid #u20tt,body.u20.u2s #minhudGrid #u20pt,body.u20.u2s #minhudGrid #u20ride,body.u20.u2s #minhudGrid .u20sq{zoom:1.65!important}',
+    'body.u20 #minhudGrid .u20mi{zoom:1.6!important;filter:saturate(1.3) contrast(1.1) drop-shadow(0 2px 3px rgba(0,0,0,.8))!important}',
+    'body.u20.u2s #minhudGrid .u20mi{zoom:1.41!important}',
+    '#minhudTrk{padding:4px 6px!important;font-size:11px!important}',
+    '#minhudSheet::-webkit-scrollbar{width:0!important;height:0!important}',
+    '#minhudSheet #u20act,#minhudSheet #actBtn,#minhudSheet #pcChungBtn{display:none!important}'
+  ].join('\n');
+  (document.head || document.documentElement).appendChild(css);
+  V86.css = 1;
+  /* Thanh 18/12 12:49: bo icon Hoat dong + ☰ trong khung chung
+     (giu nut ngoai man choi/top row). An theo id + text ☰/Chung/
+     Hoat dong trong sheet, quet nhe khi sheet mo. */
+  V86.hidden = 0;
+  function hide86() {
+    try {
+      var sh = document.getElementById('minhudSheet');
+      if (!sh) return;
+      sh.querySelectorAll('button,a,[role="button"]').forEach(function (b) {
+        if (b.id === 'v68bar') return;
+        var t = (b.textContent || '').replace(/\s+/g, ' ').trim();
+        var ti = b.title || '';
+        if (b.id === 'u20act' || b.id === 'actBtn' || b.id === 'pcChungBtn' ||
+            t === '☰' || t.indexOf('☰') >= 0 || t === 'Chung' ||
+            t === 'Hoạt động' || t === 'Hoạt Động' || ti === 'Hoạt động' || ti === 'Bảng chung') {
+          if (b.style.display !== 'none') { b.style.setProperty('display', 'none', 'important'); V86.hidden++; }
+        }
+      });
+    } catch (e) {}
+  }
+  hide86(); setInterval(hide86, 900); V86.hide = hide86;
+})();
