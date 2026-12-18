@@ -898,6 +898,24 @@
       var ang = (i + bot._cyc77 * 5 + t * 2.7) * 2.399963 + Math.random() * 0.5;
       var rad = R.town ? 420 + ((i + bot._cyc77 + t) % 5) * 200 : 360 + ((i + bot._cyc77 + t) % 4) * 240;
       var p = snap(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad * 0.72);
+      active.forEach(function (bot) {
+        if (!bot._pos84 || Math.hypot(bot.x - bot._pos84[0], bot.y - bot._pos84[1]) > 12) {
+          bot._pos84 = [bot.x, bot.y]; bot._pos84T = now; return;
+        }
+        if (now - (bot._pos84T || now) > 5000 && bot._dest77 &&
+            Math.hypot(bot._dest77.x - bot.x, bot._dest77.y - bot.y) > 220) {
+          var dx84 = bot._dest77.x - bot.x, dy84 = bot._dest77.y - bot.y;
+          var dd84 = Math.hypot(dx84, dy84) || 1;
+          var np84 = snap84(bot.x + dx84 / dd84 * 110, bot.y + dy84 / dd84 * 110);
+          if (Math.hypot(np84[0] - bot.x, np84[1] - bot.y) < 40) {
+            /* ket trong hoc tuong o cong thanh: dua thang toi diem den
+               (diem den da snap walkable, cach cac bot khac) */
+            np84 = [bot._dest77.x, bot._dest77.y];
+          }
+          bot.x = np84[0]; bot.y = np84[1];
+          bot._pos84 = [bot.x, bot.y]; bot._pos84T = now; V84.nudged = (V84.nudged || 0) + 1;
+        }
+      });
       var minD = 1e9;
       active.forEach(function (o) {
         if (o === bot) return;
@@ -1294,6 +1312,21 @@
       if (typeof R !== 'undefined' && R && (R._gbRush || R.dg || R.tk || R.tkBattle || R.phBattle || R.arenaMatch)) return;
       var entries = S.aiBots.filter(function (e) { return e && e.id; });
       if (!entries.length) return;
+      /* roster tran 59: lop khac bom lai 96, cat ngay theo pc60keep */
+      if (entries.length > 59 && Array.isArray(S.pc60keep) && S.pc60keep.length === 59) {
+        var ks84 = {}; S.pc60keep.forEach(function (id) { ks84[id] = 1; });
+        var kept84 = entries.filter(function (e) { return ks84[e.id]; });
+        if (kept84.length === 59) {
+          S.aiBots = kept84; entries = kept84;
+          try {
+            var defs84 = (typeof AI_BOT_DEFS !== 'undefined') ? AI_BOT_DEFS : window.AI_BOT_DEFS;
+            if (Array.isArray(defs84)) for (var di84 = defs84.length - 1; di84 >= 0; di84--)
+              if (!defs84[di84] || !ks84[defs84[di84].id]) defs84.splice(di84, 1);
+          } catch (e) {}
+          if (Array.isArray(R.aiBotsActive))
+            R.aiBotsActive = R.aiBotsActive.filter(function (b) { return b && ks84[b.id]; });
+        }
+      }
       var maxField = Math.max(3, S.stage || 1);
       var sorted = entries.slice().sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; });
       var n = sorted.length;
@@ -1682,6 +1715,21 @@
       var bossRush = typeof R !== 'undefined' && R && R._gbRush && warOn();
       var entries = S.aiBots.filter(function (e) { return e && e.id; });
       if (!entries.length) return;
+      /* roster tran 59: lop khac bom lai 96, cat ngay theo pc60keep */
+      if (entries.length > 59 && Array.isArray(S.pc60keep) && S.pc60keep.length === 59) {
+        var ks84 = {}; S.pc60keep.forEach(function (id) { ks84[id] = 1; });
+        var kept84 = entries.filter(function (e) { return ks84[e.id]; });
+        if (kept84.length === 59) {
+          S.aiBots = kept84; entries = kept84;
+          try {
+            var defs84 = (typeof AI_BOT_DEFS !== 'undefined') ? AI_BOT_DEFS : window.AI_BOT_DEFS;
+            if (Array.isArray(defs84)) for (var di84 = defs84.length - 1; di84 >= 0; di84--)
+              if (!defs84[di84] || !ks84[defs84[di84].id]) defs84.splice(di84, 1);
+          } catch (e) {}
+          if (Array.isArray(R.aiBotsActive))
+            R.aiBotsActive = R.aiBotsActive.filter(function (b) { return b && ks84[b.id]; });
+        }
+      }
       var maxField = Math.min(12, Math.max(6, S.stage || 1));
       var sorted = entries.slice().sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; });
       var n = sorted.length, townN = Math.min(6, n);
@@ -1814,4 +1862,266 @@
     } catch (e) {}
   }
   hideTop81(); setInterval(hideTop81, 900);
+})();
+
+/* ===== v84 (1.4.173) — Thanh 18/12 11:49-11:50:
+   (1) Modal Tay Tuy Kinh x72 tren PC van nut "Dung 1", khong thay
+       nut x100: wrap bookUse/u2BagUse + nut phu miUse100 chua du
+       tren duong that. Nay doi thang nhan nut chinh thanh
+       "Dung 100", chan click capture-phase, goi __useBook100
+       dung mot lan (khoa guard chong de quy an >100), an nut
+       miUse100 trung lap. Ca ttk lan vlmt, an min(100, co)
+       dung o tran (use100 tu dung khi khong tru sach nua).
+   (2) Bot van cum o Ba Lang: thanh giu toi da 4 bot active
+       (khong party/hostile), thua go ngay; 4 bot o lai duoc
+       gan diem den tach xa nhau (dest77/dest76) khi cum lai.
+       Entry zone: 4 town luan phien, con lai stage luyen cap.
+   (3) "bot dung danh hoi dong, muon thi solo 1vs1": moi luc chi
+       MOT bot hostile duoc target/danh hero (moi map thuong:
+       thanh/bai/nhiem vu/boss zone), ke ca bang cua challenger
+       cung khong duoc vao phu. Bot khac bi go hostile/pkMode/
+       target hero lien tuc (engine/guild/social co the re-aggro
+       moi 500-1000ms, lop nay quet 120ms) va day ra diem cho
+       cach hero. Challenger khoa toi khi chet/chay/mat hostile
+       >3s/xa >950px moi toi luot ke tiep. Bang Chien TAT = 0.
+       Khong dung party, TK/arena/pho ban (dau doi), DUEL solo. */
+(function () {
+  'use strict';
+  var V84 = window.__v84 = { book: 0, relabel: 0, town: 0, departed: 0,
+    spread: 0, soloHeld: 0, champion: null, attackers: 0, maxAttackers: 0 };
+  function warOn84() { try { return !S || S.guildWar !== 0; } catch (e) { return true; } }
+
+  /* ---------- (1) Sach ttk/vlmt: nut chinh "Dung 100" ---------- */
+  function bookKeyOf(el) {
+    var n = el;
+    for (var i = 0; i < 8 && n; i++) {
+      var t = n.textContent || '';
+      if (t.indexOf('Tẩy Tủy Kinh') >= 0) return 'ttk';
+      if (t.indexOf('Võ Lâm Mật Tịch') >= 0) return 'vlmt';
+      n = n.parentElement;
+    }
+    var m = document.getElementById('modal');
+    if (m && m.offsetParent !== null) {
+      var mt = m.textContent || '';
+      if (mt.indexOf('Tẩy Tủy Kinh') >= 0) return 'ttk';
+      if (mt.indexOf('Võ Lâm Mật Tịch') >= 0) return 'vlmt';
+    }
+    return null;
+  }
+  function bookTick() {
+    try {
+      var dup = document.getElementById('miUse100');
+      if (dup && dup.style.display !== 'none') dup.style.display = 'none';
+      document.querySelectorAll('button').forEach(function (b) {
+        if (b.id === 'miUse100') return;
+        var t = (b.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!/^Dùng(\s*(1|100|×\s*100))?$/.test(t) && b.id !== 'miUse') return;
+        if (b.offsetParent === null && b.id !== 'miX') return;
+        var key = bookKeyOf(b);
+        if (!key) return;
+        b.__v84bookKey = key;
+        if (t !== 'Dùng 100') { b.textContent = 'Dùng 100'; V84.relabel++; }
+        b.title = 'Ăn tối đa 100 cuốn một lần';
+      });
+    } catch (e) {}
+  }
+  document.addEventListener('click', function (ev) {
+    try {
+      var b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!b) return;
+      var t = (b.textContent || '').replace(/\s+/g, ' ').trim();
+      var key = b.__v84bookKey || ((/^Dùng(\s*(1|100|×\s*100))?$/.test(t) || b.id === 'miUse') ? bookKeyOf(b) : null);
+      if (!key || b.id === 'miUse100') return;
+      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+      if (window.__v84bookGuard || typeof window.__useBook100 !== 'function') return;
+      window.__v84bookGuard = true;
+      var prevGuard = window.__v81bookGuard;
+      window.__v81bookGuard = true; /* use100 goi bookUse: khong de wrap v81 an them 100 nua */
+      V84.book++; V84.bookKey = key;
+      try { window.__useBook100(key); }
+      finally { window.__v81bookGuard = prevGuard; window.__v84bookGuard = false; }
+      setTimeout(bookTick, 60); setTimeout(bookTick, 350);
+    } catch (e) {}
+  }, true);
+  bookTick(); setInterval(bookTick, 250);
+  V84.bookTick = bookTick;
+
+  /* ---------- dung chung: snap diem den ---------- */
+  function snap84(x, y) {
+    try { if (typeof inWorld === 'function') { var p = inWorld(x, y); x = p[0]; y = p[1]; } } catch (e) {}
+    try { if (typeof obsWalk === 'function' && !obsWalk(x, y) && typeof obsSnap === 'function') { var q = obsSnap(x, y); x = q[0]; y = q[1]; } } catch (e) {}
+    return [x, y];
+  }
+  function assignDest84(bot, x, y) {
+    var p = snap84(x, y), path = null;
+    try { if (typeof obsPath === 'function') path = obsPath(bot.x, bot.y, p[0], p[1]); } catch (e) {}
+    bot._dest77 = { x: p[0], y: p[1], path: path, pi: 0, pauseUntil: 0 };
+    bot._dest76 = { x: p[0], y: p[1], path: path, pi: 0, pauseUntil: 0 };
+    bot.campX = p[0]; bot.campY = p[1];
+    bot.wanderX = p[0]; bot.wanderY = p[1]; bot.wanderT = 30;
+    bot._stuck77 = { x: bot.x, y: bot.y, t: Date.now() };
+    return p;
+  }
+
+  /* ---------- (3) Solo 1vs1: chi mot challenger danh hero ---------- */
+  var champId = null, champSeen = 0;
+  function wantsHero(bot) {
+    return !!(bot && (bot.hostile || (bot.target && bot.target.type === 'hero')));
+  }
+  function holdOff84(bot, idx) {
+    var was = wantsHero(bot);
+    bot.hostile = false;
+    if (!bot._warTarget) bot.pkMode = 0;
+    if (bot.target && bot.target.type === 'hero') bot.target = null;
+    bot._solo84Hold = Date.now();
+    if (typeof bot.aiTimer === 'number' && bot.aiTimer < 0.4) bot.aiTimer = 0.4;
+    if (was) V84.soloHeld++;
+    /* day ra diem cho cach hero, walker v77 se tu di toi do */
+    try {
+      if (typeof H !== 'undefined' && H && Math.hypot(bot.x - H.x, bot.y - H.y) < 420 &&
+          Date.now() - (bot._solo84DestT || 0) > 6000) {
+        bot._solo84DestT = Date.now();
+        var ang = Math.atan2(bot.y - H.y, bot.x - H.x) + (idx % 5 - 2) * 0.55;
+        assignDest84(bot, H.x + Math.cos(ang) * 560, H.y + Math.sin(ang) * 560 * 0.78);
+      }
+    } catch (e) {}
+  }
+  function soloTick() {
+    try {
+      if (typeof R === 'undefined' || !R || !Array.isArray(R.aiBotsActive)) return;
+      if (R.tk || R.tkBattle || R.phBattle || R.arenaMatch || R.dg) return;
+      try { if (typeof DUEL !== 'undefined' && DUEL && DUEL.active) return; } catch (e) {}
+      var now = Date.now();
+      var active = R.aiBotsActive.filter(function (b) {
+        return b && !b.removed && b.hp > 0 && !b._party;
+      });
+      if (!warOn84()) {
+        champId = null; V84.champion = null; V84.attackers = 0;
+        active.forEach(function (bot, i) { if (wantsHero(bot)) holdOff84(bot, i); });
+        return;
+      }
+      var champ = null;
+      if (champId != null) {
+        champ = active.filter(function (b) { return b.id === champId; })[0] || null;
+        if (champ) {
+          var far = false;
+          try { far = typeof H !== 'undefined' && H && Math.hypot(champ.x - H.x, champ.y - H.y) > 950; } catch (e) {}
+          if (champ.fleeing || champ.departing || far) champ = null;
+          else if (wantsHero(champ)) champSeen = now;
+          else if (now - champSeen > 3000) champ = null; /* tran da ket thuc */
+        }
+        if (!champ) champId = null;
+      }
+      if (!champ) {
+        var cands = active.filter(function (b) { return wantsHero(b) && !b.fleeing; });
+        if (cands.length) {
+          cands.sort(function (a, b) {
+            var da = 1e9, db = 1e9;
+            try { da = Math.hypot(a.x - H.x, a.y - H.y); db = Math.hypot(b.x - H.x, b.y - H.y); } catch (e) {}
+            return da - db;
+          });
+          champ = cands[0]; champId = champ.id; champSeen = now;
+        }
+      }
+      var attackers = 0;
+      active.forEach(function (bot, i) {
+        if (champ && bot.id === champ.id) { if (wantsHero(bot)) attackers++; return; }
+        if (wantsHero(bot)) holdOff84(bot, i);
+      });
+      V84.champion = champId; V84.attackers = attackers;
+      if (attackers > V84.maxAttackers) V84.maxAttackers = attackers;
+    } catch (e) {}
+  }
+  soloTick(); setInterval(soloTick, 90);
+  V84.soloTick = soloTick;
+
+  /* ---------- (2) Ba Lang: toi da 4 bot, tach xa nhau ---------- */
+  function townTick84() {
+    try {
+      if (typeof S === 'undefined' || !S || !S.fac || !Array.isArray(S.aiBots)) return;
+      if (typeof R === 'undefined' || !R) return;
+      if (R.dg || R.tk || R.tkBattle || R.phBattle || R.arenaMatch) return;
+      var bossRush = R._gbRush && warOn84();
+      var entries = S.aiBots.filter(function (e) { return e && e.id; });
+      if (!entries.length) return;
+      /* roster tran 59: lop khac bom lai 96, cat ngay theo pc60keep */
+      if (entries.length > 59 && Array.isArray(S.pc60keep) && S.pc60keep.length === 59) {
+        var ks84 = {}; S.pc60keep.forEach(function (id) { ks84[id] = 1; });
+        var kept84 = entries.filter(function (e) { return ks84[e.id]; });
+        if (kept84.length === 59) {
+          S.aiBots = kept84; entries = kept84;
+          try {
+            var defs84 = (typeof AI_BOT_DEFS !== 'undefined') ? AI_BOT_DEFS : window.AI_BOT_DEFS;
+            if (Array.isArray(defs84)) for (var di84 = defs84.length - 1; di84 >= 0; di84--)
+              if (!defs84[di84] || !ks84[defs84[di84].id]) defs84.splice(di84, 1);
+          } catch (e) {}
+          if (Array.isArray(R.aiBotsActive))
+            R.aiBotsActive = R.aiBotsActive.filter(function (b) { return b && ks84[b.id]; });
+        }
+      }
+      var maxField = Math.min(12, Math.max(6, S.stage || 1));
+      var sorted = entries.slice().sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; });
+      var n = sorted.length, townN = Math.min(4, n);
+      var offset = Math.floor(Date.now() / 180000) % n;
+      var townIds = {};
+      for (var k = 0; k < townN; k++) townIds[sorted[(offset + k) % n].id] = 1;
+      if (!bossRush) sorted.forEach(function (e, idx) {
+        var want = townIds[e.id] ? 'town' : 'stage_' + (1 + (idx % maxField));
+        if (e.zone !== want) { e.zone = want; e.homeZone = null; }
+        e._act71 = townIds[e.id] ? 'quest' : 'grind';
+        if (e._act71T) e._act71T = Date.now() + 240000;
+        if (e.nextZoneT != null && R._botGameT != null)
+          e.nextZoneT = Math.max(e.nextZoneT, R._botGameT + 240);
+      });
+      V84.zones = {};
+      entries.forEach(function (e) { V84.zones[e.zone] = (V84.zones[e.zone] || 0) + 1; });
+      V84.roster = entries.length;
+      if (bossRush || !R.town || !Array.isArray(R.aiBotsActive)) return;
+      var active = R.aiBotsActive.filter(function (b) {
+        return b && !b.removed && b.hp > 0 && !b._party && !b.hostile;
+      });
+      active.sort(function (a, b) { return (townIds[b.id] ? 1 : 0) - (townIds[a.id] ? 1 : 0); });
+      if (active.length > 4) {
+        var excess = {};
+        active.slice(4).forEach(function (bot) {
+          excess[bot.id] = 1; bot.removed = true; V84.departed++;
+        });
+        R.aiBotsActive = R.aiBotsActive.filter(function (b) { return b && !excess[b.id]; });
+        active = active.slice(0, 4);
+      }
+      V84.town = active.length;
+      /* tach cum: bot nao dung gan bot khac <200px (hoac diem den
+         gan nhau <260px) thi gan diem den vong tron cach xa */
+      var cx, cy;
+      try { if (typeof W !== 'undefined' && W && W.town && W.town.spawn) { cx = W.town.spawn[0]; cy = W.town.spawn[1]; } } catch (e) {}
+      if (cx === undefined) { try { cx = H.x; cy = H.y; } catch (e) { return; } }
+      var now = Date.now();
+      active.forEach(function (bot, i) {
+        var clustered = false;
+        active.forEach(function (o) {
+          if (o === bot) return;
+          if (Math.hypot(bot.x - o.x, bot.y - o.y) < 200) clustered = true;
+          if (bot._dest77 && o._dest77 &&
+              Math.hypot(bot._dest77.x - o._dest77.x, bot._dest77.y - o._dest77.y) < 260) clustered = true;
+        });
+        if (!clustered && bot._dest77) return;
+        if (now - (bot._spread84T || 0) < 6000 && bot._dest77) return;
+        bot._spread84T = now;
+        if (bot.target) bot.target = null;
+        bot.departing = false; bot.fleeing = false;
+        bot._spread84N = (bot._spread84N || 0) + 1;
+        var ang = i * (Math.PI * 2 / Math.max(4, active.length)) + 0.6 + (bot._spread84N - 1) * 0.9;
+        var rad = 620 + (i % 2) * 260;
+        assignDest84(bot, cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad * 0.72);
+        V84.spread++;
+      });
+      var minD = 1e9;
+      for (var a = 0; a < active.length; a++) for (var b2 = a + 1; b2 < active.length; b2++)
+        minD = Math.min(minD, Math.hypot(active[a].x - active[b2].x, active[a].y - active[b2].y));
+      V84.townMinDist = active.length > 1 ? Math.round(minD) : null;
+      V84.townPos = active.map(function (b) { return [Math.round(b.x), Math.round(b.y)]; });
+    } catch (e) {}
+  }
+  townTick84(); setInterval(townTick84, 90);
+  V84.townTick = townTick84;
 })();
