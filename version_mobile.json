@@ -1,5 +1,5 @@
 {
- "changelog": "Mobile: Hoat dong mo Su Gia Hoat Dong, Nhiem vu giu panel nhiem vu.",
+ "changelog": "Mobile: bot danh quai ngoai bai, Hoat dong mo Su Gia Hoat Dong.",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest_mobile.json",
  "mobile": {
   "apkUrl": "",
@@ -7,5 +7,5 @@
  },
  "patchUrl": "",
  "releaseDate": "2026-12-18",
- "version": "1.4.178"
+ "version": "1.4.179"
 }
