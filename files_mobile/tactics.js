@@ -2261,3 +2261,41 @@
   }, true);
   window.__v89 = { mobileAct: true };
 })();
+
+/* ===== v90 mobile (1.4.179) — Thanh 18/12: chua day len, bot
+   khong danh quai. Walker v77 keo bot di diem xa lien tuc, bot
+   khong khoa quai. Mobile ngoai bai: khoa quai song gan nhat
+   trong 850px, xoa diem den walker, de engine danh/tung chieu.
+   Chi mobile (khong cong 8765), kenh mobile rieng. ===== */
+(function () {
+  'use strict';
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && String(location.port) === '8765') return;
+  var V = window.__v90mob = { driven: 0, ticks: 0 };
+  function tick() {
+    try {
+      if (typeof R === 'undefined' || !R || R.town) return;
+      if (R.dg || R.tk || R.tkBattle || R.phBattle || R.arenaMatch) return;
+      var foes = (R.enemies || []).filter(function (e) { return e && e.hp > 0 && !e.dead; });
+      if (!foes.length) return;
+      V.ticks++;
+      (R.aiBotsActive || []).forEach(function (bot) {
+        if (!bot || bot.removed || bot.hp <= 0 || bot._party || bot.hostile || bot.fleeing || bot.departing) return;
+        if (bot.target && bot.target.type === 'monster' && bot.target.ent && bot.target.ent.hp > 0 && !bot.target.ent.dead) {
+          bot.target.x = bot.target.ent.x; bot.target.y = bot.target.ent.y; return;
+        }
+        var best = null, bd = 850;
+        foes.forEach(function (e) {
+          var d = Math.hypot(e.x - bot.x, e.y - bot.y);
+          if (d < bd) { bd = d; best = e; }
+        });
+        if (!best) return;
+        bot._dest77 = null; bot._dest76 = null;
+        bot.wanderT = 0;
+        bot.target = { type: 'monster', ent: best, x: best.x, y: best.y };
+        if (typeof bot.aiTimer === 'number' && bot.aiTimer > 0.15) bot.aiTimer = 0.15;
+        V.driven++;
+      });
+    } catch (e) {}
+  }
+  tick(); setInterval(tick, 350); V.tick = tick;
+})();
