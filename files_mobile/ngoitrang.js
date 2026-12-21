@@ -29,6 +29,7 @@
     [47, 'ma_xiong', 'Hùng', 4000], [48, 'vipyang01', 'Dê Núi', 3000],
     [49, 'luotuobai', 'Lạc Đà Trắng', 3000], [50, 'horse_tuzi', 'Thỏ Ngọc', 4000]
   ];
+  if (window.__mounts204) HORSES = HORSES.concat(window.__mounts204); /* v94: +36 thu 1.4.204 row 51-86 */
   window.__ntHorseOk = false;
   try {
     fetch('spr/jxhorse/qilin_hb_rs01.spr', { method: 'GET' }).then(function (r) {
@@ -60,13 +61,13 @@
       if (!window.__ntHorseOk || !bot) return null;
       var m = /bot_(\d+)/.exec(bot.id || bot.botId || '');
       var idx;
-      if (m) idx = ((+m[1]) * 7) % HORSES.length;
+      if (m) idx = ((+m[1]) * 7) % 24; /* bot giu 24 mau cu, khong tai sheet CDN */
       else {
         var nm = bot.name || bot.botName || '';
         if (!nm) return null;
         var hh = 0;
         for (var i = 0; i < nm.length; i++) hh = (hh * 31 + nm.charCodeAt(i)) >>> 0;
-        idx = hh % HORSES.length;
+        idx = hh % 24;
       }
       return HORSES[idx][0];
     } catch (e) { return null; }
@@ -125,7 +126,7 @@
   function items() {
     var list = [{ key: 'nt_none', name: 'Mặc Định', price: 0, ic: 'img/i/10_bachho.png', type: 'none' }];
     HORSES.forEach(function (h) {
-      list.push({ key: 'nt_h' + h[0], name: h[2], price: h[3], ic: 'img/i/10_bachho.png', type: 'horse', row: h[0] });
+      list.push({ key: 'nt_h' + h[0], name: h[2], price: h[3], ic: h[4] || 'img/i/10_bachho.png', type: 'horse', row: h[0] });
     });
     /* v55: Thanh - chi chua ngoai trang ngua, bo trang phuc + linh tinh */
     return list;
