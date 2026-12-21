@@ -1,11 +1,11 @@
 {
- "changelog": "Mobile: bot het nhap nhay (bo ve cach frame bot xa o cau hinh thap, giu hinh phi phong, pin bot dang hien).",
+ "changelog": "Mobile: them 36 thu cuoi moi ban goc 1.4.204 vao Ky Tran Cac the Ngoai Trang (Ky Lan, Cuu Vi, Thien Ma, Voi, Tho/Heo/Trau...).",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest_mobile.json",
  "mobile": {
   "apkUrl": "",
   "minApkVersion": "1.0.6"
  },
  "patchUrl": "",
- "releaseDate": "2026-12-18",
- "version": "1.4.182"
+ "releaseDate": "2026-12-21",
+ "version": "1.4.183"
 }
