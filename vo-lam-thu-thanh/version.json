@@ -1,14 +1,14 @@
 {
   "channel": "volam-thu-thanh-mobile",
   "game": "VoLamThuThanh",
-  "version": "0.63",
-  "apkVersion": "0.63",
+  "version": "0.64",
+  "apkVersion": "0.64",
   "apkUrl": "https://drive.usercontent.google.com/download?id=12O443MGeEvqXCsIETOX1R9dp3AOuPBGp&export=download&confirm=t",
-  "apkSha256": "bd0606c30a577e3de23d20a159399ad7576b825a9d7e1b3cab2796553009e70c",
+  "apkSha256": "8288952895a9600a199422facaf45e23d20d2743e234a5140bb39f68f8711310",
   "baseVersion": "1",
   "dataVersion": "1",
   "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/patch_manifest.json",
   "filesBaseUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/files/",
   "releaseDate": "2026-12-24",
-  "changelog": "APK 0.63: khoi phuc mo hinh di chuyen goc 8 huong iso, toc do px/tick, camera khoa nhan vat."
+  "changelog": "APK 0.64: bo lookahead/glide/noi suy quai, di dung 8 huong iso goc."
 }
