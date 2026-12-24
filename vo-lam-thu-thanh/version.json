@@ -1,14 +1,14 @@
 {
   "channel": "volam-thu-thanh-mobile",
   "game": "VoLamThuThanh",
-  "version": "0.61",
-  "apkVersion": "0.61",
+  "version": "0.62",
+  "apkVersion": "0.62",
   "apkUrl": "https://drive.usercontent.google.com/download?id=12O443MGeEvqXCsIETOX1R9dp3AOuPBGp&export=download&confirm=t",
-  "apkSha256": "8ac1126554f03c25d127f732b71d1578be7854b7409515b99cb5dcc4f9944348",
+  "apkSha256": "2d22024444e226d10f7668c5911c10543d520fe5dcda5149ddd5fac9ad49095d",
   "baseVersion": "1",
   "dataVersion": "1",
   "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/patch_manifest.json",
   "filesBaseUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/files/",
   "releaseDate": "2026-12-24",
-  "changelog": "APK 0.61: stride chan do that tung SPR, het luot/lo lung, camera muot."
+  "changelog": "APK 0.62: toc do ve nhip animation goc, het chan quay luot, ten quai het chong."
 }
