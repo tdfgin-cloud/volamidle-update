@@ -1,0 +1,14 @@
+{
+  "channel": "volam-thu-thanh-mobile",
+  "game": "VoLamThuThanh",
+  "version": "0.53",
+  "apkVersion": "0.53",
+  "apkUrl": "",
+  "apkSha256": "",
+  "baseVersion": "1",
+  "dataVersion": "1",
+  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/patch_manifest.json",
+  "filesBaseUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/files/",
+  "releaseDate": "2026-12-24",
+  "changelog": "Kenh cap nhat rieng Vo Lam Thu Thanh (volam-thu-thanh-mobile). Chua co goi du lieu moi."
+}
