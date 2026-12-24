@@ -1,14 +1,14 @@
 {
   "channel": "volam-thu-thanh-mobile",
   "game": "VoLamThuThanh",
-  "version": "0.64",
-  "apkVersion": "0.64",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=12O443MGeEvqXCsIETOX1R9dp3AOuPBGp&export=download&confirm=t",
-  "apkSha256": "8288952895a9600a199422facaf45e23d20d2743e234a5140bb39f68f8711310",
+  "version": "0.65",
+  "apkVersion": "0.65",
+  "apkUrl": "",
+  "apkSha256": "a39a814d06a7305c552a8bb932accf526e19e31b2e5949e7856ca86af4018631",
   "baseVersion": "1",
   "dataVersion": "1",
   "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/patch_manifest.json",
   "filesBaseUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/files/",
   "releaseDate": "2026-12-24",
-  "changelog": "APK 0.64: bo lookahead/glide/noi suy quai, di dung 8 huong iso goc."
+  "changelog": "APK 0.65: trinh dien chuyen dong theo tick 18Hz goc, than+frame chan cung buoc, het truot 60Hz."
 }
