@@ -1,14 +1,14 @@
 {
   "channel": "volam-thu-thanh-mobile",
   "game": "VoLamThuThanh",
-  "version": "0.60",
-  "apkVersion": "0.60",
+  "version": "0.61",
+  "apkVersion": "0.61",
   "apkUrl": "https://drive.usercontent.google.com/download?id=12O443MGeEvqXCsIETOX1R9dp3AOuPBGp&export=download&confirm=t",
-  "apkSha256": "040f4e8c469d89c7e8e5cc354db613cc48626fe2a392111c5a6ea3616e550790",
+  "apkSha256": "8ac1126554f03c25d127f732b71d1578be7854b7409515b99cb5dcc4f9944348",
   "baseVersion": "1",
   "dataVersion": "1",
   "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/patch_manifest.json",
   "filesBaseUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/files/",
   "releaseDate": "2026-12-24",
-  "changelog": "APK 0.60: mo duong tai APK qua Google Drive, footing/shadow, KILL150 cap 10, auto-attack."
+  "changelog": "APK 0.61: stride chan do that tung SPR, het luot/lo lung, camera muot."
 }
