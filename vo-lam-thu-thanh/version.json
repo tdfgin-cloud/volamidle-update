@@ -1,14 +1,14 @@
 {
   "channel": "volam-thu-thanh-mobile",
   "game": "VoLamThuThanh",
-  "version": "0.65",
-  "apkVersion": "0.65",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=12O443MGeEvqXCsIETOX1R9dp3AOuPBGp&export=download&confirm=t",
-  "apkSha256": "a39a814d06a7305c552a8bb932accf526e19e31b2e5949e7856ca86af4018631",
+  "version": "0.66",
+  "apkVersion": "0.66",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1Ml_Y9RfXJqSXH4hH0-maE_VUwBBZ8-0a&export=download&confirm=t",
+  "apkSha256": "4eca29c938e794cf8d1da344e24c5dd3e1e3f06ab73b5ed0e97754fc9b088d43",
   "baseVersion": "1",
   "dataVersion": "1",
   "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/patch_manifest.json",
   "filesBaseUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/files/",
-  "releaseDate": "2026-12-24",
-  "changelog": "APK 0.65: trinh dien chuyen dong theo tick 18Hz goc, than+frame chan cung buoc, het truot 60Hz."
+  "releaseDate": "2026-12-28",
+  "changelog": "APK 0.66: chon mon phai o man Nhan vat, chieu KILL 150 cap 10 rieng tung mon phai (12 mon co du lieu goc; Duong Mon/Toan Chan/Vu Hon chua co du lieu goc)."
 }
