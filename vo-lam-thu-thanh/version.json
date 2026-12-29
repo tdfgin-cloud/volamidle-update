@@ -1,14 +1,16 @@
 {
   "channel": "volam-thu-thanh-mobile",
   "game": "VoLamThuThanh",
-  "version": "0.66",
-  "apkVersion": "0.66",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=1Ml_Y9RfXJqSXH4hH0-maE_VUwBBZ8-0a&export=download&confirm=t",
-  "apkSha256": "4eca29c938e794cf8d1da344e24c5dd3e1e3f06ab73b5ed0e97754fc9b088d43",
+  "version": "0.80-team-ai",
+  "apkVersion": "0.80-team-ai",
+  "apkUrl": "",
+  "apkSha256": "81155c5872545690ea7917598fa5c8c5f1d7bb35a8785adc94722ddf0412bf8e",
   "baseVersion": "1",
   "dataVersion": "1",
   "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/patch_manifest.json",
   "filesBaseUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/files/",
-  "releaseDate": "2026-12-28",
-  "changelog": "APK 0.66: chon mon phai o man Nhan vat, chieu KILL 150 cap 10 rieng tung mon phai (12 mon co du lieu goc; Duong Mon/Toan Chan/Vu Hon chua co du lieu goc)."
+  "releaseDate": "2026-12-29",
+  "changelog": "Ba Lăng 0.80 · Năm tướng phối hợp chọn mục tiêu và ưu tiên bảo vệ Trụ Rồng. Gói cập nhật dành cho bản 0.79d.",
+  "apkCode": "58",
+  "delta_421f677c75f98ff99b4108e1482d5859d38ff959a9d1247709afa67fb2a89539": "900b2f6df9bafdf0b13453c3371bbb9ae81dc95f620c7c17080db81df9cf5d41:943015:265750144"
 }
