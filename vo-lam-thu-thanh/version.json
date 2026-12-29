@@ -1,18 +1,19 @@
 {
   "channel": "volam-thu-thanh-mobile",
   "game": "VoLamThuThanh",
-  "version": "0.82-updater",
-  "apkVersion": "0.82-updater",
+  "version": "0.83b-map053",
+  "apkVersion": "0.83b-map053",
   "apkUrl": "",
-  "apkSha256": "e3499f85e896da0897d9d3ea432c0eb81227abb186dd9c85af55732496fc7d57",
+  "apkSha256": "046e92dcd83030ee3461c820ada354f0b7ed61e0f74bc7a10d2f9d110dc89716",
   "baseVersion": "1",
   "dataVersion": "1",
   "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/patch_manifest.json",
   "filesBaseUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/files/",
-  "releaseDate": "2026-12-29",
-  "changelog": "Ba Lăng 0.82 · Kiểm tra riêng phiên bản game và dữ liệu, hiển thị bản trên máy và trên GitHub, thử lại khi gói cập nhật lỗi.",
-  "apkCode": "60",
-  "delta_7747ed549619f6188ffe83b433d646235ecadadf6f850f7d8e059a55c006a510": "aeaae46fff638c9da8174f0e2c5787bce7f19f73b1352a45d536484d72761539:951207:265758336",
-  "delta_81155c5872545690ea7917598fa5c8c5f1d7bb35a8785adc94722ddf0412bf8e": "e5767e9bd112d166d08cd0099f256259fd11f1c5913f17320a75ced4dd5a9a5c:951207:265758336",
-  "delta_421f677c75f98ff99b4108e1482d5859d38ff959a9d1247709afa67fb2a89539": "121c8287001e5e21f463c33ed7f53a3ad48709d4c12c676de6b01171a7a22b56:951207:265758336"
+  "releaseDate": "2026-12-30",
+  "changelog": "Ba Lăng 0.83b · Căn lại bản đồ, lối đi và camera. Chạm chọn từng tướng. Tướng đứng yên khi xuất chiêu. Trụ Rồng không còn hồi máu.",
+  "apkCode": "62",
+  "delta_e3499f85e896da0897d9d3ea432c0eb81227abb186dd9c85af55732496fc7d57": "e338d3bb711dc79a39271a55efc3d6466d0ffbb0a08a2f56ef0753c44c170184:35443623:300250752",
+  "delta_7747ed549619f6188ffe83b433d646235ecadadf6f850f7d8e059a55c006a510": "df3d4625aee6876ed311ad560737dcf10e7d8520dd842688ae72d64d11e45cd5:35443623:300250752",
+  "delta_81155c5872545690ea7917598fa5c8c5f1d7bb35a8785adc94722ddf0412bf8e": "ecc18ee610d38d1041cee301b3fb9bb9040a928e9d963d02510a4e9daeda6687:35443623:300250752",
+  "delta_421f677c75f98ff99b4108e1482d5859d38ff959a9d1247709afa67fb2a89539": "871ac3ac15865d4a1564d0ae063545954148dba96be0b15be8da1538871b0a41:35443623:300250752"
 }
