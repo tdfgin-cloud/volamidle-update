@@ -1,0 +1,38 @@
+name: Verify and assemble Ba Lang 0.83b
+on:
+  push:
+    branches: ['staging/balang-083b-046e92dc']
+permissions:
+  contents: write
+jobs:
+  package:
+    if: github.repository == 'tdfgin-cloud/volamidle-update' && github.event.created
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Assemble four fixed APK deltas without changing the release channel
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import base64, hashlib, json, os, urllib.request
+          repo = "tdfgin-cloud/volamidle-update"
+          assert os.environ["GITHUB_REPOSITORY"] == repo
+          def github(path, data=None):
+              req = urllib.request.Request("https://api.github.com/repos/" + repo + "/git/blobs" + path,
+                  data=json.dumps(data).encode() if data else None,
+                  headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                           "Content-Type": "application/json", "Accept": "application/vnd.github+json"})
+              with urllib.request.urlopen(req, timeout=120) as r:
+                  return json.load(r)
+          blocks = ["692482bb8e8d79e450f34bb7e88bb1f7f10cad10","2a18ba36e0584adb64f5f4a6c75761179578d826","edbceb516418ed39fa05641ceeb7b98ff20fbb69","dcb23364c90fe3c38141016450804e2b98a8d9d7","8101d927dc4662869f3bbf458294236ed71ee51f","f6e6740fed0fd19a774ed388121b37923563ad1d","907a347b1113d26c9414f43bbe07358397c8dcae","641232dee6a3e5fed2d53cfd2d2b91d7d7a1158e","85291072bbb28d309f58801ab23edcc64e72991e","a2ffc842d20bc5eb6a690e30d5e9e60db5c01f45","e7fa220efbaca3b57906970140bee1fbe4bd1abc","8bc2d7d2bc5e17819dafe18d99e58fbc948a0b9a","b5b02cb673fb4d87cce1509855697c6596d968af","9cc6260f823f5dd0fcc67c473b2413b67f9792e8","27d55eda9b2111a70b38bda66e4383f6dcde99b3","10dff1caa729f8a9c79613d91f68779b68765309","0480c68dbfb14eecdc64c01252a04ce2e403ab8d","c1225a18fe7fbe08d31ca77c9d29ad9048f2efc3","3369771d3984b84a826b5dcb4327446758d89f70","a921fe6f5fe2e48035209d7682c2216cd8329764","112c40590220b4531dd86c23a7abb1c445f55e22","2586d3f80d0116d625cde1cd04c87d91ad4db999","0acf6c09b39f1c13307a48be65c77cedec453fd5"]
+          patches = [["871ac3ac15865d4a1564d0ae063545954148dba96be0b15be8da1538871b0a41","100d7c7988916272adbef4fc589d2933206f3d3d",[18,0,1,11,5,12,20,2,16,13,9,21,22,19,14,3,15]],["ecc18ee610d38d1041cee301b3fb9bb9040a928e9d963d02510a4e9daeda6687","294fd1b239e3940b0aa325beb7e245df041a08f1",[8,0,1,11,5,12,20,2,16,13,9,21,22,19,14,3,7]],["df3d4625aee6876ed311ad560737dcf10e7d8520dd842688ae72d64d11e45cd5","c000484153ed64ba4b0d13027fa42d5d5192c771",[10,0,1,11,5,12,20,2,16,13,9,21,22,19,14,3,4]],["e338d3bb711dc79a39271a55efc3d6466d0ffbb0a08a2f56ef0753c44c170184","8f39817b172e3b5fce047ab60aabb01fe0b51e47",[17,0,1,11,5,12,20,2,16,13,9,21,22,19,14,3,6]]]
+          parts = [base64.b64decode(github("/" + sha)["content"]) for sha in blocks]
+          for digest, oid, indices in patches:
+              b = b"".join(parts[i] for i in indices)
+              if len(b) != 35443623 or hashlib.sha256(b).hexdigest() != digest:
+                  raise ValueError("Patch checksum mismatch")
+              saved = github("", {"encoding":"base64","content":base64.b64encode(b).decode()})
+              if saved["sha"] != oid:
+                  raise ValueError("Unexpected Git object")
+              print("Verified", digest, oid, flush=True)
