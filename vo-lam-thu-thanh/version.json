@@ -1,17 +1,18 @@
 {
   "channel": "volam-thu-thanh-mobile",
   "game": "VoLamThuThanh",
-  "version": "0.81-roaming",
-  "apkVersion": "0.81-roaming",
+  "version": "0.82-updater",
+  "apkVersion": "0.82-updater",
   "apkUrl": "",
-  "apkSha256": "7747ed549619f6188ffe83b433d646235ecadadf6f850f7d8e059a55c006a510",
+  "apkSha256": "e3499f85e896da0897d9d3ea432c0eb81227abb186dd9c85af55732496fc7d57",
   "baseVersion": "1",
   "dataVersion": "1",
   "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/patch_manifest.json",
   "filesBaseUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/files/",
   "releaseDate": "2026-12-29",
-  "changelog": "Ba Lăng 0.81 · Năm tướng tuần tra xa hơn, chọn đích ngẫu nhiên và tự về trụ. Bỏ bảng thông báo lúc di chuyển.",
-  "apkCode": "59",
-  "delta_81155c5872545690ea7917598fa5c8c5f1d7bb35a8785adc94722ddf0412bf8e": "5773b8e282a1c8145b7f91ac6e20334ccc95cc1a1f99743e4806c1913c9d76c8:863325:265750144",
-  "delta_421f677c75f98ff99b4108e1482d5859d38ff959a9d1247709afa67fb2a89539": "6797e147928236706c1458a0cf8898abe8a3dfe74882c5c66129069e8da5bd05:943015:265750144"
+  "changelog": "Ba Lăng 0.82 · Kiểm tra riêng phiên bản game và dữ liệu, hiển thị bản trên máy và trên GitHub, thử lại khi gói cập nhật lỗi.",
+  "apkCode": "60",
+  "delta_7747ed549619f6188ffe83b433d646235ecadadf6f850f7d8e059a55c006a510": "aeaae46fff638c9da8174f0e2c5787bce7f19f73b1352a45d536484d72761539:951207:265758336",
+  "delta_81155c5872545690ea7917598fa5c8c5f1d7bb35a8785adc94722ddf0412bf8e": "e5767e9bd112d166d08cd0099f256259fd11f1c5913f17320a75ced4dd5a9a5c:951207:265758336",
+  "delta_421f677c75f98ff99b4108e1482d5859d38ff959a9d1247709afa67fb2a89539": "121c8287001e5e21f463c33ed7f53a3ad48709d4c12c676de6b01171a7a22b56:951207:265758336"
 }
