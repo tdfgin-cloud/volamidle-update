@@ -1,16 +1,17 @@
 {
   "channel": "volam-thu-thanh-mobile",
   "game": "VoLamThuThanh",
-  "version": "0.80-team-ai",
-  "apkVersion": "0.80-team-ai",
+  "version": "0.81-roaming",
+  "apkVersion": "0.81-roaming",
   "apkUrl": "",
-  "apkSha256": "81155c5872545690ea7917598fa5c8c5f1d7bb35a8785adc94722ddf0412bf8e",
+  "apkSha256": "7747ed549619f6188ffe83b433d646235ecadadf6f850f7d8e059a55c006a510",
   "baseVersion": "1",
   "dataVersion": "1",
   "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/patch_manifest.json",
   "filesBaseUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/vo-lam-thu-thanh/files/",
   "releaseDate": "2026-12-29",
-  "changelog": "Ba Lăng 0.80 · Năm tướng phối hợp chọn mục tiêu và ưu tiên bảo vệ Trụ Rồng. Gói cập nhật dành cho bản 0.79d.",
-  "apkCode": "58",
-  "delta_421f677c75f98ff99b4108e1482d5859d38ff959a9d1247709afa67fb2a89539": "900b2f6df9bafdf0b13453c3371bbb9ae81dc95f620c7c17080db81df9cf5d41:943015:265750144"
+  "changelog": "Ba Lăng 0.81 · Năm tướng tuần tra xa hơn, chọn đích ngẫu nhiên và tự về trụ. Bỏ bảng thông báo lúc di chuyển.",
+  "apkCode": "59",
+  "delta_81155c5872545690ea7917598fa5c8c5f1d7bb35a8785adc94722ddf0412bf8e": "5773b8e282a1c8145b7f91ac6e20334ccc95cc1a1f99743e4806c1913c9d76c8:863325:265750144",
+  "delta_421f677c75f98ff99b4108e1482d5859d38ff959a9d1247709afa67fb2a89539": "6797e147928236706c1458a0cf8898abe8a3dfe74882c5c66129069e8da5bd05:943015:265750144"
 }
