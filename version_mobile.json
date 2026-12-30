@@ -1,11 +1,11 @@
 {
- "changelog": "Mobile: port het ban goc 1.4.205 - thoi trang/mat na skin, Tuyet Ky 200, Tang Kinh Cac, Thap Lich Luyen, bay Duong Mon, Bao Cac, Dai Thanh Bi Kip (bot bu suc manh).",
+ "changelog": "Mobile: port het ban goc 1.4.225 - phai Doan Thi, Quan Doanh Bi Canh, Tang Bao Do, Tet Than Tai Ba Lang, canh MU, Fashion Vault (bot bu suc manh).",
  "manifestUrl": "https://raw.githubusercontent.com/tdfgin-cloud/volamidle-update/main/patch_manifest_mobile.json",
  "mobile": {
   "apkUrl": "",
   "minApkVersion": "1.0.6"
  },
  "patchUrl": "",
- "releaseDate": "2026-12-28",
- "version": "1.4.184"
+ "releaseDate": "2026-12-30",
+ "version": "1.4.185"
 }
